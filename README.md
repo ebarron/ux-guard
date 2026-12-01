@@ -165,6 +165,31 @@ recommendations. `report` requires reviewed journey policy and a configured
 journey report path; until those exist, use `check` and complete the missing
 setup.
 
+A saved partial use-case review can be assessed before adoption without
+changing active policy:
+
+```sh
+npx ux-guard review audit \
+  --base origin/main \
+  --candidate ux-guard/use-case-candidate.json \
+  --review ux-guard/use-case-review.json \
+  --preview ux-guard/use-case-catalog.preview.yml \
+  --format markdown
+```
+
+`review audit` requires the on-disk preview to match the saved review exactly.
+It labels active policy and the preview separately, scans candidate source
+against trusted catalog/control policy, and reports review readiness, mapping,
+journey evidence, quality, targets, regression, and score-or-not-scored per use
+case. `--journey-report <path>` can select a versioned current evidence file
+without changing configuration. Visual comparison is not reused implicitly;
+pass `--visual-candidate <path>` only for an explicitly current visual
+manifest. Missing, old-version, or invalid evidence is reported as unknown and
+produces a fail-closed guard recommendation; the audit command itself remains
+read-only and advisory. Compatible local measurements can support diagnostic
+quality and scores, but their guard recommendation remains unknown until a
+pinned-base authoritative runner regenerates them as trusted execution.
+
 ## Review use cases
 
 The use-case catalog says which user workflows matter. To build or extend it,

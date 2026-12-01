@@ -73,6 +73,7 @@ Other prompts the bundled skill understands:
 | `ux-guard review` | Nothing until **Save review**; then the review and preview only |
 | `ux-guard review --format json` | Nothing; reports status without starting the app |
 | `ux-guard review prepare` | The candidate only, never overwriting |
+| `ux-guard review audit --base <ref> --format json\|markdown` | Nothing; assesses the exact saved unapproved preview against trusted policy |
 | `ux-guard review adopt` | The active catalog only, after every check passes |
 
 Options:
@@ -87,6 +88,49 @@ Options:
 Without a candidate, `ux-guard review` explains what is missing, prints the
 agent prompt above, and writes nothing. An explicit `--candidate` path that
 does not exist is an error.
+
+### Audit before adoption
+
+`review audit` makes later assessment work usable while decisions are still
+pending. It requires a saved review, an on-disk preview that exactly matches
+that review, and an explicit trusted base. It evaluates the preview in memory;
+it never copies the preview over the active catalog.
+
+The audit reports:
+
+- candidate, review, preview, trusted-base, and evidence provenance;
+- complete proposals, incomplete drafts, pending decisions, mapping readiness,
+  unbound use cases, and blocking issues;
+- active reviewed catalog and unapproved preview as separate states;
+- source/control-policy findings from candidate source against trusted policy;
+- journey compatibility and coverage, quality, reviewed-target attainment,
+  regression, and score-or-not-scored per preview use case;
+- a non-activating guard recommendation and the two remediation paths: fix
+  candidate product/source code, or prepare a visible policy/catalog/workflow,
+  target, or baseline candidate for separate review.
+
+The working active catalog must still match the trusted base. Catalog changes
+belong in the saved unapproved preview; a changed working active catalog is
+refused so candidate policy cannot silently replace the judge.
+
+Use `--journey-report <repository-relative-path>` to point at new versioned
+runtime evidence without replacing the configured report. Evidence produced by
+another ux-guard version, malformed evidence, and missing evidence remain
+`incompatible`, `invalid`, or `missing`; none is treated as a pass. JSON and
+Markdown are rendering formats for the same source-of-truth contract. Visual
+evidence is `not-evaluated` unless an explicitly current manifest is supplied
+with `--visual-candidate`; the audit never silently reuses a historical
+configured visual candidate.
+
+Schema-compatible local journey evidence can render diagnostic quality,
+targets, regression, and scores, but it is labelled `candidate-untrusted`. Its
+recommended check-in result stays fail-closed until the consumer's pinned-base
+authoritative runner regenerates and classifies the evidence.
+
+The command exits 0 when it renders the audit successfully, even when its
+`guard.recommendedExit` is 1 or 2. That guard value is advice only. A consumer
+must separately review and activate a pinned trusted-base CI classifier before
+it can block check-in.
 
 ### Adoption
 

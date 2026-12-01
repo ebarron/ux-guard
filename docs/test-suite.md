@@ -120,11 +120,14 @@ application.
 - `an exclusion without a rationale is flagged in place and stays unresolved` — Proves excluding an item demands its own rationale, marks the field invalid with a linked message, and keeps the item unresolved.
 - `the stylesheet provides visible focus, reduced motion, and dark mode without external assets` — Proves the app ships visible focus, reduced-motion, and dark-mode styles and loads no external resources or HTML-injection paths.
 
-## `test/review-cli.test.mjs` (7 tests)
+## `test/review-cli.test.mjs` (10 tests)
 
 - `review without a candidate explains what is missing, offers the agent prompt, and writes nothing` — Proves the default command explains the missing assessment, prints the copyable agent prompt in text and JSON, and leaves the repository untouched.
 - `an explicit candidate path that does not exist is an input error with guidance` — Proves a named but missing candidate fails with exit 2 and a next step instead of falling back silently.
 - `review --format json reports status without starting the app or writing files` — Proves automation can read review progress and the adoption command without a server or any write.
+- `review audit assesses the exact saved preview against an explicit trusted base without writing` — Proves JSON and Markdown audit output keeps active policy separate from the exact saved unapproved preview, reports readiness and guard advice, and leaves review artifacts byte-for-byte unchanged.
+- `review audit distinguishes compatible candidate diagnostics from incompatible evidence without treating either as a trusted pass` — Proves current-version local evidence can inform diagnostics without becoming a trusted check-in result, while old-version evidence stays explicitly incompatible and fail-closed.
+- `review audit rejects stale previews and a working active catalog that differs from its trusted judge` — Proves audit provenance cannot silently use a stale preview or let candidate policy replace the trusted active catalog.
 - `prepare and adopt run end to end and leave configuration and baselines unchanged` — Proves the CLI prepares once without overwriting, refuses adoption without approval details or the exact catalog hash, and adopts without touching configuration or baselines.
 - `prepare clearly warns when every discovered definition is an incomplete draft` — Proves preparation separately counts complete proposals and incomplete drafts, records focused questions, and warns rather than presenting an all-draft assessment as proposal-ready.
 - `review options are rejected outside review and incompatible options are rejected inside it` — Proves review-only flags cannot leak into other commands and each review subcommand rejects options it does not use.
