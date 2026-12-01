@@ -58,9 +58,17 @@ When the user continues after setup:
 
 1. Define and review the use-case catalog. Inspect product documentation,
    navigation, and existing tests, then propose the important workflows with a
-   persona, goal, success outcome, priority tier, and effect. Record known
-   routes or prompts as optional entry-point bindings; do not invent them or
-   invalidate a use case when they are unknown. Keep the catalog partial or
+   persona, goal, success outcome, priority tier, and effect. Populate every
+   required field that this evidence supports. Mark a complete definition
+   `"definitionStatus": "proposal"`. If evidence cannot support any required
+   field, mark it `"definitionStatus": "draft"` and add a focused question
+   naming that use case and its missing fields; never invent a goal or success
+   outcome to make a proposal directly approvable. Record known navigation,
+   direct-route, or assistant entry points as optional bindings. A direct route
+   uses `{ "entry": "route", "route": "/path" }`; include it only when
+   repository routes, workflows, or tests show that it is a true user start.
+   Do not turn action labels or incidental URLs into starts, invent bindings,
+   or invalidate a use case when bindings are unknown. Keep the catalog partial or
    unapproved until a reviewer confirms its coverage. Approval provenance is
    recorded separately from the use-case definition.
 2. Review observed controls and patterns. Use setup findings and the supporting
@@ -98,15 +106,26 @@ exclusions. The package's `docs/use-case-review.md` defines the draft format.
    `ux-guard/use-case-draft.json` with surfaces, workflows, proposed use cases
    grouped by user outcome, and a proposed mapping or exclusion for each item.
    Define each use case with an id/title, persona, goal, success outcome, tier,
-   and effect. Add `starts` only for known implementation bindings; missing
+   and effect. Set `definitionStatus` to `proposal` only when all of those
+   fields are evidence-supported. Otherwise set it to `draft` and add a
+   question with `useCaseId` and `missingFields` that asks only for the missing
+   content. Add `starts` only for known implementation bindings. Use
+   `{ "nav_id", "route" }` for a mapped navigation surface,
+   `{ "entry": "route", "route": "/path" }` for an evidence-backed direct
+   application route, and `{ "entry": "assistant", "prompt": "..." }` for an
+   assistant start. Treat a workflow action as a start only when evidence shows
+   it is an actual entry into the use case. Never invent a navigation id for a
+   direct route. Missing
    bindings must remain visible as unknown coverage rather than blocking or
    hiding the use case. Mark anything with unclear scope as `unresolved` and
    record open questions; never guess to make coverage look complete. Never
    write repository identity or hashes yourself.
    Normally provide every required definition field supported by evidence so
-   proposals arrive reviewable: id/title, persona, goal, success outcome, tier,
-   and effect. Never invent a goal or success statement to make a proposal
-   complete; leave it missing and explain the evidence gap.
+   proposals arrive directly approvable: id/title, persona, goal, success
+   outcome, tier, and effect. Never invent a goal or success statement to make
+   a proposal complete; emit an incomplete draft and its focused unresolved
+   question instead. If every definition is incomplete, call that out before
+   opening the app rather than presenting the assessment as proposal-ready.
 3. Run the local `review prepare`. It refuses to overwrite an existing
    candidate; report that instead of choosing another path silently.
 4. If the candidate is stale, explain which assessed files changed and ask
@@ -116,9 +135,11 @@ exclusions. The package's `docs/use-case-review.md` defines the draft format.
 6. Explain the proposals in plain language: what each use case lets a person
    do, why it was proposed, which surfaces and workflows it covers, and what
    remains unresolved or blocked. Present choices; let the user decide.
-   Explain that definition edits remain an undecided draft until the user
-   explicitly approves the revision. For merge, explain the selected target
-   and the movement preview; never choose a target on the user's behalf.
+   Explain that a complete proposal has one approval choice for the definition
+   currently shown, including edits; Reset to assessment proposal restores the
+   source definition before using that same choice. A completed discovery draft
+   retains its distinct explicit acceptance. For merge, explain the selected
+   target and the movement preview; never choose a target on the user's behalf.
 
 The user makes every decision in the app. Do not edit
 `ux-guard/use-case-review.json` or the preview to approve, map, or exclude on

@@ -36,6 +36,18 @@ test('accepts assistant starts and deep routes under a surface', () => {
   assert.equal(validateCatalog(catalog, surfaces).useCases.length, 1);
 });
 
+test('accepts canonical direct routes without treating them as navigation coverage', () => {
+  const catalog = parseYamlSubset(CATALOG);
+  catalog.use_cases[0].starts = [{ entry: 'route', route: '/login' }];
+  const report = validateCatalog(catalog, surfaces);
+  assert.deepEqual(report.useCases[0].starts, [{ entry: 'route', route: '/login' }]);
+  assert.deepEqual(report.unbound, []);
+  assert.deepEqual(
+    report.unmapped.map(({ id }) => id),
+    ['dashboard', 'records'],
+  );
+});
+
 test('accepts use cases without owner or entry points and reports their binding as unknown', () => {
   const useCase = {
     id: 'review-records',
@@ -74,6 +86,11 @@ test('rejects malformed use cases', () => {
     'duplicate id': (c) => c.use_cases.push(structuredClone(c.use_cases[0])),
     'uppercase id': (c) => (c.use_cases[0].id = 'Create-Record'),
     'assistant start without prompt': (c) => (c.use_cases[0].starts = [{ entry: 'assistant' }]),
+    'direct route with a query': (c) => (c.use_cases[0].starts = [{ entry: 'route', route: '/login?next=/records' }]),
+    'direct route with traversal': (c) => (c.use_cases[0].starts = [{ entry: 'route', route: '/login/../records' }]),
+    'direct route with an extra key': (c) =>
+      (c.use_cases[0].starts = [{ entry: 'route', route: '/login', nav_id: 'records' }]),
+    'unknown start entry': (c) => (c.use_cases[0].starts = [{ entry: 'url', route: '/login' }]),
     'non-text gap': (c) => (c.use_cases[0].gaps = [3]),
   };
   for (const [name, mutate] of Object.entries(cases)) {

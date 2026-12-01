@@ -60,13 +60,33 @@ test('prepare stamps repository identity and input hashes without overwriting', 
   );
   assert.equal(result.inputs, 3);
   assert.deepEqual(result.notAssessed, []);
-  assert.deepEqual(result.incompleteProposals, [
+  assert.deepEqual(result.completeProposals, ['review-dashboard', 'export-records']);
+  assert.deepEqual(result.incompleteDrafts, [
     {
       id: 'archive-record',
       missing: ['goal', 'success'],
       missingLabels: ['Goal', 'Success outcome'],
     },
   ]);
+  assert.equal(result.allDefinitionsIncomplete, false);
+  assert.deepEqual(
+    candidate.proposals.map(({ id, definitionStatus }) => ({ id, definitionStatus })),
+    [
+      { id: 'review-dashboard', definitionStatus: 'proposal' },
+      { id: 'archive-record', definitionStatus: 'draft' },
+      { id: 'export-records', definitionStatus: 'proposal' },
+    ],
+  );
+  assert.deepEqual(
+    candidate.questions.find(({ useCaseId }) => useCaseId === 'archive-record'),
+    {
+      id: 'archive-record-definition',
+      question: 'What evidence-supported Goal and Success outcome should complete “Archive a record”?',
+      impact: 'Until answered, archive-record remains an incomplete draft and cannot be accepted as proposed.',
+      useCaseId: 'archive-record',
+      missingFields: ['goal', 'success'],
+    },
+  );
 
   const original = readFileSync(join(root, DEFAULT_REVIEW_PATHS.candidate), 'utf8');
   assert.throws(
@@ -217,7 +237,7 @@ test('adoption requires approval details and a saved, current, conflict-free rev
   const pending = prepared(reviewRepo({ git: true }));
   assert.throws(
     () => saveReview(pending, { ...freshReview(pending), proposals: { 'archive-record': { action: 'approve' } } }),
-    /cannot be approved as proposed until Goal, Success outcome/,
+    /incomplete draft and cannot be approved as proposed; complete Goal, Success outcome/,
   );
   assert.equal(pending.reviewSha256, null);
 

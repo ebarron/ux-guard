@@ -60,6 +60,10 @@ test('use-case candidates validate strictly and reject approval, forged identity
   assert.equal(value.kind, 'ux-guard-use-case-candidate');
   assert.deepEqual(value.approval, { status: 'unapproved', activatesCatalog: false });
   assert.equal(validateUseCaseCandidate(structuredClone(value)).proposals.length, 3);
+  assert.deepEqual(
+    value.proposals.map(({ definitionStatus }) => definitionStatus),
+    ['proposal', 'draft', 'proposal'],
+  );
   const ownerless = validateUseCaseCandidate(
     draft({
       proposals: [
@@ -86,6 +90,7 @@ test('use-case candidates validate strictly and reject approval, forged identity
     [{ source: { catalog: 'ux/use-cases.yml', navigation: ['C:/nav.tsx'] } }, /repository-relative/],
     [{ proposals: [{ id: 'Bad Id', title: 'x' }] }, /kebab-case/],
     [{ proposals: [{ id: 'a', title: 'x', tier: 'urgent' }] }, /tier must be one of/],
+    [{ proposals: [{ id: 'a', title: 'x', definitionStatus: 'ready' }] }, /definitionStatus must be one of/],
     [{ proposals: [{ id: 'a', title: 'x', outcome: 'nowhere' }] }, /unknown outcome/],
     [{ proposals: [{ id: 'a', title: 'x' }, { id: 'a', title: 'y' }] }, /repeats id a/],
     [{ proposals: [{ id: 'a', title: 'x', surprise: true }] }, /not a recognized field/],
@@ -98,6 +103,68 @@ test('use-case candidates validate strictly and reject approval, forged identity
   forged.source.inputs = [{ path: 'b.tsx', sha256: SHA }, { path: 'a.tsx', sha256: SHA }];
   assert.throws(() => validateUseCaseCandidate(forged), /unique and sorted/);
   assert.throws(() => validateUseCaseCandidate({ ...value, kind: 'ux-guard-use-case-draft' }), /kind must be/);
+});
+
+test('candidate direct-route starts validate and round-trip without impersonating navigation starts', () => {
+  const value = candidate();
+  value.proposals[0].starts = [{ entry: 'route', route: '/login' }];
+  const validated = validateUseCaseCandidate(value);
+  assert.deepEqual(validated.proposals[0].starts, [{ entry: 'route', route: '/login' }]);
+
+  const state = evaluate(validated, {
+    proposals: { 'review-dashboard': { action: 'approve' } },
+  });
+  assert.deepEqual(parseYamlSubset(state.catalog.text).use_cases.find(({ id }) => id === 'review-dashboard').starts, [
+    { entry: 'route', route: '/login' },
+    { nav_id: 'dashboard', route: '/dashboard' },
+  ]);
+
+  for (const route of ['login', '//login', '/login/', '/login?next=records', '/login#help', '/login/../records']) {
+    const invalid = candidate();
+    invalid.proposals[0].starts = [{ entry: 'route', route }];
+    assert.throws(() => validateUseCaseCandidate(invalid), /canonical absolute route/);
+  }
+  const disguised = candidate();
+  disguised.proposals[0].starts = [{ entry: 'route', route: '/login', nav_id: 'dashboard' }];
+  assert.throws(() => validateUseCaseCandidate(disguised), /not a recognized field/);
+});
+
+test('candidate definition status is inferred for legacy files and contradictory declarations fail closed', () => {
+  const legacy = structuredClone(candidate());
+  for (const proposal of legacy.proposals) delete proposal.definitionStatus;
+  assert.deepEqual(
+    validateUseCaseCandidate(legacy).proposals.map(({ id, definitionStatus }) => ({ id, definitionStatus })),
+    [
+      { id: 'review-dashboard', definitionStatus: 'proposal' },
+      { id: 'archive-record', definitionStatus: 'draft' },
+      { id: 'export-records', definitionStatus: 'proposal' },
+    ],
+  );
+
+  const completeAsDraft = structuredClone(candidate());
+  completeAsDraft.proposals[0].definitionStatus = 'draft';
+  assert.throws(
+    () => validateUseCaseCandidate(completeAsDraft),
+    /definitionStatus is draft, but its definition fields make it a proposal/,
+  );
+  const incompleteAsProposal = structuredClone(candidate());
+  incompleteAsProposal.proposals[1].definitionStatus = 'proposal';
+  assert.throws(
+    () => validateUseCaseCandidate(incompleteAsProposal),
+    /definitionStatus is proposal, but its definition fields make it a draft/,
+  );
+
+  const partialQuestion = structuredClone(candidate());
+  partialQuestion.questions.push({
+    id: 'archive-record-goal',
+    question: 'What is the goal?',
+    useCaseId: 'archive-record',
+    missingFields: ['goal'],
+  });
+  assert.throws(
+    () => validateUseCaseCandidate(partialQuestion),
+    /missingFields must exactly match the missing definition fields for archive-record/,
+  );
 });
 
 test('review decisions round-trip canonically and reject unknown proposals, subjects, and actions', () => {
@@ -133,7 +200,7 @@ test('review decisions round-trip canonically and reject unknown proposals, subj
   }
 });
 
-test('draft revisions remain undecided until explicitly accepted and incomplete approvals are rejected', () => {
+test('incomplete drafts remain undecided until explicitly completed and accepted', () => {
   const value = candidate();
   const pending = validateUseCaseReview(
     {
@@ -157,6 +224,7 @@ test('draft revisions remain undecided until explicitly accepted and incomplete 
     activeCatalog: { path: 'ux/use-cases.yml', origin: 'config', text: CATALOG },
   });
   const draftItem = item(draftState, 'archive-record');
+  assert.equal(draftItem.definitionStatus, 'draft');
   assert.equal(draftItem.action, 'pending');
   assert.equal(draftItem.catalogEntry, null);
   assert.equal(draftItem.draftCompleteness.complete, true);
@@ -177,17 +245,17 @@ test('draft revisions remain undecided until explicitly accepted and incomplete 
   approveIncomplete.proposals['archive-record'] = { action: 'approve' };
   assert.throws(
     () => validateReviewDecisionCompleteness(value, approveIncomplete),
-    /cannot be approved as proposed until Goal, Success outcome/,
+    /incomplete draft and cannot be approved as proposed; complete Goal, Success outcome/,
   );
   const reviseIncomplete = structuredClone(pending);
   reviseIncomplete.proposals['archive-record'] = { action: 'revise', fields: { goal: 'Archive it.' } };
   assert.throws(
     () => validateReviewDecisionCompleteness(value, reviseIncomplete),
-    /cannot approve the revised proposal until Success outcome/,
+    /cannot accept the completed use case until Success outcome/,
   );
 });
 
-test('approve and revise add complete entries while incomplete proposals stay out with reasons', () => {
+test('complete proposals approve directly while incomplete drafts stay out until completed', () => {
   const value = candidate();
   const state = evaluate(value, {
     proposals: {
@@ -195,6 +263,7 @@ test('approve and revise add complete entries while incomplete proposals stay ou
       'archive-record': { action: 'revise', fields: { title: 'Archive an old record' } },
     },
   });
+  assert.equal(item(state, 'review-dashboard').definitionStatus, 'proposal');
   assert.equal(item(state, 'review-dashboard').catalogEntry.title, 'Review the dashboard');
   assert.deepEqual(item(state, 'review-dashboard').catalogEntry.starts, [{ nav_id: 'dashboard', route: '/dashboard' }]);
   assert.equal(item(state, 'review-dashboard').catalogEntry.owner, 'product-owner', 'legacy metadata is preserved');
@@ -203,8 +272,8 @@ test('approve and revise add complete entries while incomplete proposals stay ou
   assert.equal(archive.catalogEntry, null);
   assert.equal(archive.action, 'pending');
   assert.deepEqual(archive.draftCompleteness.missing, ['goal', 'success']);
-  assert.match(archive.invalidDecision, /revised proposal still needs Goal, Success outcome/);
-  assert.ok(state.issues.some(({ severity, message }) => severity === 'error' && /archive-record: The revised proposal/.test(message)));
+  assert.match(archive.invalidDecision, /completed use case still needs Goal, Success outcome/);
+  assert.ok(state.issues.some(({ severity, message }) => severity === 'error' && /archive-record: The completed use case/.test(message)));
 
   const revised = evaluate(value, {
     proposals: {
@@ -231,6 +300,14 @@ test('approve and revise add complete entries while incomplete proposals stay ou
   assert.doesNotMatch(revised.catalog.text, /owner: records-owner/);
   assert.equal(revised.summary.proposals.revise, 1);
   assert.equal(revised.summary.proposals.pending, 2);
+  assert.deepEqual(revised.summary.definitions, {
+    completeProposals: 2,
+    incompleteDrafts: 1,
+    completedDrafts: 1,
+    acceptedCompletedDrafts: 1,
+    approvedRevisedProposals: 0,
+    decisionsNeeded: 2,
+  });
 });
 
 test('reject and split leave dependent mappings unresolved until they are remapped', () => {
@@ -364,6 +441,20 @@ test('mapped surfaces become catalog starts that the catalog check accepts', () 
     ['create-record', 'review-dashboard', 'export-records'],
   );
   assert.equal(catalog.inventory, 'partial');
+
+  const hidden = candidate();
+  hidden.surfaces[0].kind = 'hidden';
+  const hiddenState = evaluate(hidden, {
+    proposals: { 'review-dashboard': { action: 'approve' } },
+  });
+  assert.deepEqual(
+    parseYamlSubset(hiddenState.catalog.text).use_cases.find(({ id }) => id === 'review-dashboard').starts,
+    [{ entry: 'route', route: '/dashboard' }],
+  );
+  assert.ok(
+    hiddenState.issues.every(({ message }) => !/navigation surface dashboard is not mapped/.test(message)),
+    'hidden routes are not navigation coverage obligations',
+  );
 });
 
 test('the generated catalog diff is exact, deterministic, and keeps the active entries', () => {

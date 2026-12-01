@@ -6,7 +6,7 @@ import { main } from '../lib/cli.mjs';
 import { REVIEW_AGENT_PROMPTS } from '../lib/review-command.mjs';
 import { DEFAULT_REVIEW_PATHS, saveReview } from '../lib/review-store.mjs';
 import { capture, tempRepo } from './helpers.mjs';
-import { context, freshReview, listFiles, prepared, reviewRepo } from './review-helpers.mjs';
+import { context, draft, freshReview, listFiles, prepared, reviewRepo } from './review-helpers.mjs';
 
 async function run(args) {
   const output = capture();
@@ -71,8 +71,10 @@ test('prepare and adopt run end to end and leave configuration and baselines unc
   const prepare = await run(['--root', root, 'review', 'prepare']);
   assert.equal(prepare.code, 0, prepare.err);
   assert.match(prepare.out, /Stamped ux-guard\/use-case-candidate\.json/);
+  assert.match(prepare.out, /2 complete proposals, 1 incomplete draft/);
   assert.match(prepare.out, /archive-record: Goal, Success outcome/);
-  assert.match(prepare.out, /Add only content supported by repository evidence/);
+  assert.match(prepare.out, /Focused unresolved questions were added/);
+  assert.match(prepare.out, /never invent missing goals/);
   assert.match(prepare.out, /Status: unapproved\. Nothing else was written\./);
   const again = await run(['--root', root, 'review', 'prepare']);
   assert.equal(again.code, 2);
@@ -123,6 +125,30 @@ test('prepare and adopt run end to end and leave configuration and baselines unc
   assert.notEqual(readFileSync(join(root, 'ux/use-cases.yml'), 'utf8'), catalogBefore);
   assert.match(readFileSync(join(root, 'ux/use-cases.yml'), 'utf8'), /id: review-dashboard/);
   assert.deepEqual(snapshot(), before);
+});
+
+test('prepare clearly warns when every discovered definition is an incomplete draft', async () => {
+  const value = draft();
+  value.proposals = value.proposals.map(({ goal: _goal, ...proposal }) => proposal);
+  const root = reviewRepo({ draftValue: value });
+  const result = await run(['--root', root, '--format', 'json', 'review', 'prepare']);
+  assert.equal(result.code, 0, result.err);
+  const document = JSON.parse(result.out);
+  assert.deepEqual(document.counts, {
+    outcomes: 2,
+    proposals: 3,
+    completeProposals: 0,
+    incompleteDrafts: 3,
+    surfaces: 2,
+    workflows: 3,
+    inputs: 3,
+  });
+  assert.match(document.warning, /Every discovered use-case definition is an incomplete draft/);
+  assert.equal(document.incompleteDrafts.length, 3);
+  assert.deepEqual(document.completeProposals, []);
+  const candidate = JSON.parse(readFileSync(join(root, DEFAULT_REVIEW_PATHS.candidate), 'utf8'));
+  assert.ok(candidate.proposals.every(({ definitionStatus }) => definitionStatus === 'draft'));
+  assert.equal(candidate.questions.filter(({ useCaseId }) => useCaseId).length, 3);
 });
 
 test('review options are rejected outside review and incompatible options are rejected inside it', async () => {

@@ -202,9 +202,19 @@ try {
   const installedReviewApp = readFileSync(join(installedRoot, 'lib/review-app/app.js'), 'utf8');
   assert.match(installedReviewApp, /Entry points \(optional\)/);
   assert.match(installedReviewApp, /Definition draft/);
+  assert.match(installedReviewApp, /Complete this draft/);
+  assert.match(installedReviewApp, /Accept completed use case/);
+  assert.match(installedReviewApp, /Approve this use case/);
+  assert.doesNotMatch(installedReviewApp, /Approve revised proposal/);
   assert.match(installedReviewApp, /Merge this proposal into …/);
   assert.match(installedReviewApp, /beforeunload/);
-  assert.match(readFileSync(join(installedRoot, 'lib/review.mjs'), 'utf8'), /cannot be approved as proposed/);
+  const installedReviewModel = readFileSync(join(installedRoot, 'lib/review.mjs'), 'utf8');
+  assert.match(installedReviewModel, /definitionStatus/);
+  assert.match(installedReviewModel, /cannot be approved as proposed/);
+  assert.match(
+    readFileSync(join(installedRoot, 'skills/ux-guard/SKILL.md'), 'utf8'),
+    /focused unresolved\s+question/,
+  );
   assert.match(
     readFileSync(join(installedRoot, 'lib/review-app/index.html'), 'utf8'),
     /id="save-confirmation"[^>]*aria-live="polite"/,
