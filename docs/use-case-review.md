@@ -43,11 +43,11 @@ Other prompts the bundled skill understands:
    field-linked unresolved question when an incomplete draft lacks one. If all
    definitions are drafts, prepare prints a prominent warning.
 3. **Review.** `ux-guard review` starts the local app. In it, people:
-   - directly approve a complete proposal, or complete an incomplete discovery
-     draft and explicitly accept the completed use case;
-   - edit a complete proposal while it remains undecided, then explicitly
-     approve the revision, reject it, merge it, split it, or add a missed use
-     case;
+   - approve the complete definition currently shown, including edits, with
+     one approval choice;
+   - complete an incomplete discovery draft and explicitly accept the
+     completed use case;
+   - reject, merge, or split a proposal, or add a missed use case;
    - map each surface and workflow to use cases, or exclude it with a
      rationale;
    - edit persona, goal, success outcome, tier, effect, rationale, and optional
@@ -139,7 +139,7 @@ instead of ignored.
       "goal": "Export the record list.",
       "success": "A file with the visible records downloads.",
       "rationale": "Export is offered from the record list.",
-      "starts": [{ "nav_id": "records", "route": "/records/export" }],
+      "starts": [{ "entry": "route", "route": "/records/export" }],
       "capability": "present"
     }
   ],
@@ -184,13 +184,21 @@ Fields:
   same status for older files without the field, but reject an explicit status
   that contradicts completeness. `starts` is
   an optional implementation binding whose entries are `{ "nav_id", "route" }`
-  or `{ "entry": "assistant", "prompt" }`. A use case without `starts` remains
-  valid and appears in the preview with implementation coverage marked
-  unknown. `requirements`, `gaps`, `rationale`, and `capability` (`present`,
+  for navigation, `{ "entry": "route", "route" }` for a direct application
+  route, or `{ "entry": "assistant", "prompt" }`. Direct routes are canonical
+  absolute paths: `/` or a path such as `/login`, without a query, fragment,
+  traversal segment, encoded separator, repeated slash, or trailing slash.
+  They do not count as navigation-surface coverage. A use case without
+  `starts` remains valid and appears in the preview with implementation
+  coverage marked unknown. `requirements`, `gaps`, `rationale`, and
+  `capability` (`present`,
   `partial`, `absent`, `deployment-dependent`, `not-applicable`, `unknown`)
   are optional.
 - Assessment authors should populate every required field supported by
   repository evidence. They must never invent a goal or success statement.
+  Add a direct-route binding only when repository routes, workflows, or tests
+  show that the route is a true user entry point. Do not turn action labels or
+  incidental URLs into starts, and leave an unknown binding absent.
   Each incomplete draft needs a focused question with `useCaseId` and
   `missingFields`, for example:
 
@@ -229,10 +237,10 @@ Fields:
   blocking issues and warnings; open questions from the assessment.
 - **Use cases**: proposals and drafts grouped by outcome with search and
   decision filters, draft-first editable definition fields, a leading
-  **Complete this draft** path with field links, direct proposal approval,
-  **Accept completed use case**, revised-proposal approval, reset controls, searchable
-  merge targets with movement previews, split controls, and the source surfaces
-  and workflows beside the resulting catalog entry.
+  **Complete this draft** path with field links, one approval choice for the
+  complete definition currently shown, **Accept completed use case**, reset
+  controls, searchable merge targets with movement previews, split controls,
+  and the source surfaces and workflows beside the resulting catalog entry.
 - **Surfaces and workflows**: each item with its route, sources, and the
   assessment's proposal; map it to use cases, exclude it with a required
   rationale, or leave it unresolved.
@@ -241,24 +249,31 @@ Fields:
   adoption steps.
 
 A mapped navigation surface becomes a `starts` entry of its use cases,
-including use cases already in the active catalog. Manual route and assistant
-bindings remain supported. A merged proposal contributes its entry points,
+including use cases already in the active catalog. Manual direct-route and
+assistant bindings remain supported. A direct route describes a route entry
+without claiming a navigation mapping; a mapped surface explicitly classified
+as `hidden` therefore derives a direct route rather than a navigation id. A
+merged proposal contributes its entry points,
 requirements, and gaps to its target. A use case with no manual or derived
 entry point stays in the catalog while its implementation coverage is shown as
 unknown. Rejecting or splitting a proposal leaves anything mapped to it
 unresolved until it is remapped. An exclusion without a rationale counts as
 unresolved.
 
-Editing a candidate stores `fields` on an `action: "pending"` decision. Saving
-preserves those edits without accepting them. A complete source proposal offers
-**Approve as proposed**; editing it instead requires **Approve revised
-proposal**. An incomplete source draft never offers original approval. Once all
-required fields are present, **Accept completed use case** records the explicit
-decision. Internally both edited-definition decisions remain the compatible
-`action: "revise"` representation. Approving an original complete proposal
-while draft edits exist requires explicit confirmation that those edits will be
-discarded. Stale or hand-authored approval choices for incomplete definitions
-are rejected by the local API.
+Editing an undecided candidate stores `fields` on an `action: "pending"`
+decision. Saving preserves those edits without accepting them. A complete
+source proposal offers one **Approve this use case** choice, which accepts the
+complete definition currently shown. The existing **Reset to assessment
+proposal** control restores the source definition; the same approval choice
+then accepts that definition. Internally unchanged content remains the
+compatible `action: "approve"` representation and changed content remains
+`action: "revise"`. Editing or resetting an already approved complete
+definition automatically switches between those representations while keeping
+the reviewer’s approval choice. Existing saved reviews using either action
+continue to load. An incomplete source draft retains its distinct **Accept
+completed use case** action once all required fields are present. Stale or
+hand-authored approval choices for incomplete definitions are rejected by the
+local API.
 
 Merge does not choose a target automatically. Its picker lists active and
 reviewed targets, shows complete undecided proposals as unavailable until they

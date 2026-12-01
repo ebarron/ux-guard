@@ -54,12 +54,12 @@ A file that claims `approval.status` is `approved`, or that
 `activatesCatalog` is true, is rejected. Approval of the catalog is the
 `review adopt` command, not a field an agent can set.
 
-## Two meanings of approve
+## Use-case approval and catalog adoption
 
-In the app, **Approve as proposed** is a decision about one use case. Save
-writes that decision into the review file. Reopening the app shows it again.
-The review file itself remains `unapproved`, so saving does not activate the
-catalog.
+In the app, **Approve this use case** is a decision about the complete
+definition currently shown, including edits. Save writes that decision into
+the review file. Reopening the app shows it again. The review file itself
+remains `unapproved`, so saving does not activate the catalog.
 
 **Owner approval** is `ux-guard review adopt` in a terminal. That command
 writes the catalog. Its receipt — reviewer, time, rationale, and catalog
@@ -75,15 +75,19 @@ waivers are not modified.
 ## Decision model
 
 Discovered definitions are grouped by the user outcome they serve. A complete
-definition is a **proposal** and can be left undecided, approved as written,
-approved with field revisions, rejected, merged into an accepted use case, or
-split into parts. An incomplete definition is a **draft**: it cannot be
-approved as proposed and instead leads with field-specific completion
-guidance. Once complete, its explicit affirmative decision is **Accept
-completed use case**. Internally that decision uses the existing `revise`
-action, preserving review-file compatibility. Definition fields remain
-editable while undecided; edits can be saved or reset and never imply
-acceptance. The reviewer can also add a use case the assessment missed.
+definition is a **proposal** and can be left undecided, approved, rejected,
+merged into an accepted use case, or split into parts. Its single approval
+choice applies to the complete definition currently shown. Reset restores the
+assessment proposal; editing or resetting approved content keeps the approval
+choice while automatically selecting the compatible stored action:
+`approve` when unchanged and `revise` when fields differ. Existing review
+files using either action load into the same choice. An incomplete definition
+is a **draft**: it cannot be directly approved and instead leads with
+field-specific completion guidance. Once complete, its explicit affirmative
+decision is **Accept completed use case**. Internally that decision uses the
+existing `revise` action, preserving review-file compatibility. Undecided edits
+can be saved or reset and never imply acceptance. The reviewer can also add a
+use case the assessment missed.
 
 A surface or workflow is mapped to one or more use cases, excluded with its
 own rationale, or left unresolved. An exclusion does not inherit the
@@ -94,7 +98,17 @@ Rejecting or splitting a proposal leaves anything mapped to it unresolved
 until it is remapped. A merge contributes the proposal's entry points,
 requirements, and gaps to an accepted target. A mapped navigation surface
 becomes a `starts` binding on its use cases, including use cases already in the
-active catalog.
+active catalog. A manual `{ entry: "route", route: "/path" }` binding represents
+a direct application route without a navigation id. It is intentionally
+distinct from `{ nav_id, route }`, so route evidence cannot masquerade as
+navigation-surface coverage. A mapped surface explicitly classified as
+`hidden` derives this direct-route form and is excluded from navigation
+coverage obligations. Assistant prompt bindings remain unchanged.
+
+Direct routes are serialized exactly as canonical absolute paths. `/` is
+valid; other paths have one leading slash and no trailing or repeated slash,
+query, fragment, whitespace, backslash, dot traversal segment, or encoded dot
+or separator. This narrow form is deterministic and consumer-neutral.
 
 A use case enters the generated catalog when it has an id and title, persona,
 goal, success outcome, tier, and effect. Tier and effect remain required
@@ -114,15 +128,18 @@ repository evidence. If a field cannot be supported, the item remains a draft
 with a focused question linked by use-case id and missing fields; neither the
 agent nor prepare invents definition content. Prepare adds a deterministic
 focused question if needed and warns prominently when every definition is
-incomplete.
+incomplete. Discovery similarly records direct routes only when repository
+routes, workflow entry evidence, or tests establish a true user start. Action
+labels and incidental URLs are not starts; unknown bindings stay absent.
 
-An incomplete source cannot be approved as proposed. Accepting a completed
-draft or approving a revised proposal requires at least one changed field and
-a complete effective definition. The server rejects stale clients or
-hand-authored review payloads that attempt either invalid action. Editing an
-already accepted edited definition returns it to undecided so a new edit
-cannot inherit an earlier approval. Approving the original complete proposal
-after drafting requires an explicit discard choice.
+An incomplete source cannot use direct approval. Accepting a completed draft
+or storing an edited complete-proposal approval requires at least one changed
+field and a complete effective definition. The server rejects stale clients
+or hand-authored review payloads that attempt either invalid action. For a
+complete proposal, editing approved content changes stored `approve` to
+`revise`; restoring every field changes it back to `approve`. For an incomplete
+draft, editing an accepted completion still returns it to undecided until the
+reviewer explicitly accepts it again.
 
 Merge selection is intentionally two-phase. Opening merge changes no decision.
 A searchable picker shows existing entries and complete proposals, but only

@@ -204,7 +204,8 @@ try {
   assert.match(installedReviewApp, /Definition draft/);
   assert.match(installedReviewApp, /Complete this draft/);
   assert.match(installedReviewApp, /Accept completed use case/);
-  assert.match(installedReviewApp, /Approve revised proposal/);
+  assert.match(installedReviewApp, /Approve this use case/);
+  assert.doesNotMatch(installedReviewApp, /Approve revised proposal/);
   assert.match(installedReviewApp, /Merge this proposal into …/);
   assert.match(installedReviewApp, /beforeunload/);
   const installedReviewModel = readFileSync(join(installedRoot, 'lib/review.mjs'), 'utf8');

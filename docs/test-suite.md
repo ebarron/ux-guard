@@ -1,6 +1,6 @@
 # Test suite catalog
 
-ux-guard has exactly 157 generic tests. This catalog was built from the test
+ux-guard has exactly 160 generic tests. This catalog was built from the test
 names discovered by Node's test runner, not from a feature checklist. Run
 `npm test` to execute them and `npm run check:test-catalog` to verify that this
 page still matches the test files and names.
@@ -23,11 +23,12 @@ application.
 - `policy, schema, browser, and approval incompatibilities never become comparisons` — Proves incompatible evidence is reported as unavailable instead of being treated as a valid regression comparison.
 - `owner target v2 validates desired requirements and metric policy separately from baseline tolerances` — Proves desired targets remain a distinct reviewed contract from current-state regression tolerances.
 
-## `test/catalog.test.mjs` (5 tests)
+## `test/catalog.test.mjs` (6 tests)
 
 - `reads navigation surfaces from nested object literals` — Proves catalog discovery recognizes navigation entries nested in source object literals.
 - `reports navigation surfaces that no use case covers` — Proves a route missing from the use-case catalog is surfaced as unmapped.
 - `accepts assistant starts and deep routes under a surface` — Proves assistant entry points and deeper routes can satisfy a catalogued surface mapping.
+- `accepts canonical direct routes without treating them as navigation coverage` — Proves a route-only start remains distinct from navigation-surface mapping while still binding the use case to implementation.
 - `accepts use cases without owner or entry points and reports their binding as unknown` — Proves definition validity does not depend on governance metadata or implementation bindings, while legacy owner metadata remains readable and unbound coverage stays explicit.
 - `rejects malformed use cases` — Proves invalid catalog records fail validation instead of being partially accepted.
 
@@ -104,13 +105,14 @@ application.
 - `visual capture rejects an unreviewed browser version` — Proves browser identity must match the reviewed visual profile.
 - `visual capture requires every reviewed mask to match` — Proves visual masks are valid only when every reviewed selector resolves.
 
-## `test/review-app.test.mjs` (11 tests)
+## `test/review-app.test.mjs` (12 tests)
 
 - `the review page has landmarks, a skip link, live regions, and a labelled tab pattern` — Proves the review page exposes a skip link, header, navigation, and main landmarks, polite status and alert regions, and tabs that control labelled panels.
 - `every rendered control is labelled and every reference resolves across views` — Proves every input, select, and textarea in every use-case and coverage view has a label, every ARIA or label reference names an element that exists, and no empty placeholder renders as visible text.
+- `direct-route entry points edit, persist, and reject malformed paths accessibly` — Proves reviewers can enter and save a canonical direct route while malformed paths receive linked inline errors, preserve focus, and cannot be accepted or saved.
 - `tabs and lists follow the arrow, Home, and End keyboard pattern` — Proves keyboard users can move between tabs and through inbox items across outcome groups without a pointer.
 - `incomplete discovery drafts lead with completion and require explicit acceptance` — Proves incomplete drafts omit direct proposal approval, lead with field-specific focus guidance, persist undecided completion edits, and require a separate completed-use-case acceptance.
-- `draft reset and original approval require explicit discard without losing edits silently` — Proves reviewers can revert a draft and that approving the source proposal cannot discard draft changes without confirmation.
+- `one approval follows the current definition and reset preserves approval intent` — Proves one approval choice stores edited content compatibly, remains selected through later edits, and changes back to original approval data when reset restores the assessment proposal.
 - `merge requires a searchable explicit target and previews what will move` — Proves merge remains incomplete until a searchable eligible target is chosen and exposes target status, mapping counts, movement details, duplicate handling, keyboard focus, and labels.
 - `decisions keep focus through re-rendering and Ctrl+S saves with an unapproved announcement` — Proves focus survives server re-evaluation and the keyboard save announces that the saved review is unapproved and nothing was adopted.
 - `dirty reviews warn on browser unload and require confirmation before close` — Proves unsaved state triggers browser protection, Close requires an explicit discard confirmation, cancellation focuses Save, and confirmation closes without saving.
@@ -148,9 +150,10 @@ application.
 - `adoption requires approval details and a saved, current, conflict-free review with an exact preview` — Proves adoption refuses missing approval details, unsaved or stale reviews, blocking issues, and a preview that differs from the saved decisions.
 - `adoption replaces an existing catalog only with its exact current hash and changes nothing else` — Proves catalog replacement requires the current hash, an unconfigured repository needs an explicit catalog path, and nothing outside the catalog changes.
 
-## `test/review.test.mjs` (13 tests)
+## `test/review.test.mjs` (14 tests)
 
 - `use-case candidates validate strictly and reject approval, forged identity, and unsafe paths` — Proves drafts and candidates reject unknown fields, approval claims, agent-written identity, and unsafe paths.
+- `candidate direct-route starts validate and round-trip without impersonating navigation starts` — Proves direct routes survive candidate validation and catalog emission while malformed or navigation-disguised variants fail closed.
 - `candidate definition status is inferred for legacy files and contradictory declarations fail closed` — Proves old candidates gain deterministic proposal-or-draft status from completeness while explicit status that conflicts with fields is rejected.
 - `review decisions round-trip canonically and reject unknown proposals, subjects, and actions` — Proves saved decisions serialize deterministically and cannot reference proposals, subjects, or actions that do not exist.
 - `incomplete drafts remain undecided until explicitly completed and accepted` — Proves pending completion edits affect a draft without catalog inclusion, explicit completed-use-case acceptance can include it, and incomplete or stale approval choices fail semantic validation.

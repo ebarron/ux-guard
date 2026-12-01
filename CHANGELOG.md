@@ -8,7 +8,7 @@ not guaranteed before 1.0.
 ### Added
 
 - Added `ux-guard review`, a local use-case review app bound to `127.0.0.1`
-  with no external assets or telemetry. Owners approve, revise, reject, merge,
+  with no external assets or telemetry. Owners approve, reject, merge,
   split, or add use cases, map every surface and workflow to a use case or an
   explicit exclusion, see unresolved decisions and coverage totals, and
   preview the exact catalog diff. Saving records an unapproved review.
@@ -21,6 +21,8 @@ not guaranteed before 1.0.
   baselines, targets, waivers, and enforcement unchanged.
 - Added use-case review guidance and prompts to the bundled skill,
   `docs/use-case-review.md`, and `docs/use-case-review-design.md`.
+- Added canonical direct-route entry points alongside navigation and assistant
+  bindings, without counting route-only evidence as navigation coverage.
 - Added 45 tests for the review model, storage safety, local-server security,
   CLI, and keyboard and labelling behavior.
 
@@ -36,15 +38,17 @@ not guaranteed before 1.0.
   UTC timestamp, path, unapproved status, `Saved ✓` feedback, unload
   protection, and explicit confirmation before discarding dirty edits.
 - Made proposal editing draft-first: undecided drafts are saveable, incomplete
-  approvals are unavailable and rejected server-side, revised approval is a
-  separate explicit action, and resetting or approving the original cannot
-  silently discard edits.
+  approvals are unavailable and rejected server-side, and saving never implies
+  acceptance.
+- Unified complete-proposal approval into one choice for the definition
+  currently shown. The stored action remains `approve` for unchanged content
+  and `revise` for edits; editing or resetting preserves approval intent while
+  switching that representation automatically.
 - Distinguished complete discovery proposals from incomplete drafts. Legacy
   candidates infer the distinction from definition completeness; new
   candidates record it explicitly and reject contradictions. Incomplete drafts
   carry focused unresolved questions and become acceptable only through
-  **Accept completed use case**, while edited complete proposals retain revised
-  approval semantics.
+  **Accept completed use case**.
 - Replaced automatic merge targeting with a searchable, explicit picker that
   reports target status and mapping counts and previews moved bindings,
   requirements, gaps, duplicates, and conflicts.

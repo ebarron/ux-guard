@@ -63,6 +63,9 @@ Work through these four review stages to get a useful first result.
 Start with workflows, not routes or components. Identify who is trying to do
 what and what success means. Entry points are optional implementation bindings,
 so an important use case can be defined before its route or prompt is known.
+Known bindings may be mapped navigation surfaces, direct application routes
+such as `/login`, or assistant prompts. Discovery records only bindings backed
+by repository routes, workflows, or tests; it does not invent them.
 Approval provenance is recorded separately when the catalog is adopted.
 
 > Help me define and review ux-guard use cases for this repo. Identify the
@@ -174,6 +177,9 @@ ask your agent:
 > review experience, explain the proposals and drafts in plain language, and
 > do not activate policy without my explicit approval.
 
+Record only evidence-backed navigation, direct-route, or assistant entry
+points. Unknown bindings stay absent and visible as unknown coverage.
+
 The agent drafts an assessment, `ux-guard review prepare` stamps it with
 repository identity, and `ux-guard review` opens a local app:
 
@@ -188,11 +194,12 @@ one of those fields because repository evidence could not support it; it carries
 a focused unresolved question instead of invented content. Owner metadata and
 entry-point bindings do not affect this distinction.
 
-In the app, complete proposals offer **Approve as proposed**. Incomplete drafts
-lead with **Complete this draft** and field-specific guidance; after completion,
-the explicit action is **Accept completed use case**. Editing a complete
-proposal remains an undecided revision until **Approve revised proposal** is
-chosen. Reject, merge, and split remain available, and merge uses an explicit
+In the app, a complete proposal offers one **Approve this use case** decision.
+It accepts the complete definition currently shown, including edits. Reset to
+the assessment proposal first when that is the definition you want to approve.
+Incomplete drafts lead with **Complete this draft** and field-specific
+guidance; after completion, their distinct action is **Accept completed use
+case**. Reject, merge, and split remain available, and merge uses an explicit
 searchable target picker with a movement preview. Saving records only an
 unapproved review. Use cases without entry-point bindings remain in the preview
 with implementation coverage marked unknown.
@@ -325,7 +332,7 @@ gives the next safe action instead of reporting success.
 - [Use-case review](docs/use-case-review.md)
 - [Use-case review design](docs/use-case-review-design.md)
 - [Scoring and backslide semantics](docs/scoring-and-backslide.md)
-- [Enumerated 157-test catalog and verification commands](docs/test-suite.md)
+- [Enumerated 160-test catalog and verification commands](docs/test-suite.md)
 - [Contributing](CONTRIBUTING.md)
 - [Security policy](SECURITY.md)
 - [Source provenance](PROVENANCE.md)

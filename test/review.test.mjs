@@ -105,6 +105,30 @@ test('use-case candidates validate strictly and reject approval, forged identity
   assert.throws(() => validateUseCaseCandidate({ ...value, kind: 'ux-guard-use-case-draft' }), /kind must be/);
 });
 
+test('candidate direct-route starts validate and round-trip without impersonating navigation starts', () => {
+  const value = candidate();
+  value.proposals[0].starts = [{ entry: 'route', route: '/login' }];
+  const validated = validateUseCaseCandidate(value);
+  assert.deepEqual(validated.proposals[0].starts, [{ entry: 'route', route: '/login' }]);
+
+  const state = evaluate(validated, {
+    proposals: { 'review-dashboard': { action: 'approve' } },
+  });
+  assert.deepEqual(parseYamlSubset(state.catalog.text).use_cases.find(({ id }) => id === 'review-dashboard').starts, [
+    { entry: 'route', route: '/login' },
+    { nav_id: 'dashboard', route: '/dashboard' },
+  ]);
+
+  for (const route of ['login', '//login', '/login/', '/login?next=records', '/login#help', '/login/../records']) {
+    const invalid = candidate();
+    invalid.proposals[0].starts = [{ entry: 'route', route }];
+    assert.throws(() => validateUseCaseCandidate(invalid), /canonical absolute route/);
+  }
+  const disguised = candidate();
+  disguised.proposals[0].starts = [{ entry: 'route', route: '/login', nav_id: 'dashboard' }];
+  assert.throws(() => validateUseCaseCandidate(disguised), /not a recognized field/);
+});
+
 test('candidate definition status is inferred for legacy files and contradictory declarations fail closed', () => {
   const legacy = structuredClone(candidate());
   for (const proposal of legacy.proposals) delete proposal.definitionStatus;
@@ -417,6 +441,20 @@ test('mapped surfaces become catalog starts that the catalog check accepts', () 
     ['create-record', 'review-dashboard', 'export-records'],
   );
   assert.equal(catalog.inventory, 'partial');
+
+  const hidden = candidate();
+  hidden.surfaces[0].kind = 'hidden';
+  const hiddenState = evaluate(hidden, {
+    proposals: { 'review-dashboard': { action: 'approve' } },
+  });
+  assert.deepEqual(
+    parseYamlSubset(hiddenState.catalog.text).use_cases.find(({ id }) => id === 'review-dashboard').starts,
+    [{ entry: 'route', route: '/dashboard' }],
+  );
+  assert.ok(
+    hiddenState.issues.every(({ message }) => !/navigation surface dashboard is not mapped/.test(message)),
+    'hidden routes are not navigation coverage obligations',
+  );
 });
 
 test('the generated catalog diff is exact, deterministic, and keeps the active entries', () => {
