@@ -42,7 +42,10 @@ Version `0.6.0` was produced by the temporary bootstrap path used to establish
 the npm package. Version `0.6.1` is the first permanent OIDC-only release
 through `.github/workflows/release.yml`; it supersedes the bootstrap artifact
 and refines setup guidance and scoring/backslide documentation without changing
-published schema versions.
+published schema versions. Version `0.7.0` adds the local use-case review
+workflow, optional direct-route bindings, unified approval UX, and read-only
+trusted-base review auditing while preserving approval, adoption, and
+enforcement boundaries.
 
 ## Original Git blob manifest
 
