@@ -158,6 +158,20 @@ Run `check` in JSON mode for reviewed code-policy alignment. Run `report` in
 JSON mode when journey reporting is configured and the user wants UX verdicts
 or recommendations.
 
+When a saved use-case review is still partial and the user wants later-phase
+results without adoption, run `review audit` with the exact candidate, review,
+and preview paths, an explicit trusted base such as `origin/main`, and JSON
+format. Use `--journey-report` only for a repository-local versioned current
+evidence artifact, and `--visual-candidate` only for an explicitly current
+visual manifest. Confirm the preview exactly matches the saved review before
+interpreting output. Keep active reviewed policy and the unapproved preview
+visibly separate; never copy, adopt, or activate the preview as part of audit.
+If evidence is missing, malformed, or from another ux-guard version, report
+the stated unknown/incompatible result and fail-closed guard recommendation,
+not a pass. Treat compatible local measurements as candidate diagnostics until
+a pinned-base authoritative runner establishes trusted execution; do not turn
+their diagnostic scores into a check-in pass.
+
 Report:
 
 - every audited source scope, or grouped paths without dropping any;
@@ -171,6 +185,15 @@ Report:
 An exit code of `0` can still contain advisory UX findings. Exit `1` means an
 enforceable catalog or pattern finding. Exit `2` means configuration, evidence,
 or execution failed and must never be described as clean.
+
+`review audit` is also advisory and exits 0 after rendering. Its
+`guard.recommendedExit` is a proposed trusted-check result, not enforcement.
+Do not wire or require that result without separate human approval. A trusted
+check-in classifier must use immutable-base implementation and policy, report
+candidate policy diffs separately, and offer both remediation paths: fix
+candidate product/source code, or prepare a visible policy/catalog/workflow,
+target, or baseline candidate for separate review. Never update the judge from
+the same candidate being judged.
 
 Never describe baseline equality or `unchanged` as good UX. It means only that
 the measured state matches reviewed comparison evidence.

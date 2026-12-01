@@ -89,6 +89,46 @@ report returns 0.
 Consumers that choose to enforce advisory signals need a trusted classifier or
 wrapper with an explicit reviewed failure policy.
 
+## Prepared trusted check-in guard
+
+`review audit` exposes a non-activating `guard.recommendedExit` for the saved
+unapproved preview. A check-in guard should use the same meanings only after a
+separate enforcement review:
+
+- exit 0: trusted execution completed, required evidence is compatible, and no
+  selected reviewed-policy finding, regression, or target breach was observed;
+- exit 1: candidate code/source has a reviewed catalog or control-policy
+  finding, trusted regression, or reviewed-target breach;
+- exit 2: trusted configuration, evidence, or execution is missing,
+  incompatible, invalid, or failed, so the result is unknown rather than
+  clean;
+- exit 3: candidate catalog, workflow, target, control policy, or baseline
+  files differ from the trusted base and require a separate visible policy
+  review. The candidate version is never used to judge itself.
+
+If several categories apply, the report must retain all of them. Execution or
+evidence failure takes exit 2 precedence, explicit policy-review work takes
+exit 3 precedence over code findings, and code findings take exit 1. A
+consumer can choose a stricter reviewed policy, but it must not silently turn
+unknown evidence into success.
+
+The trusted implementation, configuration, policy, targets, and baselines must
+be extracted from an immutable base commit such as `origin/main`. Candidate
+browser shards and source are inputs only. The repository should first run the
+classifier as advisory, inspect its JSON/Markdown artifacts, then require the
+check only after an explicit human approval names the command, selected
+blocking signals, trusted base, and CI job. Neither ux-guard nor an agent should
+enable that requirement automatically.
+
+Every blocking result has two legitimate remediation paths:
+
+1. fix candidate product/source code and regenerate evidence;
+2. prepare an explicit policy, use-case, workflow, target, control, or baseline
+   candidate with a visible diff for separate review.
+
+Automatically updating a baseline, target, waiver, or policy to make the same
+candidate pass is never a remediation.
+
 Useful Agent Skill prompts:
 
 > Show me where ux-guard scoring comes from and explain every score

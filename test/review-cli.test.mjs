@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { main } from '../lib/cli.mjs';
+import { createJourneyPolicy } from '../lib/journey-policy.mjs';
+import { createJourneyReport } from '../lib/journeys.mjs';
 import { REVIEW_AGENT_PROMPTS } from '../lib/review-command.mjs';
 import { DEFAULT_REVIEW_PATHS, saveReview } from '../lib/review-store.mjs';
-import { capture, tempRepo } from './helpers.mjs';
+import { runFor } from './contract-helpers.mjs';
+import { capture, config, tempRepo } from './helpers.mjs';
 import { context, draft, freshReview, listFiles, prepared, reviewRepo } from './review-helpers.mjs';
 
 async function run(args) {
@@ -60,6 +63,227 @@ test('review --format json reports status without starting the app or writing fi
   assert.equal(document.safety.policyChanged, false);
   assert.match(document.adoptCommand, /review adopt/);
   assert.deepEqual(listFiles(root), before);
+});
+
+test('review audit assesses the exact saved preview against an explicit trusted base without writing', async () => {
+  const root = reviewRepo({
+    git: true,
+    extra: {
+      'ux/patterns-baseline.json': {
+        version: 1,
+        controlValues: {},
+        debt: {
+          'inline-style': {},
+          'hard-coded-color': {},
+          'px-literal': {},
+          'raw-button': {},
+          'icon-library': {},
+        },
+      },
+    },
+  });
+  const ctx = prepared(root);
+  saveReview(ctx, {
+    ...freshReview(ctx),
+    proposals: {
+      'review-dashboard': { action: 'approve' },
+    },
+  });
+  const beforeReview = readFileSync(join(root, DEFAULT_REVIEW_PATHS.review), 'utf8');
+  const beforePreview = readFileSync(join(root, DEFAULT_REVIEW_PATHS.preview), 'utf8');
+
+  const result = await run([
+    '--root',
+    root,
+    '--base',
+    'HEAD',
+    '--format',
+    'json',
+    'review',
+    'audit',
+  ]);
+  assert.equal(result.code, 0, result.err);
+  const audit = JSON.parse(result.out);
+  assert.equal(audit.kind, 'ux-guard-review-audit');
+  assert.equal(audit.approval.state, 'unapproved');
+  assert.equal(audit.provenance.preview.matchesSavedReview, true);
+  assert.equal(audit.review.proposals.decided, 1);
+  assert.equal(audit.review.proposals.pending, 2);
+  assert.equal(audit.catalogs.active.approval, 'reviewed-active-policy');
+  assert.equal(audit.catalogs.preview.approval, 'unapproved-review-preview');
+  assert.equal(audit.assessment.evidence.status, 'unconfigured');
+  assert.equal(audit.assessment.visuals.status, 'not-evaluated');
+  assert.equal(audit.guard.recommendedExit, 2);
+  assert.deepEqual(audit.safety.filesWritten, []);
+
+  const markdown = await run([
+    '--root',
+    root,
+    '--base',
+    'HEAD',
+    '--format',
+    'markdown',
+    'review',
+    'audit',
+  ]);
+  assert.equal(markdown.code, 0, markdown.err);
+  assert.match(markdown.out, /Unapproved, read-only assessment/);
+  assert.match(markdown.out, /Two explicit remediation paths/);
+  assert.equal(readFileSync(join(root, DEFAULT_REVIEW_PATHS.review), 'utf8'), beforeReview);
+  assert.equal(readFileSync(join(root, DEFAULT_REVIEW_PATHS.preview), 'utf8'), beforePreview);
+});
+
+test('review audit distinguishes compatible candidate diagnostics from incompatible evidence without treating either as a trusted pass', async () => {
+  const policy = createJourneyPolicy([
+    {
+      useCaseId: 'create-record',
+      journeyId: 'standard',
+      variant: 'canonical',
+      intent: {
+        summary: 'Create a record.',
+        steps: ['Open the form.', 'Create the record.'],
+        success: 'The record appears.',
+      },
+      approval: { status: 'owner-approved', approvedBy: 'product-owner' },
+      automation: { status: 'bound', source: 'e2e/create-record.spec.ts' },
+      measurements: { explicit: [], elapsed: null },
+    },
+  ]);
+  const report = createJourneyReport([], {
+    catalog: ['create-record'],
+    policy,
+    run: runFor(policy, []),
+  });
+  const root = reviewRepo({
+    withConfig: false,
+    git: true,
+    extra: {
+      '.uxguard.json': config({
+        journeys: {
+          policy: 'ux/journey-policy.json',
+          report: 'test-results/ux-guard/journeys.json',
+        },
+      }),
+      'ux/journey-policy.json': policy,
+      'ux/patterns-baseline.json': {
+        version: 1,
+        controlValues: {},
+        debt: {
+          'inline-style': {},
+          'hard-coded-color': {},
+          'px-literal': {},
+          'raw-button': {},
+          'icon-library': {},
+        },
+      },
+      'test-results/ux-guard/journeys.json': report,
+    },
+  });
+  const ctx = prepared(root);
+  saveReview(ctx, {
+    ...freshReview(ctx),
+    proposals: {
+      'review-dashboard': { action: 'approve' },
+    },
+  });
+  const command = [
+    '--root',
+    root,
+    '--base',
+    'HEAD',
+    '--journey-report',
+    'test-results/ux-guard/journeys.json',
+    '--format',
+    'json',
+    'review',
+    'audit',
+  ];
+  const compatible = await run(command);
+  assert.equal(compatible.code, 0, compatible.err);
+  const compatibleAudit = JSON.parse(compatible.out);
+  assert.equal(compatibleAudit.assessment.evidence.status, 'compatible');
+  assert.equal(
+    compatibleAudit.assessment.evidence.executionTrust,
+    'candidate-untrusted',
+  );
+  assert.equal(compatibleAudit.guard.status, 'block-untrusted-execution');
+  assert.equal(compatibleAudit.guard.recommendedExit, 2);
+
+  report.run.tool.version = '0.5.0';
+  writeFileSync(
+    join(root, 'test-results/ux-guard/journeys.json'),
+    `${JSON.stringify(report, null, 2)}\n`,
+  );
+  const result = await run(command);
+  assert.equal(result.code, 0, result.err);
+  const audit = JSON.parse(result.out);
+  assert.equal(audit.assessment.status, 'unknown');
+  assert.equal(audit.assessment.evidence.status, 'incompatible');
+  assert.equal(audit.assessment.scoring.status, 'not-scored');
+  assert.equal(audit.guard.status, 'block-unknown-evidence');
+  assert.equal(audit.guard.recommendedExit, 2);
+  assert.ok(
+    audit.assessment.useCases.every(({ scoring }) => scoring.score === null),
+  );
+});
+
+test('review audit rejects stale previews and a working active catalog that differs from its trusted judge', async () => {
+  const root = reviewRepo({
+    git: true,
+    extra: {
+      'ux/patterns-baseline.json': {
+        version: 1,
+        controlValues: {},
+        debt: {
+          'inline-style': {},
+          'hard-coded-color': {},
+          'px-literal': {},
+          'raw-button': {},
+          'icon-library': {},
+        },
+      },
+    },
+  });
+  const ctx = prepared(root);
+  saveReview(ctx, freshReview(ctx));
+  const savedPreview = readFileSync(
+    join(root, DEFAULT_REVIEW_PATHS.preview),
+    'utf8',
+  );
+  writeFileSync(
+    join(root, DEFAULT_REVIEW_PATHS.preview),
+    '# ux-guard generated preview; not approved or adopted\nversion: 1\ninventory: partial\nuse_cases: []\n',
+  );
+  const result = await run([
+    '--root',
+    root,
+    '--base',
+    'HEAD',
+    '--format',
+    'json',
+    'review',
+    'audit',
+  ]);
+  assert.equal(result.code, 2);
+  assert.match(result.err, /does not exactly match the saved review/);
+
+  writeFileSync(join(root, DEFAULT_REVIEW_PATHS.preview), savedPreview);
+  writeFileSync(
+    join(root, 'ux/use-cases.yml'),
+    `${readFileSync(join(root, 'ux/use-cases.yml'), 'utf8')}# candidate policy edit\n`,
+  );
+  const changedJudge = await run([
+    '--root',
+    root,
+    '--base',
+    'HEAD',
+    '--format',
+    'json',
+    'review',
+    'audit',
+  ]);
+  assert.equal(changedJudge.code, 2);
+  assert.match(changedJudge.err, /differs from trusted base/);
 });
 
 test('prepare and adopt run end to end and leave configuration and baselines unchanged', async () => {
@@ -188,7 +412,7 @@ test('review help and documentation describe the unapproved workflow with the ex
   }
   const result = await run(['review', '--help']);
   assert.equal(result.code, 0);
-  assert.match(result.out, /usage: ux-guard review \[prepare\|adopt\]/);
+  assert.match(result.out, /usage: ux-guard review \[prepare\|audit\|adopt\]/);
   assert.match(result.out, /bound to 127\.0\.0\.1/);
   assert.match(result.out, /never changes active policy, baselines,\s+targets, waivers, or enforcement/);
   const general = await run(['--help']);

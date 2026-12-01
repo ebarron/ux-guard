@@ -65,6 +65,7 @@ const LIBRARY_FILES = [
   'patterns.mjs',
   'playwright.mjs',
   'review-app',
+  'review-audit.mjs',
   'review-command.mjs',
   'review-server.mjs',
   'review-store.mjs',
@@ -230,7 +231,7 @@ function verifyRepositoryBoundary() {
     const source = readFileSync(join(ROOT, 'test', name), 'utf8');
     return count + [...source.matchAll(/^test\(/gm)].length;
   }, 0);
-  assert.equal(testCount, 160);
+  assert.equal(testCount, 163);
 }
 
 function verifyPackedBoundary() {

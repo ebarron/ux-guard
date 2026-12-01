@@ -23,7 +23,11 @@ not guaranteed before 1.0.
   `docs/use-case-review.md`, and `docs/use-case-review-design.md`.
 - Added canonical direct-route entry points alongside navigation and assistant
   bindings, without counting route-only evidence as navigation coverage.
-- Added 45 tests for the review model, storage safety, local-server security,
+- Added `review audit`, a read-only JSON/Markdown assessment of the exact saved
+  unapproved preview against an explicit trusted base. It separates active and
+  preview state, reports incompatible evidence as unknown, and emits
+  non-activating check-in guard guidance.
+- Added 48 tests for the review model, storage safety, local-server security,
   CLI, and keyboard and labelling behavior.
 
 ### Changed

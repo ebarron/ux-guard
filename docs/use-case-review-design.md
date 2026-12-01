@@ -54,6 +54,47 @@ A file that claims `approval.status` is `approved`, or that
 `activatesCatalog` is true, is rejected. Approval of the catalog is the
 `review adopt` command, not a field an agent can set.
 
+## Read-only audit contract
+
+`review audit` is intentionally between Save and Adopt. It requires the exact
+saved review/preview pair and an explicit trusted Git revision. The preview
+catalog is parsed and validated in memory while the active catalog, reviewed
+journey policy, targets, comparison baselines, visual policy, and static
+pattern baseline come from the trusted revision. Candidate source and optional
+versioned journey evidence remain candidate inputs; they cannot replace their
+judge.
+
+The versioned `ux-guard-review-audit` document keeps definition/mapping
+readiness, source/control compliance, evidence compatibility, quality, target
+attainment, regression, and numerical scoring separate. Every preview use case
+has an assessment record. A use case without reviewed journey coverage or
+compatible measurements is `not-evaluated` and `not-scored` with the missing
+prerequisite; catalog acceptance or an entry-point mapping alone never creates
+a UX score.
+
+Evidence parser/version failures are data in this read-only report:
+`incompatible` or `invalid`, with a fail-closed recommended guard exit. Unsafe
+paths, malformed trusted policy, a missing trusted base, an unsaved review, or
+a preview mismatch remain command errors. Rendering the audit exits 0 because
+the command does not enforce; its `guard.recommendedExit` documents how a
+separately approved trusted CI classifier would treat the same state.
+Configured visual candidates are not assumed current: visual evidence remains
+not evaluated unless the caller supplies an explicit current manifest.
+Compatible local journey evidence remains `candidate-untrusted`. It can support
+diagnostic quality, target, regression, and scoring output, but the guard stays
+fail-closed until immutable-base authoritative regeneration establishes
+trusted execution.
+
+No audit path writes, approves, adopts, promotes, or changes enforcement.
+
+The local app does not yet render this audit contract. A coherent later GUI
+addition is one read-only **Audit** tab backed by the same JSON: an active vs
+preview provenance banner, review and mapping readiness, control findings,
+evidence/quality/target/regression columns, per-use-case score or a named
+missing prerequisite, and the two remediation paths. The tab must not add
+approval, adoption, baseline, target, or enforcement controls and must not
+reimplement evaluation in browser JavaScript.
+
 ## Use-case approval and catalog adoption
 
 In the app, **Approve this use case** is a decision about the complete

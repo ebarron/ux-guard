@@ -70,6 +70,14 @@ safety model.
 - `review --format json` reports review status without starting the app.
 - `review prepare` validates `ux-guard/use-case-draft.json` and writes an
   unapproved, identity-stamped candidate without overwriting.
+- `review audit --base <ref> --format json|markdown` evaluates the exact saved
+  preview against trusted policy without adopting it. `--journey-report
+  <path>` selects versioned current evidence while leaving configuration
+  unchanged. `--visual-candidate <path>` opts into an explicitly current visual
+  manifest; historical configured visual candidates are not reused implicitly.
+  The output separates active and preview state, readiness,
+  source/control findings, evidence compatibility, quality, targets,
+  regression, and per-use-case score-or-not-scored.
 - `review adopt` writes the active catalog after explicit owner approval. It
   requires `--reviewer`, `--reviewed-at`, `--rationale`, a saved, current,
   conflict-free review, and `--replace-catalog-sha256` when a catalog exists.
@@ -78,6 +86,15 @@ Saving in the app writes only `ux-guard/use-case-review.json` and
 `ux-guard/use-case-catalog.preview.yml`, both unapproved. No review command
 changes configuration, baselines, targets, waivers, inventory, or
 enforcement.
+
+`review audit` exits 0 when it renders successfully. Findings and missing or
+incompatible evidence appear in `guard.recommendedExit` as 1 or 2; applying
+that recommendation in CI requires a separate reviewed enforcement decision.
+Malformed trusted policy, unsafe inputs, a missing base, or a stale preview
+match exit 2.
+Compatible local journey evidence remains candidate-untrusted: it can render
+diagnostic quality and scores, but its check-in recommendation stays at exit 2
+until pinned-base authoritative regeneration establishes trusted execution.
 
 ### Trusted-base comparisons
 
