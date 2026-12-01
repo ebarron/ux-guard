@@ -15,12 +15,17 @@ import {
   JOURNEY_ARTIFACT_VERSION,
   JOURNEY_POLICY_VERSION,
 } from '../lib/journey-policy.mjs';
+import {
+  INTERFACE_AUDIT_VERSION,
+  INTERFACE_INTENT_VERSION,
+} from '../lib/interfaces.mjs';
 import { JOURNEY_REPORT_VERSION } from '../lib/journeys.mjs';
 import { OBSERVATION_VERSION } from '../lib/observations.mjs';
 import {
   RUN_ENVELOPE_VERSION,
   UX_GUARD_TOOL_VERSION,
 } from '../lib/run-contract.mjs';
+import { RATCHET_DECISION_VERSION } from '../lib/ratchet.mjs';
 import { JOURNEY_SHARD_VERSION } from '../lib/shards.mjs';
 import {
   OWNER_TARGETS_VERSION,
@@ -42,10 +47,12 @@ const RELEASE_WORKFLOW_PATH = '.github/workflows/release.yml';
 const EXPORTS = {
   './authoritative': './lib/authoritative.mjs',
   './baselines': './lib/baselines.mjs',
+  './interfaces': './lib/interfaces.mjs',
   './journey-policy': './lib/journey-policy.mjs',
   './journeys': './lib/journeys.mjs',
   './observations': './lib/observations.mjs',
   './playwright': './lib/playwright.mjs',
+  './ratchet': './lib/ratchet.mjs',
   './run-contract': './lib/run-contract.mjs',
   './shards': './lib/shards.mjs',
   './targets': './lib/targets.mjs',
@@ -59,11 +66,13 @@ const LIBRARY_FILES = [
   'cli.mjs',
   'config.mjs',
   'discovery.mjs',
+  'interfaces.mjs',
   'journey-policy.mjs',
   'journeys.mjs',
   'observations.mjs',
   'patterns.mjs',
   'playwright.mjs',
+  'ratchet.mjs',
   'review-app',
   'review-audit.mjs',
   'review-command.mjs',
@@ -80,6 +89,7 @@ const LIBRARY_FILES = [
 const REVIEW_APP_FILES = ['app.css', 'app.js', 'index.html'];
 const PACKED_FILES = [
   'docs/cli-reference.md',
+  'docs/ratchet-model.md',
   'docs/scoring-and-backslide.md',
   'docs/test-suite.md',
   'docs/use-case-review-design.md',
@@ -162,6 +172,8 @@ function verifyVersions() {
   assert.deepEqual(
     {
       authoritativeBundle: AUTHORITATIVE_BUNDLE_VERSION,
+      interfaceAudit: INTERFACE_AUDIT_VERSION,
+      interfaceIntent: INTERFACE_INTENT_VERSION,
       journeyArtifact: JOURNEY_ARTIFACT_VERSION,
       journeyBaseline: JOURNEY_BASELINE_VERSION,
       journeyComparison: JOURNEY_COMPARISON_VERSION,
@@ -170,6 +182,7 @@ function verifyVersions() {
       journeyShard: JOURNEY_SHARD_VERSION,
       observation: OBSERVATION_VERSION,
       ownerTargets: OWNER_TARGETS_VERSION,
+      ratchetDecision: RATCHET_DECISION_VERSION,
       runEnvelope: RUN_ENVELOPE_VERSION,
       targetAttainment: TARGET_ATTAINMENT_VERSION,
       verdictReport: VERDICT_REPORT_VERSION,
@@ -179,7 +192,9 @@ function verifyVersions() {
       visualProfileSet: VISUAL_PROFILE_SET_VERSION,
     },
     {
-      authoritativeBundle: 1,
+      authoritativeBundle: 2,
+      interfaceAudit: 1,
+      interfaceIntent: 2,
       journeyArtifact: 2,
       journeyBaseline: 1,
       journeyComparison: 2,
@@ -187,7 +202,8 @@ function verifyVersions() {
       journeyReport: 5,
       journeyShard: 1,
       observation: 1,
-      ownerTargets: 2,
+      ownerTargets: 3,
+      ratchetDecision: 1,
       runEnvelope: 1,
       targetAttainment: 1,
       verdictReport: 6,
@@ -231,7 +247,7 @@ function verifyRepositoryBoundary() {
     const source = readFileSync(join(ROOT, 'test', name), 'utf8');
     return count + [...source.matchAll(/^test\(/gm)].length;
   }, 0);
-  assert.equal(testCount, 163);
+  assert.equal(testCount, 183);
 }
 
 function verifyPackedBoundary() {

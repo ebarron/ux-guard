@@ -32,10 +32,12 @@
   "exports": {
     "./authoritative": "./lib/authoritative.mjs",
     "./baselines": "./lib/baselines.mjs",
+    "./interfaces": "./lib/interfaces.mjs",
     "./journey-policy": "./lib/journey-policy.mjs",
     "./journeys": "./lib/journeys.mjs",
     "./observations": "./lib/observations.mjs",
     "./playwright": "./lib/playwright.mjs",
+    "./ratchet": "./lib/ratchet.mjs",
     "./run-contract": "./lib/run-contract.mjs",
     "./shards": "./lib/shards.mjs",
     "./targets": "./lib/targets.mjs",

@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DEBT_RULES, baselineFromScan, compare, scanSource, validateBaseline } from '../lib/patterns.mjs';
+import {
+  DEBT_RULES,
+  baselineFromScan,
+  compare,
+  compareOperationalScan,
+  scanSource,
+  validateBaseline,
+} from '../lib/patterns.mjs';
 import { ConfigError } from '../lib/yaml.mjs';
 import { config, ts } from './helpers.mjs';
 
@@ -90,6 +97,28 @@ test('compare blocks new control values and per-file debt growth, and reports st
     { rule: 'unused-control-value', key: 'Button.size', value: 'xs' },
     { rule: 'inline-style', file: 'b.tsx', count: 0, limit: 1 },
   ]);
+});
+
+test('operational pattern floor advances after improvements without baseline rewrites', () => {
+  const knownDebt = scanOf({
+    'a.tsx':
+      `import { Button } from '@example/ui'; export const A = () => ` +
+      `<div style={{}}><Button size="xs" /></div>;`,
+  });
+  const improved = scanOf({
+    'a.tsx':
+      `import { Button } from '@example/ui'; export const A = () => ` +
+      `<div><Button size="xs" /></div>;`,
+  });
+  const firstGeneration = compareOperationalScan(knownDebt, improved);
+  assert.equal(firstGeneration.findings.length, 0);
+  assert.equal(firstGeneration.improvements.length, 1);
+  assert.equal(firstGeneration.knownDebt.length, 0);
+
+  const returnedTowardDebt = compareOperationalScan(improved, knownDebt);
+  assert.equal(returnedTowardDebt.findings.length, 1);
+  assert.equal(returnedTowardDebt.findings[0].rule, 'inline-style');
+  assert.equal(returnedTowardDebt.knownDebt[0].count, 1);
 });
 
 test('baselines are deterministic and malformed baselines fail closed', () => {

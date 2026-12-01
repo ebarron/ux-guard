@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   TARGET_ATTAINMENT_SCHEMA,
+  compareTargetAttainment,
   evaluateTargetAttainment,
   validateTargetAttainment,
 } from '../lib/targets.mjs';
@@ -185,6 +186,34 @@ test('unexecutable and unmeasured target journeys are not scored', () => {
   );
   assert.equal(score.status, 'not-scored');
   assert.equal(score.score, null);
+});
+
+test('target ratchet compares direction from the immutable operational floor', () => {
+  const floor = evaluate({
+    journeys: [measured('standard', { editedFields: 5 })],
+    metrics: [metricTarget('standard', 'editedFields', 3)],
+  }).attainment;
+  const improved = evaluate({
+    journeys: [measured('standard', { editedFields: 4 })],
+    metrics: [metricTarget('standard', 'editedFields', 3)],
+  }).attainment;
+  const returnedTowardDebt = evaluate({
+    journeys: [measured('standard', { editedFields: 5 })],
+    metrics: [metricTarget('standard', 'editedFields', 3)],
+  }).attainment;
+
+  const firstGeneration = compareTargetAttainment(floor, improved);
+  assert.equal(firstGeneration.status, 'improvement');
+  assert.equal(firstGeneration.summary.improvements, 1);
+  assert.equal(improved.status, 'breached');
+
+  const secondGeneration = compareTargetAttainment(
+    improved,
+    returnedTowardDebt,
+  );
+  assert.equal(secondGeneration.status, 'regression');
+  assert.equal(secondGeneration.summary.regressions, 1);
+  assert.equal(returnedTowardDebt.status, 'breached');
 });
 
 test('target breaches render independently with actionable recommendations', () => {

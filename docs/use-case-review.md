@@ -3,6 +3,8 @@
 `ux-guard review` opens a local app for deciding which user workflows the
 repository's use-case catalog should cover. The app helps people review an
 assessment; it does not approve, adopt, check in, or enforce anything.
+The full declare, audit, guard, and repeat contract is in the
+[ratchet model](ratchet-model.md).
 
 ```sh
 npx ux-guard review
@@ -50,8 +52,8 @@ Other prompts the bundled skill understands:
    - reject, merge, or split a proposal, or add a missed use case;
    - map each surface and workflow to use cases, or exclude it with a
      rationale;
-   - edit persona, goal, success outcome, tier, effect, rationale, and optional
-     entry points;
+   - edit persona, goal, success outcome, tier, effect, rationale, optional
+     legacy requirement text, and optional entry points;
    - see unresolved decisions, validation problems, and coverage totals;
    - preview the exact catalog diff.
 4. **Save.** Saving writes the decisions to `ux-guard/use-case-review.json` and
@@ -65,6 +67,26 @@ Other prompts the bundled skill understands:
 6. **Check in and enforce, separately.** Adoption writes only the catalog.
    Checking it in, changing inventory or enforcement, and adopting baselines
    or waivers remain separate decisions.
+
+### Delivery-interface and requirement intent
+
+The catalog review remains backward compatible with legacy free-text
+requirements. Those strings do not become scored targets or approved
+compliance rules. Prepare a separate non-adopting migration candidate with:
+
+```sh
+npx ux-guard interfaces propose \
+  --candidate ux/interface-intent.candidate.json \
+  --format json
+```
+
+The candidate always contains Browser UI, Agentic, and API lanes. Requirements
+are optional. A migrated legacy string receives a deterministic candidate ID
+but empty interface scope and bindings, requiring explicit review rather than
+invented approval. Reviewers may set applicability, priority, requirement
+scope, and generic evidence/rule bindings without knowing a route, endpoint,
+tool, or prompt. `interfaces inspect` validates the candidate; neither command
+adopts it or changes the saved use-case review.
 
 ## Commands
 
@@ -105,6 +127,9 @@ The audit reports:
 - source/control-policy findings from candidate source against trusted policy;
 - journey compatibility and coverage, quality, reviewed-target attainment,
   regression, and score-or-not-scored per preview use case;
+- independent Browser UI, Agentic, and API results, including optional
+  requirement compliance as `compliant`, `noncompliant`, `unknown`, `unbound`,
+  or `not-specified`;
 - a non-activating guard recommendation and the two remediation paths: fix
   candidate product/source code, or prepare a visible policy/catalog/workflow,
   target, or baseline candidate for separate review.
@@ -128,7 +153,7 @@ recommended check-in result stays fail-closed until the consumer's pinned-base
 authoritative runner regenerates and classifies the evidence.
 
 The command exits 0 when it renders the audit successfully, even when its
-`guard.recommendedExit` is 1 or 2. That guard value is advice only. A consumer
+`guard.recommendedExit` is 1, 2, or 3. That guard value is advice only. A consumer
 must separately review and activate a pinned trusted-base CI classifier before
 it can block check-in.
 
@@ -234,10 +259,12 @@ Fields:
   traversal segment, encoded separator, repeated slash, or trailing slash.
   They do not count as navigation-surface coverage. A use case without
   `starts` remains valid and appears in the preview with implementation
-  coverage marked unknown. `requirements`, `gaps`, `rationale`, and
+  coverage marked unknown. Legacy free-text `requirements`, `gaps`, `rationale`, and
   `capability` (`present`,
   `partial`, `absent`, `deployment-dependent`, `not-applicable`, `unknown`)
-  are optional.
+  are optional. Free-text requirements remain valid compatibility input but
+  require a separate interface-intent migration review before they become
+  stable, scoped, bound compliance intent.
 - Assessment authors should populate every required field supported by
   repository evidence. They must never invent a goal or success statement.
   Add a direct-route binding only when repository routes, workflows, or tests
@@ -298,7 +325,8 @@ assistant bindings remain supported. A direct route describes a route entry
 without claiming a navigation mapping; a mapped surface explicitly classified
 as `hidden` therefore derives a direct route rather than a navigation id. A
 merged proposal contributes its entry points,
-requirements, and gaps to its target. A use case with no manual or derived
+legacy requirement text, and gaps to its target. Stable scoped requirements
+remain in interface intent. A use case with no manual or derived
 entry point stays in the catalog while its implementation coverage is shown as
 unknown. Rejecting or splitting a proposal leaves anything mapped to it
 unresolved until it is remapped. An exclusion without a rationale counts as

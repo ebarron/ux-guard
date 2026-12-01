@@ -104,7 +104,7 @@ export const Page = () => <main>{colors.join(',')}</main>;
   assert.equal(
     readmeSource.slice(0, sourceGettingStartedAt),
     approvedOpener,
-    'README opener must stay byte-for-byte aligned with reviewed commit 2c9d257',
+    'README opener must stay byte-for-byte aligned with the approved fixture',
   );
   const readme = readmeSource.replaceAll('\r\n', '\n');
   const gettingStartedAt = readme.indexOf('## Getting started');
@@ -140,7 +140,7 @@ export const Page = () => <main>{colors.join(',')}</main>;
   );
   assert.match(
     readme,
-    /\[Enumerated 160-test catalog and verification commands\]\(docs\/test-suite\.md\)/,
+    /\[Enumerated 183-test catalog and verification commands\]\(docs\/test-suite\.md\)/,
   );
   const introduction = '`setup` inspects non-test UI source and reports what it could establish:';
   const introductionAt = readme.indexOf(introduction);

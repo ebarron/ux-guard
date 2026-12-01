@@ -377,6 +377,75 @@ test('journey baseline lifecycle is unapproved, inspectable, no-overwrite, and e
   );
 });
 
+test('interface intent proposal migrates legacy requirements without rewriting saved review', async () => {
+  const savedReview = `${JSON.stringify({
+    kind: 'ux-guard-use-case-review',
+    version: 1,
+    revision: 4,
+    proposals: {},
+  })}\n`;
+  const root = repo({
+    'ux/use-cases.yml': CATALOG.replace(
+      '      - nav_id: records\n        route: /records\n',
+      `      - nav_id: records
+        route: /records
+    requirements:
+      - "The completed outcome is visible."
+`,
+    ),
+    'ux/review/saved-review.json': savedReview,
+  });
+  const candidatePath = 'ux/interface-intent.candidate.json';
+  const proposed = await run(
+    root,
+    'interfaces',
+    'propose',
+    '--candidate',
+    candidatePath,
+    '--format',
+    'json',
+  );
+  assert.equal(proposed.code, 0);
+  const candidate = JSON.parse(
+    readFileSync(join(root, candidatePath), 'utf8'),
+  );
+  assert.equal(candidate.approval.status, 'candidate');
+  assert.equal(candidate.migration.status, 'review-required');
+  assert.equal(candidate.migration.legacyRequirements, 1);
+  assert.deepEqual(candidate.useCases[0].requirements[0].interfaces, []);
+  assert.deepEqual(candidate.useCases[0].requirements[0].bindings, []);
+  assert.equal(
+    readFileSync(join(root, 'ux/review/saved-review.json'), 'utf8'),
+    savedReview,
+  );
+  assert.equal(
+    (
+      await run(
+        root,
+        'interfaces',
+        'propose',
+        '--candidate',
+        candidatePath,
+      )
+    ).code,
+    2,
+  );
+  assert.equal(
+    (
+      await run(
+        root,
+        'interfaces',
+        'inspect',
+        '--candidate',
+        candidatePath,
+        '--format',
+        'json',
+      )
+    ).code,
+    0,
+  );
+});
+
 test('journey baseline lifecycle rejects traversal, symlinks, and malformed candidates', async () => {
   const reviewed = journeyPolicy();
   const root = repo({

@@ -87,8 +87,22 @@ Saving in the app writes only `ux-guard/use-case-review.json` and
 changes configuration, baselines, targets, waivers, inventory, or
 enforcement.
 
+### `interfaces`
+
+- `interfaces propose --candidate <path> --format json` writes a no-overwrite,
+  unapproved Browser UI/Agentic/API intent candidate. Optional legacy
+  free-text requirements receive deterministic candidate IDs but no inferred
+  scope, binding, or approval.
+- `interfaces inspect --candidate <path> --format json` validates and renders
+  the candidate without adopting it.
+
+Stable requirements carry explicit interface scope and generic evidence/rule
+bindings. Neither command changes the catalog, saved use-case review,
+configuration, policy, targets, baselines, or enforcement.
+
 `review audit` exits 0 when it renders successfully. Findings and missing or
-incompatible evidence appear in `guard.recommendedExit` as 1 or 2; applying
+incompatible evidence and judge candidates appear in `guard.recommendedExit`
+as 1, 2, or 3; applying
 that recommendation in CI requires a separate reviewed enforcement decision.
 Malformed trusted policy, unsafe inputs, a missing base, or a stale preview
 match exit 2.

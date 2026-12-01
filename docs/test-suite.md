@@ -1,6 +1,6 @@
 # Test suite catalog
 
-ux-guard has exactly 160 generic tests. This catalog was built from the test
+ux-guard has exactly 183 generic tests. This catalog was built from the test
 names discovered by Node's test runner, not from a feature checklist. Run
 `npm test` to execute them and `npm run check:test-catalog` to verify that this
 page still matches the test files and names.
@@ -13,15 +13,17 @@ application.
 
 - `trusted authoritative regeneration owns aggregation, policy, and verdicts` — Proves trusted regeneration derives the final advisory bundle from trusted policy and raw shards instead of accepting a candidate-authored verdict.
 
-## `test/baselines.test.mjs` (7 tests)
+## `test/baselines.test.mjs` (9 tests)
 
 - `baseline v1 is canonical, strict, hash-bound, and separates candidate from review` — Proves baseline serialization is deterministic, validates its schema and hashes, and keeps an unreviewed candidate distinct from approval.
 - `baseline validation rejects unsafe paths, duplicate artifacts, and malformed approval` — Proves malformed provenance, repeated artifacts, unsafe paths, and invalid review metadata fail closed.
 - `synthetic metric changes require reviewed per-metric tolerances` — Proves each interaction metric is compared only with its explicitly reviewed tolerance.
 - `coverage, lifecycle, new findings, and severity cannot be offset by improvements` — Proves an improvement in one area cannot hide missing coverage, lifecycle failures, new findings, or worse severity elsewhere.
 - `a known-bad baseline preserves defects as evidence without declaring them acceptable` — Proves recording current defects does not convert those defects into acceptable UX.
+- `operational floor advances across generations without rewriting reviewed policy` — Proves a merged improvement becomes the next immutable execution floor and returning toward older debt is detected.
+- `required unexecutable identities cannot be exchanged at the same count` — Proves one recovered path cannot compensate for another required path becoming unexecutable.
 - `policy, schema, browser, and approval incompatibilities never become comparisons` — Proves incompatible evidence is reported as unavailable instead of being treated as a valid regression comparison.
-- `owner target v2 validates desired requirements and metric policy separately from baseline tolerances` — Proves desired targets remain a distinct reviewed contract from current-state regression tolerances.
+- `legacy owner target requirements parse with explicit migration diagnostics` — Proves target-v2 requirement text remains readable but is explicitly deprecated as compliance authority.
 
 ## `test/catalog.test.mjs` (6 tests)
 
@@ -32,7 +34,7 @@ application.
 - `accepts use cases without owner or entry points and reports their binding as unknown` — Proves definition validity does not depend on governance metadata or implementation bindings, while legacy owner metadata remains readable and unbound coverage stays explicit.
 - `rejects malformed use cases` — Proves invalid catalog records fail validation instead of being partially accepted.
 
-## `test/cli.test.mjs` (16 tests)
+## `test/cli.test.mjs` (17 tests)
 
 - `init, clean scan, canary, and check pass on a fresh repository` — Proves the pattern lifecycle initializes cleanly and the primary check works on a minimal configured repository.
 - `growth fails the scan and update refuses it without explicit acceptance` — Proves new pattern values fail policy checks and cannot enter the baseline accidentally.
@@ -41,6 +43,7 @@ application.
 - `missing journey measurements stay advisory and malformed reports fail closed` — Proves absent evidence is reported without a hard policy failure while invalid evidence is rejected.
 - `advisory journey findings render JSON and Markdown without changing exit status` — Proves human and machine reports expose UX findings while preserving advisory exit behavior.
 - `journey baseline lifecycle is unapproved, inspectable, no-overwrite, and explicitly promoted` — Proves a journey snapshot requires review, can be inspected, and cannot silently replace a reviewed baseline.
+- `interface intent proposal migrates legacy requirements without rewriting saved review` — Proves deterministic requirement migration is unapproved, no-overwrite, and leaves saved review state unchanged.
 - `journey baseline lifecycle rejects traversal, symlinks, and malformed candidates` — Proves candidate baseline paths and contents cannot escape or bypass repository trust boundaries.
 - `update removes stale entries without needing acceptance` — Proves obsolete pattern debt can be removed without authorizing new debt.
 - `a complete inventory with an unmapped surface fails, and strict mode fails a partial one` — Proves catalog completeness and strict-mode mapping requirements produce enforceable findings.
@@ -62,6 +65,20 @@ application.
 ## `test/hygiene.test.mjs` (1 test)
 
 - `public-source hygiene rejects consumer and framework assumptions` — Proves the public package remains generic and excludes consumer-specific identifiers, private links, and fixed framework assumptions.
+
+## `test/interfaces.test.mjs` (11 tests)
+
+- `migration exposes three unknown independent interfaces without failing legacy consumers` — Proves legacy catalogs expose Browser, Agentic, and API as distinct unknown lanes without becoming an immediate gate.
+- `each interface ratchets independently without compensating regressions` — Proves a Browser improvement cannot hide an Agentic regression.
+- `newly reviewed required binding fails closed` — Proves adopted required intent turns missing Agentic or API evidence bindings into an evidence failure.
+- `not-applicable requires rationale, remains distinct, and is unscored` — Proves reviewed non-applicability never collapses into unknown or receives a fabricated score.
+- `interface intent keeps product ownership separate from definitions` — Proves interface definitions do not reintroduce a required owner identity field.
+- `requirements are optional supporting intent and never manufacture a score` — Proves a use case remains valid with no requirements and scoring still requires reviewed measurable targets.
+- `requirement compliance distinguishes unbound, unknown, noncompliant, and compliant` — Proves requirement evidence states remain explicit and non-interchangeable.
+- `incomplete requirement evidence follows reviewed priority and requiredness` — Proves required or high-priority evidence fails closed while optional phased intent remains explicitly advisory.
+- `requirement evidence ratchets independently by interface` — Proves Browser requirement improvement cannot offset Agentic requirement regression.
+- `requirement intent changes are policy candidates until reviewed` — Proves requirement additions, edits, removals, or bindings cannot self-judge.
+- `legacy free-text requirements become deterministic unreviewed migration candidates` — Proves legacy text gains stable candidate IDs without inferred scope, bindings, approval, or saved-review changes.
 
 ## `test/journey-policy.test.mjs` (7 tests)
 
@@ -87,11 +104,12 @@ application.
 - `aggregates metrics and compares data without manufacturing a regression verdict` — Proves numerical aggregation remains separate from regression classification.
 - `report tampering cannot change completion counts or measured aggregates` — Proves derived completion and metric summaries are recalculated rather than trusted from input.
 
-## `test/patterns.test.mjs` (4 tests)
+## `test/patterns.test.mjs` (5 tests)
 
 - `records control values only for configured components from the configured module` — Proves pattern inventory ignores lookalike controls outside the reviewed component source.
 - `counts each debt rule` — Proves inline styles, hard-coded colors, pixel literals, native controls, and icon-library use are counted independently.
 - `compare blocks new control values and per-file debt growth, and reports stale entries` — Proves policy comparison catches new variation and debt while identifying removable baseline entries.
+- `operational pattern floor advances after improvements without baseline rewrites` — Proves reduced source debt cannot be reintroduced under stale checked-in allowances.
 - `baselines are deterministic and malformed baselines fail closed` — Proves pattern snapshots serialize stably and invalid snapshots are rejected.
 
 ## `test/playwright.test.mjs` (8 tests)
@@ -104,6 +122,13 @@ application.
 - `visual capture rejects an unreviewed viewport` — Proves screenshots cannot be accepted under dimensions outside the reviewed profile.
 - `visual capture rejects an unreviewed browser version` — Proves browser identity must match the reviewed visual profile.
 - `visual capture requires every reviewed mask to match` — Proves visual masks are valid only when every reviewed selector resolves.
+
+## `test/ratchet.test.mjs` (4 tests)
+
+- `absolute target debt stays visible without becoming a regression` — Proves unchanged target breaches remain visible debt while only directional worsening blocks.
+- `exit precedence retains every category` — Proves evidence, policy, regression, debt, improvement, and advisory signals survive deterministic exit precedence.
+- `visual changes await review unless a directional rule proves regression` — Proves exact-pixel change is a review candidate rather than an invented directional regression.
+- `candidate-controlled evidence producer fails closed` — Proves unattested or candidate-owned measurement production can never return a clean recommendation.
 
 ## `test/review-app.test.mjs` (12 tests)
 
@@ -206,13 +231,14 @@ application.
 - `ux-guard skill preserves approval, evidence, and production-UI guardrails` — Proves agent guidance cannot hide missing evidence, silently approve artifacts, or modify UI merely to pass.
 - `ux-guard skill is included by the npm package allowlist` — Proves the project skill is selected for distribution with the package.
 
-## `test/targets.test.mjs` (6 tests)
+## `test/targets.test.mjs` (7 tests)
 
-- `target attainment evaluates hard floors and strict at-most metrics` — Proves owner requirements and interaction ceilings are evaluated with their declared strictness.
+- `target attainment evaluates hard floors and strict at-most metrics` — Proves reviewed measurable targets and interaction ceilings are evaluated with their declared strictness.
 - `at-most score is 100 when met, proportional when breached, and zero for a breached zero target` — Proves score arithmetic handles success, proportional overage, and zero-limit breaches deterministically.
 - `journey and use-case scores use non-compensating minimum aggregation` — Proves a strong metric cannot hide a weaker one in rolled-up scores.
 - `partial and absent target coverage remain explicit without a global score` — Proves incomplete target definitions do not produce a misleading overall number.
 - `unexecutable and unmeasured target journeys are not scored` — Proves missing evidence does not become a fabricated low or high score.
+- `target ratchet compares direction from the immutable operational floor` — Proves an improvement advances the target floor and later movement toward old debt is a regression.
 - `target breaches render independently with actionable recommendations` — Proves target failures remain separate from quality findings and receive specific remediation text.
 
 ## `test/verdicts.test.mjs` (9 tests)

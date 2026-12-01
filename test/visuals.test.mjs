@@ -13,6 +13,7 @@ import test from 'node:test';
 import {
   canonicalHash,
   compareVisualManifests,
+  compareVisualOperationalFloor,
   createVisualManifest,
   parseVisualManifest,
   promoteVisualBundle,
@@ -223,6 +224,9 @@ test('comparison reports individual changes without aggregate masking', () => {
   assert.equal(comparison.status, 'changed');
   assert.equal(comparison.counts.changed, 1);
   assert.equal(comparison.checkpoints[0].status, 'changed');
+  const operational = compareVisualOperationalFloor(candidate, changed);
+  assert.equal(operational.status, 'changed');
+  assert.equal(operational.reason, 'checkpoint changes require individual owner review');
   assert.deepEqual(runVisualComparisonCanaries(), {
     onePixelSystemicChange: 'passed',
     missingCheckpoint: 'passed',
