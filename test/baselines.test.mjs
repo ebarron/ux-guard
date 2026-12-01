@@ -4,6 +4,7 @@ import {
   JOURNEY_BASELINE_SCHEMA,
   JOURNEY_COMPARISON_SCHEMA,
   compareJourneyBaseline,
+  compareJourneyOperationalFloor,
   createJourneyBaselineCandidate,
   journeyBaselineHash,
   parseJourneyBaseline,
@@ -14,6 +15,7 @@ import {
 } from '../lib/baselines.mjs';
 import {
   OWNER_TARGETS_SCHEMA,
+  ownerTargetsMigrationDiagnostics,
   ownerTargetsHash,
   parseOwnerTargets,
   validateOwnerTargets,
@@ -254,6 +256,89 @@ test('a known-bad baseline preserves defects as evidence without declaring them 
   assert.equal(verdict.readiness.trustedExecution, false);
 });
 
+test('operational floor advances across generations without rewriting reviewed policy', () => {
+  const reviewed = policy();
+  const reviewedDebtBoundary = reviewedBaseline(reviewed, [
+    measured('standard', { clicks: 4, status: 'unexecutable' }),
+  ]);
+  const knownDebt = report(reviewed, [
+    measured('standard', { clicks: 4, status: 'unexecutable' }),
+  ]);
+  const improved = report(reviewed, [measured('standard', { clicks: 3 })]);
+  const firstGeneration = compareJourneyOperationalFloor({
+    floor: knownDebt,
+    candidate: improved,
+    policy: reviewed,
+    reviewedBaseline: reviewedDebtBoundary,
+  });
+  assert.equal(firstGeneration.status, 'improvement');
+  assert.equal(
+    firstGeneration.hardFloors.find(
+      ({ id }) => id === 'unexecutable-lifecycle',
+    ).status,
+    'improvement',
+  );
+
+  const returnedTowardDebt = report(reviewed, [
+    measured('standard', { clicks: 4, status: 'unexecutable' }),
+  ]);
+  const secondGeneration = compareJourneyOperationalFloor({
+    floor: improved,
+    candidate: returnedTowardDebt,
+    policy: reviewed,
+    reviewedBaseline: reviewedDebtBoundary,
+  });
+  assert.equal(secondGeneration.status, 'regression');
+  assert.equal(
+    secondGeneration.hardFloors.find(
+      ({ id }) => id === 'unexecutable-lifecycle',
+    ).status,
+    'regression',
+  );
+  assert.equal(reviewedDebtBoundary.coverage.statuses.unexecutable, 1);
+});
+
+test('required unexecutable identities cannot be exchanged at the same count', () => {
+  const reviewed = policy(['standard', 'advanced']);
+  const reviewedDebtBoundary = reviewedBaseline(reviewed, [
+    measured('standard', { status: 'unexecutable' }),
+    measured('advanced'),
+  ]);
+  const floor = report(reviewed, [
+    measured('standard', { status: 'unexecutable' }),
+    measured('advanced'),
+  ]);
+  const candidate = report(reviewed, [
+    measured('standard'),
+    measured('advanced', { status: 'unexecutable' }),
+  ]);
+  const comparison = compareJourneyOperationalFloor({
+    floor,
+    candidate,
+    policy: reviewed,
+    reviewedBaseline: reviewedDebtBoundary,
+  });
+  assert.equal(
+    comparison.hardFloors.find(
+      ({ id }) => id === 'unexecutable-lifecycle',
+    ).status,
+    'unchanged',
+  );
+  assert.equal(comparison.status, 'regression');
+  assert.equal(
+    comparison.journeys.find(({ journeyRef }) =>
+      journeyRef.endsWith('.advanced'),
+    ).lifecycle.status,
+    'regression',
+  );
+  assert.equal(
+    comparison.journeys.find(({ journeyRef }) =>
+      journeyRef.endsWith('.standard'),
+    ).lifecycle.status,
+    'improvement',
+  );
+});
+
 test('policy, schema, browser, and approval incompatibilities never become comparisons', () => {
   const reviewed = policy();
   const baseline = reviewedBaseline(reviewed, [measured()]);
@@ -304,7 +389,7 @@ test('policy, schema, browser, and approval incompatibilities never become compa
   assert.match(unavailable.reason, /unapproved candidate/);
 });
 
-test('owner target v2 validates desired requirements and metric policy separately from baseline tolerances', () => {
+test('legacy owner target requirements parse with explicit migration diagnostics', () => {
   const reviewed = policy();
   const targets = {
     kind: 'ux-guard-owner-targets',
@@ -362,8 +447,15 @@ test('owner target v2 validates desired requirements and metric policy separatel
   };
   targets.canonicalHash = ownerTargetsHash(targets);
 
-  assert.equal(OWNER_TARGETS_SCHEMA.$id, 'urn:ux-guard:owner-targets:v2');
+  assert.equal(OWNER_TARGETS_SCHEMA.$id, 'urn:ux-guard:owner-targets:v3');
   assert.deepEqual(parseOwnerTargets(JSON.stringify(targets)), targets);
+  assert.deepEqual(
+    ownerTargetsMigrationDiagnostics(targets).map(({ code, count }) => ({
+      code,
+      count,
+    })),
+    [{ code: 'legacy-target-requirements-deprecated', count: 1 }],
+  );
   assert.equal(Object.hasOwn(targets, 'tolerances'), false);
 
   const duplicate = structuredClone(targets);

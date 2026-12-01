@@ -141,7 +141,7 @@ export function ownerTargets(
 ) {
   const targets = {
     kind: 'ux-guard-owner-targets',
-    version: 2,
+    version: 3,
     canonicalHash: '',
     approval:
       approvalStatus === 'reviewed'
@@ -161,7 +161,6 @@ export function ownerTargets(
       algorithm: 'sha256',
       digest: policyDigest(policyValue),
     },
-    requirements: [],
     metrics,
     metricPolicy: {
       nonRegressionAfterReview: [

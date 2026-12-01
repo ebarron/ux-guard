@@ -42,13 +42,18 @@ quality verdict.
 The aggregation is deliberately non-compensating:
 
 - A journey score is the minimum of its scoreable configured metric scores.
-- A use-case score is the minimum of its scored required journey scores.
+- A use-case × delivery-interface score is the minimum of its scored required
+  journey target scores.
 - A missing, unexecutable, unsuccessful, or unmeasured journey is not scored.
 - An `at-least` or `exactly` target is evaluated for attainment but is not
   numerically scored.
 - Partial score coverage stays `partially-scored`; absent coverage stays
   `not-scored`.
 - There is no product-wide scalar score.
+
+Optional supporting requirements are not numerical targets. Their independent
+`compliant`, `noncompliant`, `unknown`, `unbound`, or `not-specified` result
+never adds points, creates an average, or changes the score formula.
 
 ## What backslide detection compares
 
@@ -95,16 +100,18 @@ wrapper with an explicit reviewed failure policy.
 unapproved preview. A check-in guard should use the same meanings only after a
 separate enforcement review:
 
-- exit 0: trusted execution completed, required evidence is compatible, and no
-  selected reviewed-policy finding, regression, or target breach was observed;
-- exit 1: candidate code/source has a reviewed catalog or control-policy
-  finding, trusted regression, or reviewed-target breach;
+- exit 0: trusted execution completed and no confirmed regression applies;
+  unchanged target breaches and explicitly known unexecutable debt remain
+  visible as `pass-with-known-debt`;
+- exit 1: candidate code or evidence has a confirmed new or worsened
+  regression;
 - exit 2: trusted configuration, evidence, or execution is missing,
   incompatible, invalid, or failed, so the result is unknown rather than
   clean;
-- exit 3: candidate catalog, workflow, target, control policy, or baseline
-  files differ from the trusted base and require a separate visible policy
-  review. The candidate version is never used to judge itself.
+- exit 3: candidate catalog, workflow, interface intent, requirement binding,
+  target, control policy, or comparison-rule files differ from the trusted
+  base and require a separate visible policy review. The candidate version is
+  never used to judge itself.
 
 If several categories apply, the report must retain all of them. Execution or
 evidence failure takes exit 2 precedence, explicit policy-review work takes
@@ -112,9 +119,11 @@ exit 3 precedence over code findings, and code findings take exit 1. A
 consumer can choose a stricter reviewed policy, but it must not silently turn
 unknown evidence into success.
 
-The trusted implementation, configuration, policy, targets, and baselines must
-be extracted from an immutable base commit such as `origin/main`. Candidate
-browser shards and source are inputs only. The repository should first run the
+The trusted implementation, configuration, policy, targets, bindings, and
+comparison rules must be extracted from an immutable base commit such as
+`origin/main`. The immutable base-owned harness produces both floor and
+candidate evidence against their product builds; candidate measurement scripts
+are not inputs. The repository should first run the
 classifier as advisory, inspect its JSON/Markdown artifacts, then require the
 check only after an explicit human approval names the command, selected
 blocking signals, trusted base, and CI job. Neither ux-guard nor an agent should
@@ -128,6 +137,9 @@ Every blocking result has two legitimate remediation paths:
 
 Automatically updating a baseline, target, waiver, or policy to make the same
 candidate pass is never a remediation.
+
+See the [ratchet model](ratchet-model.md) for automatic floor advancement,
+delivery-interface separation, and requirement-compliance semantics.
 
 Useful Agent Skill prompts:
 

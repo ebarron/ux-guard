@@ -4,6 +4,8 @@ This records the design of `ux-guard review`: what it decides, what it
 refuses to change, and the limits accepted for the first version. The user
 workflow, draft fields, and commands are in
 [use-case review](use-case-review.md).
+The product-wide declaration, interface, trust, and enforcement invariants are
+in the [ratchet model](ratchet-model.md).
 
 ## Goal
 
@@ -20,8 +22,7 @@ enforcement.
 ## Compatibility
 
 This is an added command. `setup`, `check`, `report`, and the policy
-lifecycle commands are unchanged. Catalog, baseline, target, waiver, and
-configuration version numbers are unchanged. Catalog validation now treats
+lifecycle commands remain compatible. Catalog validation treats
 entry points as optional implementation bindings and `owner` as accepted
 legacy metadata rather than definition validity. There is no new runtime
 dependency. TypeScript remains the only one.
@@ -36,8 +37,9 @@ Files appear only when someone prepares a candidate, saves a review, or runs
 with the reviewer, a UTC time, a rationale, and, when a catalog already
 exists, the current file hash.
 
-The tool version stays `0.6.0` until a release. The change is listed under
-Unreleased.
+The original review workflow shipped in `0.7.0`. The unreleased interface
+intent and target-v3 contracts preserve its files and saved decisions without
+rewriting them.
 
 ## Four artifacts
 
@@ -67,7 +69,9 @@ judge.
 The versioned `ux-guard-review-audit` document keeps definition/mapping
 readiness, source/control compliance, evidence compatibility, quality, target
 attainment, regression, and numerical scoring separate. Every preview use case
-has an assessment record. A use case without reviewed journey coverage or
+has independent Browser UI, Agentic, and API assessment records. Optional
+supporting requirement compliance is a separate, non-compensating signal and
+never manufactures a score. A use case without reviewed journey coverage or
 compatible measurements is `not-evaluated` and `not-scored` with the missing
 prerequisite; catalog acceptance or an entry-point mapping alone never creates
 a UX score.
@@ -94,6 +98,14 @@ evidence/quality/target/regression columns, per-use-case score or a named
 missing prerequisite, and the two remediation paths. The tab must not add
 approval, adoption, baseline, target, or enforcement controls and must not
 reimplement evaluation in browser JavaScript.
+
+The interface-intent lifecycle is available through non-adopting
+`interfaces propose` and `interfaces inspect` artifacts. It supports optional
+stable requirement IDs, explicit interface scope, and generic evidence/rule
+bindings. Legacy catalog requirement strings become deterministic unreviewed
+migration candidates with empty scope and bindings; the saved catalog review
+is not changed. A future intent-review UI may edit this same artifact, but no
+separate requirement evaluator belongs in browser JavaScript.
 
 ## Use-case approval and catalog adoption
 
@@ -137,7 +149,8 @@ unresolved.
 
 Rejecting or splitting a proposal leaves anything mapped to it unresolved
 until it is remapped. A merge contributes the proposal's entry points,
-requirements, and gaps to an accepted target. A mapped navigation surface
+legacy requirement text, and gaps to an accepted target. Stable scoped
+requirements live in the separate interface-intent artifact. A mapped navigation surface
 becomes a `starts` binding on its use cases, including use cases already in the
 active catalog. A manual `{ entry: "route", route: "/path" }` binding represents
 a direct application route without a navigation id. It is intentionally

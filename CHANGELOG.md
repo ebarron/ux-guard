@@ -5,6 +5,23 @@ not guaranteed before 1.0.
 
 ## [Unreleased]
 
+### Added
+
+- Added the versioned generic ratchet decision and delivery-interface
+  contracts, including independent Browser UI, Agentic, and API results,
+  automatic trusted operational floors, base-owned Browser evidence
+  production, requirement compliance, and explicit exit-3 judge candidates.
+- Added no-overwrite `interfaces propose` and read-only `interfaces inspect`
+  migration tooling.
+
+### Changed
+
+- Made optional requirements stable-ID, explicitly interface-scoped supporting
+  intent with generic evidence/rule bindings. Requirements no longer create
+  scores or live as target authority.
+- Added owner-target v3 without `requirements`; v2 remains readable with an
+  explicit migration diagnostic.
+
 ## [0.7.0] - 2026-12-01
 
 ### Added

@@ -11,7 +11,8 @@ It separates four questions that are often blurred together:
 - Are product-owned UX targets being met?
 - What evidence is missing or unexecutable?
 
-[Quickstart](#quickstart) · [Daily use](#daily-use) ·
+[The ux-guard ratchet](#the-ux-guard-ratchet) ·
+[Getting started](#getting-started) · [Daily use](#daily-use) ·
 [Scoring and backslide protection](#scoring-and-backslide-protection) ·
 [CLI reference](docs/cli-reference.md)
 
@@ -36,4 +37,37 @@ It separates four questions that are often blurred together:
 ux-guard is consumer-neutral: your repository owns its use-case catalog,
 policy, browser harness, reviewed baselines, targets, artifact locations, and
 CI enforcement decision.
+
+## The ux-guard ratchet
+
+ux-guard turns reviewed intent into a one-way quality ratchet:
+
+1. **Declare intent.** Define the use cases and user flows or journeys that
+   matter, then review applicability, priority, and optional supporting
+   requirements independently for Browser UI, Agentic, and API delivery.
+   Friendly setup, discovery, and review tools keep unsupported assumptions
+   visible. Defining and reviewing intent does not activate it; adoption or
+   promotion, check-in, and CI enforcement are separate explicit decisions.
+2. **Audit each interface.** `check` answers discrete compliance questions.
+   `report` and `review audit` keep requirement compliance, quality,
+   reviewed-target attainment, regression, evidence status, and score separate
+   for each interface. A number exists only when reviewed measurable targets
+   and compatible successful measurements support the approved formula.
+3. **Guard the reviewed intent.** Trusted-base operation owns the evidence
+   producer and loads policy, targets, and comparison rules from an immutable
+   reviewed revision, so candidate changes cannot redefine their own judge.
+   Missing, incompatible, invalid, or untrusted evidence fails closed.
+4. **Repeat without resetting the bar.** Merged improvements automatically
+   become the next operational floor without rewriting reviewed policy.
+   Regressions are fixed in product code or proposed as explicit intent/judge
+   candidates for separate review. Known debt stays visible and a baseline
+   never turns an old defect into acceptable UX.
+
+The current audit interfaces are the CLI and its JSON and Markdown contracts.
+The local GUI reviews use-case definitions; it does not yet present an audit
+dashboard. A future read-only view can consume the same contract without
+changing these semantics.
+
+The detailed invariants and state transitions are in the
+[ratchet model](docs/ratchet-model.md).
 
