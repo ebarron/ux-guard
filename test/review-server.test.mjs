@@ -176,15 +176,24 @@ test('the review API preserves undecided drafts and rejects stale incomplete app
   const evaluated = await api(server, '/api/evaluate', { review: draft });
   assert.equal(evaluated.status, 200);
   const archive = evaluated.json.state.useCases.find(({ id }) => id === 'archive-record');
+  assert.equal(archive.definitionStatus, 'draft');
   assert.equal(archive.action, 'pending');
   assert.equal(archive.draftCompleteness.complete, true);
   assert.deepEqual(archive.changedFields, ['goal', 'success']);
+  assert.deepEqual(evaluated.json.state.summary.definitions, {
+    completeProposals: 2,
+    incompleteDrafts: 1,
+    completedDrafts: 1,
+    acceptedCompletedDrafts: 0,
+    approvedRevisedProposals: 0,
+    decisionsNeeded: 3,
+  });
 
   const invalidOriginal = await api(server, '/api/evaluate', {
     review: { ...ctx.review, proposals: { 'archive-record': { action: 'approve' } } },
   });
   assert.equal(invalidOriginal.status, 400);
-  assert.match(invalidOriginal.json.error, /cannot be approved as proposed until Goal, Success outcome/);
+  assert.match(invalidOriginal.json.error, /incomplete draft and cannot be approved as proposed; complete Goal, Success outcome/);
 
   const invalidRevision = await api(server, '/api/save', {
     review: {
@@ -193,7 +202,7 @@ test('the review API preserves undecided drafts and rejects stale incomplete app
     },
   });
   assert.equal(invalidRevision.status, 400);
-  assert.match(invalidRevision.json.error, /cannot approve the revised proposal until Success outcome/);
+  assert.match(invalidRevision.json.error, /cannot accept the completed use case until Success outcome/);
   assert.equal(ctx.reviewSha256, null);
 });
 

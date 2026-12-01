@@ -26,6 +26,11 @@ entry points as optional implementation bindings and `owner` as accepted
 legacy metadata rather than definition validity. There is no new runtime
 dependency. TypeScript remains the only one.
 
+Candidate definitions now carry `definitionStatus: "proposal" | "draft"`.
+This is additive: candidates written before the field existed are classified
+from the same completeness rule when read. An explicit status that contradicts
+the fields is rejected rather than trusted.
+
 Files appear only when someone prepares a candidate, saves a review, or runs
 `review adopt`. The active catalog changes only when `review adopt` is run
 with the reviewer, a UTC time, a rationale, and, when a catalog already
@@ -69,13 +74,16 @@ waivers are not modified.
 
 ## Decision model
 
-Proposals are grouped by the user outcome they serve. Each proposal can be
-left undecided, approved as written, approved with field revisions, rejected,
-merged into an accepted use case, or split into parts. Definition fields are
-editable while the proposal stays undecided. Those edits are a draft revision:
-they can be saved, reset, or explicitly approved later and never imply
-acceptance by themselves. The reviewer can also add a use case the assessment
-missed.
+Discovered definitions are grouped by the user outcome they serve. A complete
+definition is a **proposal** and can be left undecided, approved as written,
+approved with field revisions, rejected, merged into an accepted use case, or
+split into parts. An incomplete definition is a **draft**: it cannot be
+approved as proposed and instead leads with field-specific completion
+guidance. Once complete, its explicit affirmative decision is **Accept
+completed use case**. Internally that decision uses the existing `revise`
+action, preserving review-file compatibility. Definition fields remain
+editable while undecided; edits can be saved or reset and never imply
+acceptance. The reviewer can also add a use case the assessment missed.
 
 A surface or workflow is mapped to one or more use cases, excluded with its
 own rationale, or left unresolved. An exclusion does not inherit the
@@ -99,12 +107,22 @@ destructive migration. Approval provenance is recorded by `review adopt`.
 Generated entries pass the same catalog validation as `ux-guard check`.
 
 Completeness is computed from those same definition requirements for every
-decision surface. An incomplete source cannot be approved as proposed. Revised
-approval requires at least one changed field and a complete effective
-definition. The server rejects stale clients or hand-authored review payloads
-that attempt either invalid action. Editing an already accepted revision
-returns it to undecided so a new edit cannot inherit an earlier approval.
-Approving the original after drafting requires an explicit discard choice.
+decision surface. Candidate parsing derives legacy status from completeness,
+canonical preparation writes the status, and contradictory explicit status
+fails closed. Discovery authors populate every inferable required field from
+repository evidence. If a field cannot be supported, the item remains a draft
+with a focused question linked by use-case id and missing fields; neither the
+agent nor prepare invents definition content. Prepare adds a deterministic
+focused question if needed and warns prominently when every definition is
+incomplete.
+
+An incomplete source cannot be approved as proposed. Accepting a completed
+draft or approving a revised proposal requires at least one changed field and
+a complete effective definition. The server rejects stale clients or
+hand-authored review payloads that attempt either invalid action. Editing an
+already accepted edited definition returns it to undecided so a new edit
+cannot inherit an earlier approval. Approving the original complete proposal
+after drafting requires an explicit discard choice.
 
 Merge selection is intentionally two-phase. Opening merge changes no decision.
 A searchable picker shows existing entries and complete proposals, but only
@@ -115,8 +133,10 @@ duplicates collapse, and whether navigation bindings conflict. The engine's
 one-hop resolution and broken-target checks remain authoritative.
 
 Coverage totals count discovered, mapped, awaiting decision, excluded, and
-unresolved items. Unresolved items and exclusions without a rationale are
-never reported as covered. Open questions from the assessment stay visible.
+unresolved items. Definition progress separately counts complete proposals,
+incomplete drafts, completed drafts, and decisions still needed. Unresolved
+items and exclusions without a rationale are never reported as covered. Open
+questions from the assessment stay visible.
 
 ## Identity and staleness
 

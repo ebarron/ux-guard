@@ -167,9 +167,12 @@ setup.
 The use-case catalog says which user workflows matter. To build or extend it,
 ask your agent:
 
-> Help me discover and review the important use cases in this repository. Open
-> ux-guard’s local review experience, explain the proposals in plain language,
-> and do not activate policy without my explicit approval.
+> Help me discover and review the important use cases in this repository.
+> Populate every required definition field that repository evidence supports.
+> If a field cannot be supported, mark the item as an incomplete draft, add a
+> focused unresolved question, and never invent a goal. Open ux-guard’s local
+> review experience, explain the proposals and drafts in plain language, and
+> do not activate policy without my explicit approval.
 
 The agent drafts an assessment, `ux-guard review prepare` stamps it with
 repository identity, and `ux-guard review` opens a local app:
@@ -178,19 +181,21 @@ repository identity, and `ux-guard review` opens a local app:
 npx ux-guard review
 ```
 
-In the app, approve, revise, reject, merge, or split proposed use cases, add
-missed ones, map every navigation surface and workflow to a use case or an
-explicit exclusion, and preview the exact catalog diff. Saving records an
-unapproved review; it changes no active policy. Use cases without entry-point
-bindings remain in the preview with implementation coverage marked unknown.
-Unknowns are never counted as measured coverage.
+Discovery distinguishes a complete **proposal** from an incomplete **draft**.
+A proposal has every definition field needed for direct acceptance: id/title,
+persona, goal, success outcome, tier, and effect. A draft is missing at least
+one of those fields because repository evidence could not support it; it carries
+a focused unresolved question instead of invented content. Owner metadata and
+entry-point bindings do not affect this distinction.
 
-Proposals stay **Undecided** while you edit definition drafts. Incomplete
-proposals cannot be approved as proposed, revised approval stays unavailable
-until the draft is complete, and saving can preserve unfinished draft edits
-without accepting them. Merge uses an explicit searchable target picker and
-shows what mappings and implementation details will move before recording the
-decision.
+In the app, complete proposals offer **Approve as proposed**. Incomplete drafts
+lead with **Complete this draft** and field-specific guidance; after completion,
+the explicit action is **Accept completed use case**. Editing a complete
+proposal remains an undecided revision until **Approve revised proposal** is
+chosen. Reject, merge, and split remain available, and merge uses an explicit
+searchable target picker with a movement preview. Saving records only an
+unapproved review. Use cases without entry-point bindings remain in the preview
+with implementation coverage marked unknown.
 
 Later, resume with:
 
@@ -320,7 +325,7 @@ gives the next safe action instead of reporting success.
 - [Use-case review](docs/use-case-review.md)
 - [Use-case review design](docs/use-case-review-design.md)
 - [Scoring and backslide semantics](docs/scoring-and-backslide.md)
-- [Enumerated 155-test catalog and verification commands](docs/test-suite.md)
+- [Enumerated 157-test catalog and verification commands](docs/test-suite.md)
 - [Contributing](CONTRIBUTING.md)
 - [Security policy](SECURITY.md)
 - [Source provenance](PROVENANCE.md)

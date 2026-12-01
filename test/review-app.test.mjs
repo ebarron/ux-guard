@@ -416,6 +416,12 @@ test('the review page has landmarks, a skip link, live regions, and a labelled t
 test('every rendered control is labelled and every reference resolves across views', async (t) => {
   const { document } = await loadApp(t);
   assert.deepEqual(auditLabels(document), [], 'initial render');
+  assert.match(
+    document.getElementById('panel-summary').textContent,
+    /2 complete proposals · 1 incomplete draft · 3 decisions still needed/,
+  );
+  assert.equal(document.getElementById('decision-approve').disabled, false, 'a complete proposal supports direct approval');
+  assert.equal(document.querySelector('label[for="decision-revise"]').textContent, 'Approve revised proposal');
   const items = document.getElementById('panel-use-cases').querySelectorAll('button[data-list-item]');
   assert.ok(items.length >= 3);
   for (const index of items.keys()) {
@@ -474,7 +480,7 @@ test('tabs and lists follow the arrow, Home, and End keyboard pattern', async (t
   assert.equal(document.activeElement, items()[0]);
 });
 
-test('undecided definition edits persist as drafts and require explicit revised approval', async (t) => {
+test('incomplete discovery drafts lead with completion and require explicit acceptance', async (t) => {
   const { document, root } = await loadApp(t);
   document
     .getElementById('panel-use-cases')
@@ -482,9 +488,9 @@ test('undecided definition edits persist as drafts and require explicit revised 
     .find((button) => /Archive a record/.test(button.textContent))
     .click();
 
-  const approve = document.getElementById('decision-approve');
-  assert.equal(approve.disabled, true);
-  assert.match(document.getElementById('decision-approve-help').textContent, /Unavailable until Goal, Success outcome/);
+  assert.equal(document.getElementById('decision-approve'), null);
+  assert.match(document.getElementById('complete-draft-title').textContent, /Complete this draft/);
+  assert.match(document.getElementById('panel-use-cases').textContent, /accepted when Goal, Success outcome/);
   const goalLink = document.querySelector('button[data-focus-key="missing:goal"]');
   goalLink.click();
   assert.equal(document.activeElement, document.getElementById('field-goal'));
@@ -495,10 +501,11 @@ test('undecided definition edits persist as drafts and require explicit revised 
   const success = document.getElementById('field-success');
   success.value = 'The record is archived.';
   success.dispatchEvent(makeEvent('input'));
-  await until(() => /Draft revision · still Undecided/.test(document.getElementById('panel-use-cases').textContent), 'draft revision');
+  await until(() => /Draft completion · still Undecided/.test(document.getElementById('panel-use-cases').textContent), 'draft completion');
   assert.equal(document.getElementById('decision-pending').checked, true);
   assert.equal(document.getElementById('decision-revise').disabled, false);
-  assert.match(document.getElementById('decision-revise-help').textContent, /Accept your draft changes to Goal, Success outcome/);
+  assert.equal(document.querySelector('label[for="decision-revise"]').textContent, 'Accept completed use case');
+  assert.match(document.getElementById('decision-revise-help').textContent, /Accept the completed definition with Goal, Success outcome/);
 
   document.getElementById('save').click();
   await until(() => /Saved revision 1/.test(document.getElementById('save-confirmation').textContent), 'draft save');
@@ -509,8 +516,11 @@ test('undecided definition edits persist as drafts and require explicit revised 
   const revise = document.getElementById('decision-revise');
   revise.checked = true;
   revise.dispatchEvent(makeEvent('change'));
-  await until(() => document.getElementById('decision-revise')?.checked === true, 'explicit revised approval');
-  assert.match(document.getElementById('panel-use-cases').textContent, /Approved revised proposal/);
+  await until(
+    () => /Accepted completed use case/.test(document.getElementById('panel-use-cases').textContent),
+    'explicit completed-use-case acceptance',
+  );
+  assert.match(document.getElementById('panel-use-cases').textContent, /Accepted completed use case/);
   document.getElementById('save').click();
   await until(() => /Saved revision 2/.test(document.getElementById('save-confirmation').textContent), 'approved revision save');
   saved = JSON.parse(readFileSync(join(root, DEFAULT_REVIEW_PATHS.review), 'utf8'));
@@ -529,6 +539,7 @@ test('draft reset and original approval require explicit discard without losing 
   };
 
   await editGoal('Review activity before starting work.');
+  assert.equal(document.querySelector('label[for="decision-revise"]').textContent, 'Approve revised proposal');
   document.querySelector('button[data-focus-key="reset-draft"]').click();
   await until(() => document.querySelector('button[data-focus-key="reset-draft"]') === null, 'draft reset');
   assert.equal(document.getElementById('field-goal').value, proposedGoal);

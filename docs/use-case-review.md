@@ -10,9 +10,12 @@ npx ux-guard review
 
 Or ask your agent:
 
-> Help me discover and review the important use cases in this repository. Open
-> ux-guard’s local review experience, explain the proposals in plain language,
-> and do not activate policy without my explicit approval.
+> Help me discover and review the important use cases in this repository.
+> Populate every required definition field that repository evidence supports.
+> If a field cannot be supported, mark the item as an incomplete draft, add a
+> focused unresolved question, and never invent a goal. Open ux-guard’s local
+> review experience, explain the proposals and drafts in plain language, and
+> do not activate policy without my explicit approval.
 
 Other prompts the bundled skill understands:
 
@@ -27,18 +30,24 @@ Other prompts the bundled skill understands:
 
 1. **Assess.** An agent or a person writes an assessment draft to
    `ux-guard/use-case-draft.json`: the navigation surfaces and workflows
-   found in the repository, proposed use cases grouped by user outcome, and a
+   found in the repository, complete proposals and incomplete drafts grouped by
+   user outcome, and a
    proposed mapping or exclusion for each surface and workflow. ux-guard does
    not guess these.
 2. **Prepare.** `ux-guard review prepare` validates the draft and writes an
    unapproved candidate to `ux-guard/use-case-candidate.json`, stamped with the
    repository's root commits, the current commit, and a SHA-256 of every
    assessed file. Navigation surfaces found in source but missing from the
-   draft are listed and later appear as unresolved.
+   draft are listed and later appear as unresolved. Prepare stamps every
+   definition with its deterministic proposal-or-draft status and adds a
+   field-linked unresolved question when an incomplete draft lacks one. If all
+   definitions are drafts, prepare prints a prominent warning.
 3. **Review.** `ux-guard review` starts the local app. In it, people:
-   - edit a definition draft while its proposal remains undecided, then
-     explicitly approve the original or revised proposal, reject it, merge it,
-     split it, or add a missed use case;
+   - directly approve a complete proposal, or complete an incomplete discovery
+     draft and explicitly accept the completed use case;
+   - edit a complete proposal while it remains undecided, then explicitly
+     approve the revision, reject it, merge it, split it, or add a missed use
+     case;
    - map each surface and workflow to use cases, or exclude it with a
      rationale;
    - edit persona, goal, success outcome, tier, effect, rationale, and optional
@@ -121,6 +130,7 @@ instead of ignored.
   "proposals": [
     {
       "id": "export-records",
+      "definitionStatus": "proposal",
       "outcome": "manage-records",
       "title": "Export records",
       "persona": "Analyst",
@@ -165,20 +175,38 @@ Fields:
   lists the navigation sources it read. The draft must not contain
   `repository`, `commit`, or `inputs`; `prepare` computes them.
 - `outcomes` group proposals by the user outcome they serve.
-- A proposal needs `id` (lowercase words separated by hyphens) and `title`.
-  `persona`, `tier` (`primary`, `secondary`, `tertiary`), `effect` (`read`,
-  `create`, `change`), `goal`, and `success` are required before it can enter
-  the catalog; missing definition fields stay visible as reasons. `starts` is
+- Every discovered definition needs `id` (lowercase words separated by
+  hyphens) and `title`. A complete proposal also has `persona`, `tier`
+  (`primary`, `secondary`, `tertiary`), `effect` (`read`, `create`, `change`),
+  `goal`, and `success`, and declares `"definitionStatus": "proposal"`. If any
+  required definition field is not supported by evidence, omit that content
+  and declare `"definitionStatus": "draft"`. Prepare and the parser infer the
+  same status for older files without the field, but reject an explicit status
+  that contradicts completeness. `starts` is
   an optional implementation binding whose entries are `{ "nav_id", "route" }`
   or `{ "entry": "assistant", "prompt" }`. A use case without `starts` remains
   valid and appears in the preview with implementation coverage marked
   unknown. `requirements`, `gaps`, `rationale`, and `capability` (`present`,
   `partial`, `absent`, `deployment-dependent`, `not-applicable`, `unknown`)
   are optional.
-- Assessment authors should normally provide every definition field supported
-  by repository evidence. `review prepare` reports incomplete proposals by
-  field. It never invents a goal or success statement; missing content remains
-  an explicit draft task in the app.
+- Assessment authors should populate every required field supported by
+  repository evidence. They must never invent a goal or success statement.
+  Each incomplete draft needs a focused question with `useCaseId` and
+  `missingFields`, for example:
+
+  ```json
+  {
+    "id": "archive-record-definition",
+    "question": "What evidence-supported Goal should complete “Archive a record”?",
+    "impact": "Until answered, archive-record remains an incomplete draft and cannot be accepted as proposed.",
+    "useCaseId": "archive-record",
+    "missingFields": ["goal"]
+  }
+  ```
+
+  Prepare adds this question deterministically when the author omitted it,
+  reports complete proposals separately from incomplete drafts, and warns when
+  every discovered definition is incomplete.
 - Legacy `owner` metadata is accepted and preserved when it already exists in
   a catalog or candidate, but the review form does not collect or require it.
   Approval provenance belongs to the separate adoption record. No migration
@@ -196,11 +224,13 @@ Fields:
 ## What the app shows
 
 - **Summary**: discovered, mapped, awaiting decision, excluded, and unresolved
-  totals; proposal progress; every unresolved decision with a link to it;
+  totals; separate complete-proposal, incomplete-draft, and decisions-needed
+  progress; every unresolved decision with a link to it;
   blocking issues and warnings; open questions from the assessment.
-- **Use cases**: proposals grouped by outcome with search and decision
-  filters, draft-first editable definition fields, completeness guidance,
-  explicit original/revised approval, reset-to-proposal controls, searchable
+- **Use cases**: proposals and drafts grouped by outcome with search and
+  decision filters, draft-first editable definition fields, a leading
+  **Complete this draft** path with field links, direct proposal approval,
+  **Accept completed use case**, revised-proposal approval, reset controls, searchable
   merge targets with movement previews, split controls, and the source surfaces
   and workflows beside the resulting catalog entry.
 - **Surfaces and workflows**: each item with its route, sources, and the
@@ -220,11 +250,15 @@ unresolved until it is remapped. An exclusion without a rationale counts as
 unresolved.
 
 Editing a candidate stores `fields` on an `action: "pending"` decision. Saving
-preserves that draft without accepting it. Approving the revised proposal is a
-separate action and is refused until all required definition fields are
-present. Approving the original while draft edits exist requires explicit
-confirmation that those edits will be discarded. Stale or hand-authored
-approval choices for incomplete definitions are rejected by the local API.
+preserves those edits without accepting them. A complete source proposal offers
+**Approve as proposed**; editing it instead requires **Approve revised
+proposal**. An incomplete source draft never offers original approval. Once all
+required fields are present, **Accept completed use case** records the explicit
+decision. Internally both edited-definition decisions remain the compatible
+`action: "revise"` representation. Approving an original complete proposal
+while draft edits exist requires explicit confirmation that those edits will be
+discarded. Stale or hand-authored approval choices for incomplete definitions
+are rejected by the local API.
 
 Merge does not choose a target automatically. Its picker lists active and
 reviewed targets, shows complete undecided proposals as unavailable until they

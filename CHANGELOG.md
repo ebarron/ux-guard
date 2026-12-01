@@ -21,7 +21,7 @@ not guaranteed before 1.0.
   baselines, targets, waivers, and enforcement unchanged.
 - Added use-case review guidance and prompts to the bundled skill,
   `docs/use-case-review.md`, and `docs/use-case-review-design.md`.
-- Added 43 tests for the review model, storage safety, local-server security,
+- Added 45 tests for the review model, storage safety, local-server security,
   CLI, and keyboard and labelling behavior.
 
 ### Changed
@@ -39,6 +39,12 @@ not guaranteed before 1.0.
   approvals are unavailable and rejected server-side, revised approval is a
   separate explicit action, and resetting or approving the original cannot
   silently discard edits.
+- Distinguished complete discovery proposals from incomplete drafts. Legacy
+  candidates infer the distinction from definition completeness; new
+  candidates record it explicitly and reject contradictions. Incomplete drafts
+  carry focused unresolved questions and become acceptable only through
+  **Accept completed use case**, while edited complete proposals retain revised
+  approval semantics.
 - Replaced automatic merge targeting with a searchable, explicit picker that
   reports target status and mapping counts and previews moved bindings,
   requirements, gaps, duplicates, and conflicts.
