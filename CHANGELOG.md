@@ -5,6 +5,8 @@ not guaranteed before 1.0.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-01
+
 ### Added
 
 - Added `ux-guard review`, a local use-case review app bound to `127.0.0.1`
@@ -112,5 +114,6 @@ not guaranteed before 1.0.
   a CycloneDX SBOM, package manifest, and GitHub/Sigstore attestations.
 
 [Unreleased]: https://github.com/ebarron/ux-guard/commits/main
+[0.7.0]: https://github.com/ebarron/ux-guard/releases/tag/v0.7.0
 [0.6.1]: https://github.com/ebarron/ux-guard/releases/tag/v0.6.1
 [0.6.0]: https://github.com/ebarron/ux-guard/releases/tag/v0.6.0
