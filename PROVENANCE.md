@@ -55,6 +55,10 @@ source-backed semantic families, and makes rerun completion fail closed when
 candidate, manifest, coverage, or dependent pattern artifacts are stale.
 Version `0.9.1` corrects the review presentation so active catalog authority
 and adequate coverage reconciliation remain visibly distinct.
+Version `0.9.2` makes manifest-bound runtime images reliably reviewable when
+semantic and implementation records share one observation, serves repeated
+checkpoint content by hash, and preserves metadata-only evidence when image
+bytes are unavailable or invalid.
 
 ## Original Git blob manifest
 
