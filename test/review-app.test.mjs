@@ -1882,7 +1882,13 @@ test('existing catalog definitions are searchable and owner overlap reconciles t
     .querySelectorAll('button[data-list-item]')
     .filter((button) => /Sites/.test(button.textContent));
   assert.equal(siteMatches.length, 1);
-  assert.match(siteMatches[0].textContent, /Define Sites.*Coverage adequate/);
+  assert.deepEqual(
+    siteMatches[0]
+      .querySelectorAll('span')
+      .filter(({ classList }) => classList.contains('badge'))
+      .map(({ textContent }) => textContent),
+    ['Coverage adequate', 'Active catalog'],
+  );
   assert.equal(
     document.getElementById('detail-title').textContent,
     'Define Sites',
@@ -1923,9 +1929,12 @@ test('existing catalog definitions are searchable and owner overlap reconciles t
     .querySelectorAll('button[data-list-item]')
     .filter((button) => /Platform Blueprint/.test(button.textContent));
   assert.equal(blueprintMatches.length, 1);
-  assert.match(
-    blueprintMatches[0].textContent,
-    /Define a Platform Blueprint.*Coverage adequate/,
+  assert.deepEqual(
+    blueprintMatches[0]
+      .querySelectorAll('span')
+      .filter(({ classList }) => classList.contains('badge'))
+      .map(({ textContent }) => textContent),
+    ['Coverage adequate', 'Active catalog'],
   );
   assert.equal(
     document.getElementById('detail-title').textContent,

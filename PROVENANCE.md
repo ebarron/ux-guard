@@ -53,6 +53,8 @@ handoff while retaining those activation and enforcement boundaries. Version
 journey, adds provenance-bound pattern-context coverage and broader
 source-backed semantic families, and makes rerun completion fail closed when
 candidate, manifest, coverage, or dependent pattern artifacts are stale.
+Version `0.9.1` corrects the review presentation so active catalog authority
+and adequate coverage reconciliation remain visibly distinct.
 
 ## Original Git blob manifest
 

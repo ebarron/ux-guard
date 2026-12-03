@@ -545,7 +545,7 @@ The package exposes fifteen explicit module subpaths:
 - `@edjbarron/ux-guard/verdicts`
 
 TypeScript `5.9.3` is an exact runtime dependency. The ux-guard tool version
-metadata is `0.9.0`; interface intent v2, owner targets v3, and pattern-context
+metadata is `0.9.1`; interface intent v2, owner targets v3, and pattern-context
 envelope v1 remain additive contracts in this release.
 
 ## Development

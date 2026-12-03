@@ -5,6 +5,13 @@ not guaranteed before 1.0.
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-03
+
+### Fixed
+
+- Render active approved intent as `Active catalog` while keeping
+  `Coverage adequate` as the distinct reconciliation badge.
+
 ## [0.9.0] - 2026-12-03
 
 ### Added
@@ -184,6 +191,7 @@ not guaranteed before 1.0.
   a CycloneDX SBOM, package manifest, and GitHub/Sigstore attestations.
 
 [Unreleased]: https://github.com/ebarron/ux-guard/commits/main
+[0.9.1]: https://github.com/ebarron/ux-guard/releases/tag/v0.9.1
 [0.9.0]: https://github.com/ebarron/ux-guard/releases/tag/v0.9.0
 [0.8.0]: https://github.com/ebarron/ux-guard/releases/tag/v0.8.0
 [0.7.0]: https://github.com/ebarron/ux-guard/releases/tag/v0.7.0
