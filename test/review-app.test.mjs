@@ -670,7 +670,7 @@ test('UI patterns support deep-link detail, decision save feedback, and isolated
             mediaType: 'image/png',
             width: 120,
             height: 36,
-            alt: 'Small filled Button in the approved dashboard journey.',
+            alt: 'Button observed in the approved dashboard journey.',
             state: 'journey-visible',
             variantLabel: 'Dashboard Button',
             source: {
@@ -684,6 +684,33 @@ test('UI patterns support deep-link detail, decision save feedback, and isolated
               runtime: { component: 'Button', text: 'Review' },
             },
           },
+          ...[
+            ['table-dashboard-context', 'Table', 'e'],
+            ['alert-dashboard-context', 'Alert', 'f'],
+            ['card-dashboard-context', 'Card', '9'],
+          ].map(([id, component, hash]) => ({
+            id,
+            kind: 'context',
+            path: `evidence/${id}.png`,
+            sha256: `sha256:${hash.repeat(64)}`,
+            mediaType: 'image/png',
+            width: 120,
+            height: 36,
+            alt: `${component} observed in the approved dashboard journey.`,
+            state: 'journey-visible',
+            variantLabel: `${component} dashboard context`,
+            source: {
+              type: 'executed-browser-journey-context',
+              interfaceId: 'browser-ui',
+              useCaseId: 'review-dashboard',
+              journeyId: 'review-dashboard-default',
+              variantId: 'default',
+              executionStatus: 'successful',
+              route: '/dashboard',
+              checkpoint: 'dashboard-ready',
+              runtime: { component },
+            },
+          })),
         ],
       },
     ],
@@ -719,10 +746,61 @@ test('UI patterns support deep-link detail, decision save feedback, and isolated
   assert.match(panel.textContent, /UI patterns/);
   assert.match(panel.textContent, /Button: size=sm, variant=filled/);
   assert.match(panel.textContent, /Canonical specimen evidence/);
-  assert.match(panel.textContent, /Runtime approved-use-case contextDashboard Button/);
+  assert.match(
+    panel.textContent,
+    /Runtime approved-use-case context4 runtime observations across 4 hash-bound checkpoint images\.Dashboard Button/,
+  );
   assert.equal(
     panel.querySelector('img').getAttribute('alt'),
     'Small filled Button in its normal state.',
+  );
+  assert.match(
+    panel.querySelector('img').getAttribute('src'),
+    /^\/api\/pattern-visual-content\/[a-f0-9]{64}\?token=/,
+    'hash-bound content URLs allow observations to share image bytes',
+  );
+  const runtimeImages = panel
+    .querySelectorAll('img')
+    .filter((image) => /approved dashboard journey/.test(
+      image.getAttribute('alt'),
+    ));
+  assert.deepEqual(
+    runtimeImages.map((image) => image.getAttribute('alt').split(' ')[0]),
+    ['Button', 'Table', 'Alert', 'Card'],
+  );
+  for (const image of runtimeImages) {
+    image.dispatchEvent(makeEvent('error'));
+  }
+  const runtimeFallback = panel.querySelector(
+    '[data-visual-fallback="button-dashboard-context"]',
+  );
+  assert.ok(runtimeFallback);
+  assert.match(
+    runtimeFallback.textContent,
+    /Runtime context image unavailable.*Evidence metadata and provenance remain available/,
+  );
+  assert.match(
+    runtimeFallback.textContent,
+    /review-dashboard.*review-dashboard-default.*\/dashboard/s,
+  );
+  assert.equal(
+    panel
+      .querySelectorAll('img')
+      .some((image) => /approved dashboard journey/.test(
+        image.getAttribute('alt'),
+      )),
+    false,
+    'a failed runtime image becomes metadata-only rather than a broken image',
+  );
+  assert.equal(
+    panel.querySelectorAll('[data-visual-fallback]').length,
+    4,
+    'Table, Alert, Button, and Card failures all render metadata-only cards',
+  );
+  assert.match(
+    panel.textContent,
+    /Canonical specimen evidence.*Runtime approved-use-case context/s,
+    'specimen and runtime evidence remain separate',
   );
   assert.match(panel.textContent, /1 pattern seen in approved use cases/);
   assert.match(

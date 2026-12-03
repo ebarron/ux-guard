@@ -939,6 +939,19 @@ textarea[readonly] {
   border-color: var(--accent);
 }
 
+.pattern-visual-metadata {
+  min-height: 7rem;
+  padding: 0.7rem;
+  border: 1px dashed var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+}
+
+.pattern-visual-metadata p {
+  margin: 0.4rem 0 0;
+  overflow-wrap: anywhere;
+}
+
 .pattern-visual img {
   display: block;
   max-width: 100%;
@@ -993,7 +1006,7 @@ textarea[readonly] {
   margin-top: 0;
 }
 
-.pattern-lightbox img {
+.pattern-lightbox-media img {
   display: block;
   max-width: 100%;
   max-height: 70vh;

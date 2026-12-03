@@ -65,14 +65,21 @@ function call(server, { method = 'GET', path = '/', headers = {}, body } = {}) {
         const chunks = [];
         response.on('data', (chunk) => chunks.push(chunk));
         response.on('end', () => {
-          const text = Buffer.concat(chunks).toString('utf8');
+          const bytes = Buffer.concat(chunks);
+          const text = bytes.toString('utf8');
           let json = null;
           try {
             json = JSON.parse(text);
           } catch {
             // Static assets are not JSON.
           }
-          resolve({ status: response.statusCode, headers: response.headers, text, json });
+          resolve({
+            status: response.statusCode,
+            headers: response.headers,
+            bytes,
+            text,
+            json,
+          });
         });
       },
     );
@@ -102,9 +109,16 @@ async function started() {
 
 async function startedWithPatternVisual() {
   const ctx = prepared(reviewRepo());
-  const bytes = Buffer.from('declared visual bytes');
-  const visualPath = 'ux-guard/evidence/button.png';
+  const bytes = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+    'base64',
+  );
+  const digest = createHash('sha256').update(bytes).digest('hex');
+  const visualPath = 'ux-guard/evidence/runtime images/button.png';
   mkdirSync(join(ctx.root, 'ux-guard/evidence'), { recursive: true });
+  mkdirSync(join(ctx.root, 'ux-guard/evidence/runtime images'), {
+    recursive: true,
+  });
   writeFileSync(join(ctx.root, visualPath), bytes);
   let candidate = createUiPatternCandidate({
     scan: {
@@ -112,7 +126,7 @@ async function startedWithPatternVisual() {
       componentUsages: [
         {
           component: 'Button',
-          props: { size: 'sm' },
+          props: { size: 'sm', variant: 'filled' },
           file: 'src/App.tsx',
           line: 4,
           column: 3,
@@ -120,7 +134,12 @@ async function startedWithPatternVisual() {
       ],
       occurrences: [],
     },
-    config: { patterns: { components: { module: '@generic/ui' } } },
+    config: {
+      patterns: {
+        components: { module: '@generic/ui' },
+        semantic: { profile: 'design-system-v1' },
+      },
+    },
     baseline: {
       debt: {
         'inline-style': {},
@@ -132,7 +151,7 @@ async function startedWithPatternVisual() {
     },
     source: {},
   });
-  const target = candidate.patterns.find(
+  const target = candidate.implementationVariants.find(
     ({ category }) => category === 'controls-components',
   );
   const manifest = createUiPatternVisualManifest({
@@ -148,15 +167,39 @@ async function startedWithPatternVisual() {
             id: 'button-sm-normal',
             kind: 'specimen',
             path: visualPath,
-            sha256:
-              `sha256:${createHash('sha256').update(bytes).digest('hex')}`,
+            sha256: `sha256:${digest}`,
             mediaType: 'image/png',
-            width: 10,
-            height: 10,
+            width: 1,
+            height: 1,
             alt: 'Small button normal specimen.',
             state: 'normal',
             variantLabel: 'Button small',
             source: { type: 'test' },
+          },
+          {
+            id: 'button-dashboard-context',
+            kind: 'context',
+            path: visualPath,
+            sha256: `sha256:${digest}`,
+            mediaType: 'image/png',
+            width: 1,
+            height: 1,
+            alt: 'Small button in an approved Browser journey.',
+            state: 'journey-visible',
+            variantLabel: 'Dashboard Button',
+            source: {
+              type: 'executed-browser-journey-context',
+              interfaceId: 'browser-ui',
+              useCaseId: 'review-dashboard',
+              journeyId: 'review-dashboard-default',
+              variantId: 'default',
+              executionStatus: 'successful',
+              route: '/dashboard',
+              checkpoint: 'dashboard-ready',
+              semanticPatternId: 'ui-pattern.semantic.primary-action',
+              semanticClassification: 'classified',
+              runtime: { component: 'Button' },
+            },
           },
         ],
       },
@@ -180,7 +223,7 @@ async function startedWithPatternVisual() {
   }
   ctx.uiPatterns = loadUiPatternReviewContext(ctx.root);
   const server = await startReviewServer(ctx);
-  return { ctx, server, bytes, visualPath };
+  return { ctx, server, bytes, digest, visualPath };
 }
 
 test('the review server binds only to loopback and serves self-contained assets with strict headers', async (t) => {
@@ -277,7 +320,7 @@ test('the review API requires the session token and a loopback Host header', asy
 });
 
 test('pattern visual endpoint serves only token-authorized declared hash-verified assets', async (t) => {
-  const { ctx, server, bytes, visualPath } =
+  const { ctx, server, bytes, digest, visualPath } =
     await startedWithPatternVisual();
   t.after(() => server.close());
   const path =
@@ -287,7 +330,55 @@ test('pattern visual endpoint serves only token-authorized declared hash-verifie
   assert.equal(response.status, 200);
   assert.equal(response.headers['content-type'], 'image/png');
   assert.equal(response.headers['x-content-type-options'], 'nosniff');
-  assert.equal(response.text, bytes.toString('utf8'));
+  assert.equal(
+    response.headers['cache-control'],
+    'private, max-age=31536000, immutable',
+  );
+  assert.equal(response.headers.etag, `"sha256:${digest}"`);
+  assert.equal(
+    createHash('sha256').update(response.bytes).digest('hex'),
+    digest,
+  );
+  assert.deepEqual(response.bytes, bytes);
+  const encoded = await call(server, {
+    path:
+      `/api/pattern-visual/%62utton-sm-normal?token=${server.token}`,
+  });
+  assert.equal(encoded.status, 200);
+  const contentPath =
+    `/api/pattern-visual-content/${digest}?token=${server.token}`;
+  const specimenContent = await call(server, { path: contentPath });
+  assert.equal(specimenContent.status, 200);
+  assert.equal(specimenContent.headers['content-type'], 'image/png');
+  assert.equal(specimenContent.headers.etag, `"sha256:${digest}"`);
+  assert.equal(
+    (
+      await call(server, {
+        path:
+          `/api/pattern-visual-content/${'f'.repeat(64)}?token=${server.token}`,
+      })
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await call(server, {
+        path:
+          `/api/pattern-visual-content/%2e%2e%2fsecret?token=${server.token}`,
+      })
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await call(server, {
+        path:
+          `/api/pattern-visual/button-dashboard-context?token=${server.token}`,
+      })
+    ).status,
+    200,
+    'runtime and specimen declarations remain distinct while sharing bytes',
+  );
   assert.equal(
     (
       await call(server, {
@@ -306,6 +397,18 @@ test('pattern visual endpoint serves only token-authorized declared hash-verifie
   );
   writeFileSync(join(ctx.root, visualPath), 'modified');
   assert.equal((await call(server, { path })).status, 400);
+  assert.equal((await call(server, { path: contentPath })).status, 400);
+  rmSync(join(ctx.root, visualPath));
+  writeFileSync(join(ctx.root, 'symlink-target.png'), bytes);
+  symlinkSync(
+    join(ctx.root, 'symlink-target.png'),
+    join(ctx.root, visualPath),
+  );
+  assert.equal(
+    (await call(server, { path })).status,
+    400,
+    'manifest-bound assets cannot traverse through a symbolic link',
+  );
 });
 
 test('the review API rejects cross-origin, cross-site, non-JSON, and oversized requests', async (t) => {

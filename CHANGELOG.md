@@ -5,6 +5,18 @@ not guaranteed before 1.0.
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-03
+
+### Fixed
+
+- Serve hash-bound UI-pattern evidence when one runtime observation is
+  intentionally attached to both a semantic pattern and its supporting
+  implementation variant.
+- Render explicit metadata and provenance when a declared evidence image is
+  unavailable or cannot be decoded instead of leaving a broken image.
+- Reuse hash-addressed checkpoint images across observations while retaining
+  separate specimen, runtime, and source-aid evidence groups.
+
 ## [0.9.1] - 2026-12-03
 
 ### Fixed
@@ -191,6 +203,7 @@ not guaranteed before 1.0.
   a CycloneDX SBOM, package manifest, and GitHub/Sigstore attestations.
 
 [Unreleased]: https://github.com/ebarron/ux-guard/commits/main
+[0.9.2]: https://github.com/ebarron/ux-guard/releases/tag/v0.9.2
 [0.9.1]: https://github.com/ebarron/ux-guard/releases/tag/v0.9.1
 [0.9.0]: https://github.com/ebarron/ux-guard/releases/tag/v0.9.0
 [0.8.0]: https://github.com/ebarron/ux-guard/releases/tag/v0.8.0
