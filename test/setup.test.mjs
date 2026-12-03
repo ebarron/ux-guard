@@ -140,7 +140,7 @@ export const Page = () => <main>{colors.join(',')}</main>;
   );
   assert.match(
     readme,
-    /\[Enumerated 183-test catalog and verification commands\]\(docs\/test-suite\.md\)/,
+    /\[Enumerated 200-test catalog and verification commands\]\(docs\/test-suite\.md\)/,
   );
   const introduction = '`setup` inspects non-test UI source and reports what it could establish:';
   const introductionAt = readme.indexOf(introduction);

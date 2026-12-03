@@ -49,6 +49,80 @@ test('records control values only for configured components from the configured 
   ]);
 });
 
+test('records configured review props, semantic text, and conditional provenance honestly', () => {
+  const semanticConfig = structuredClone(cfg);
+  semanticConfig.patterns.components.reviewProps = ['color'];
+  semanticConfig.patterns.components.evidenceProps = [
+    'aria-label',
+    'color',
+    'component',
+  ];
+  const { componentUsages } = scanSource(
+    ts,
+    'semantic.tsx',
+    `import { Button } from '@example/ui';
+     const Link = () => null;
+     export const A = () => (
+       <Button
+         variant={active ? 'filled' : 'light'}
+         color="red"
+         component={Link}
+         aria-label="Open risks"
+       />
+     );`,
+    semanticConfig,
+  );
+  assert.equal(componentUsages.length, 2);
+  assert.deepEqual(
+    componentUsages.map(({ props }) => props),
+    [
+      { color: 'red', variant: 'filled' },
+      { color: 'red', variant: 'light' },
+    ],
+  );
+  assert.ok(
+    componentUsages.every(
+      ({ occurrence }) => occurrence.conditionalMemberships === 2,
+    ),
+  );
+  assert.ok(
+    componentUsages.every(
+      ({ evidence }) =>
+        evidence.props.color[0] === 'red' &&
+        evidence.props.component[0] === 'identifier:Link' &&
+        evidence.props['aria-label'][0] === 'Open risks' &&
+        evidence.text.length === 0,
+    ),
+  );
+});
+
+test('review props preserve literal branches and honest dynamic color states', () => {
+  const semanticConfig = structuredClone(cfg);
+  semanticConfig.patterns.components.reviewProps = ['color'];
+  semanticConfig.patterns.components.evidenceProps = ['color'];
+  const { controls, componentUsages } = scanSource(
+    ts,
+    'colors.tsx',
+    `import { Button } from '@example/ui';
+     export const A = () => (
+       <Button color={danger ? 'red' : themeColor}>Delete storage class</Button>
+     );`,
+    semanticConfig,
+  );
+  assert.deepEqual(controls, []);
+  assert.deepEqual(
+    componentUsages.map(({ props }) => props),
+    [{ color: 'dynamic' }, { color: 'red' }],
+  );
+  assert.ok(
+    componentUsages.every(({ evidence }) =>
+      evidence.props.color.includes('red') &&
+      evidence.props.color.includes('identifier:themeColor') &&
+      evidence.text.includes('Delete storage class'),
+    ),
+  );
+});
+
 test('counts each debt rule', () => {
   const { debt } = scanSource(
     ts,

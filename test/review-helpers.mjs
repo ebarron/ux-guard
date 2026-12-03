@@ -40,7 +40,10 @@ export function draft(overrides = {}) {
         owner: 'product-owner',
         goal: 'See current activity at a glance.',
         success: 'The activity summary is visible.',
-        rationale: 'The dashboard is a top-level destination with no use case.',
+        rationale: 'Dashboard review is a distinct monitoring task for operators deciding where to focus.',
+        assessmentNotes: [
+          'The dashboard is a top-level destination with no active use-case mapping.',
+        ],
         capability: 'present',
       },
       {

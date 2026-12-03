@@ -42,12 +42,12 @@ CI enforcement decision.
 
 ux-guard turns reviewed intent into a one-way quality ratchet:
 
-1. **Declare intent.** Define the use cases and user flows or journeys that
-   matter, then review applicability, priority, and optional supporting
-   requirements independently for Browser UI, Agentic, and API delivery.
-   Friendly setup, discovery, and review tools keep unsupported assumptions
-   visible. Defining and reviewing intent does not activate it; adoption or
-   promotion, check-in, and CI enforcement are separate explicit decisions.
+1. **Declare intent.** Define and approve the use cases and user flows or
+   journeys that matter. Each approved use case supplies one authoritative
+   intent shared by Browser UI, Agentic, and API. Interface applicability,
+   optional priority, delivery bindings, and supporting requirements refine
+   delivery and audit behavior; they are not separate intent approvals.
+   Catalog activation, check-in, and CI enforcement remain separate decisions.
 2. **Audit each interface.** `check` answers discrete compliance questions.
    `report` and `review audit` keep requirement compliance, quality,
    reviewed-target attainment, regression, evidence status, and score separate
@@ -63,10 +63,9 @@ ux-guard turns reviewed intent into a one-way quality ratchet:
    candidates for separate review. Known debt stays visible and a baseline
    never turns an old defect into acceptable UX.
 
-The current audit interfaces are the CLI and its JSON and Markdown contracts.
-The local GUI reviews use-case definitions; it does not yet present an audit
-dashboard. A future read-only view can consume the same contract without
-changing these semantics.
+The CLI, JSON, Markdown, and local read-only Audit tab consume the same audit
+contract. The GUI reviews use-case definitions and presents the exact saved
+revision's independent Browser UI, Agentic, and API outcomes.
 
 The detailed invariants and state transitions are in the
 [ratchet model](docs/ratchet-model.md).

@@ -1,11 +1,30 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { DEFAULT_REVIEW_PATHS } from '../lib/review-store.mjs';
+import { DEFAULT_REVIEW_PATHS, saveReview } from '../lib/review-store.mjs';
 import { startReviewServer } from '../lib/review-server.mjs';
-import { prepared, reviewRepo } from './review-helpers.mjs';
+import {
+  completeReviewRerun,
+  reviewRerunMarkerPath,
+  startReviewRerun,
+} from '../lib/review-rerun.mjs';
+import { sha256 } from '../lib/run-contract.mjs';
+import {
+  applyUiPatternVisualManifest,
+  createUiPatternCandidate,
+  createUiPatternVisualManifest,
+  emptyUiPatternReview,
+  serializeUiPatternArtifact,
+} from '../lib/ui-patterns.mjs';
+import {
+  DEFAULT_UI_PATTERN_PATHS,
+  loadUiPatternReviewContext,
+} from '../lib/ui-pattern-store.mjs';
+import { reviewAuditFixture } from './review-audit-helpers.mjs';
+import { CATALOG } from './helpers.mjs';
+import { context, freshReview, listFiles, prepared, reviewRepo } from './review-helpers.mjs';
 
 const APP = fileURLToPath(new URL('../lib/review-app/', import.meta.url));
 const VOID = new Set(['meta', 'link', 'input', 'br', 'img']);
@@ -156,6 +175,9 @@ class FakeElement extends FakeNode {
   focus() {
     this.ownerDocument.activeElement = this;
   }
+  scrollIntoView() {
+    this.scrolledIntoView = true;
+  }
   addEventListener(type, listener) {
     if (!this.listeners.has(type)) this.listeners.set(type, []);
     this.listeners.get(type).push(listener);
@@ -257,20 +279,73 @@ async function loadApp(
     root = prepared(reviewRepo()).root,
     timers = { setTimeout, clearTimeout },
     wrapFetch = (request) => request,
+    audit = null,
+    initialRoute = '',
   } = {},
 ) {
-  const server = await startReviewServer((await import('./review-helpers.mjs')).context(root));
+  const reviewContext = (await import('./review-helpers.mjs')).context(root);
+  reviewContext.uiPatterns = loadUiPatternReviewContext(root);
+  const server = await startReviewServer(reviewContext, { audit });
   const document = createDocument(readFileSync(join(APP, 'index.html'), 'utf8'));
   const storage = new Map();
   const windowListeners = new Map();
   const confirmCalls = [];
+  const clipboard = { denied: false, writes: [] };
+  const intervals = [];
+  let reloads = 0;
   const request = (path, init) => nodeFetch(`${server.origin}${path}`, init);
+  const initialHash = `#token=${server.token}${initialRoute}`;
+  const historyEntries = [initialHash];
+  let historyIndex = 0;
+  const applyHistoryPath = (path) => {
+    window.location.hash = path.includes('#')
+      ? path.slice(path.indexOf('#'))
+      : '';
+  };
   const window = {
-    location: { hash: `#token=${server.token}`, pathname: '/' },
-    history: { replaceState: (_, __, path) => (window.location.hash = path.includes('#') ? path.slice(path.indexOf('#')) : '') },
+    location: {
+      hash: initialHash,
+      pathname: '/',
+      reload: () => {
+        reloads += 1;
+      },
+    },
+    history: {
+      replaceState: (_, __, path) => {
+        applyHistoryPath(path);
+        historyEntries[historyIndex] = window.location.hash;
+      },
+      pushState: (_, __, path) => {
+        applyHistoryPath(path);
+        historyEntries.splice(historyIndex + 1);
+        historyEntries.push(window.location.hash);
+        historyIndex = historyEntries.length - 1;
+      },
+      back: () => {
+        if (historyIndex === 0) return;
+        historyIndex -= 1;
+        window.location.hash = historyEntries[historyIndex];
+        window.dispatchEvent(makeEvent('popstate'));
+      },
+      forward: () => {
+        if (historyIndex >= historyEntries.length - 1) return;
+        historyIndex += 1;
+        window.location.hash = historyEntries[historyIndex];
+        window.dispatchEvent(makeEvent('popstate'));
+      },
+    },
     sessionStorage: { getItem: (key) => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, String(value)) },
     setTimeout: (...args) => timers.setTimeout(...args),
     clearTimeout: (handle) => timers.clearTimeout(handle),
+    setInterval: (callback, delay) => {
+      const handle = { callback, delay, cleared: false };
+      intervals.push(handle);
+      return handle;
+    },
+    clearInterval: (handle) => {
+      if (handle) handle.cleared = true;
+    },
+    requestAnimationFrame: (callback) => callback(),
     confirm: (message) => {
       confirmCalls.push(message);
       return true;
@@ -291,6 +366,14 @@ async function loadApp(
     Node: FakeNode,
     CSS: { escape: (value) => String(value).replace(/["\\]/g, '\\$&') },
     fetch: wrapFetch(request),
+    navigator: {
+      clipboard: {
+        writeText: async (text) => {
+          if (clipboard.denied) throw new Error('clipboard denied');
+          clipboard.writes.push(String(text));
+        },
+      },
+    },
   };
   for (const [key, value] of Object.entries(globals)) {
     saved[key] = Object.getOwnPropertyDescriptor(globalThis, key);
@@ -311,7 +394,19 @@ async function loadApp(
     'the first render',
   );
   assert.equal(document.getElementById('error').hidden, true, document.getElementById('error').textContent);
-  return { document, window, server, root, storage, confirmCalls };
+  return {
+    document,
+    window,
+    server,
+    root,
+    storage,
+    confirmCalls,
+    clipboard,
+    intervals,
+    get reloads() {
+      return reloads;
+    },
+  };
 }
 
 async function until(condition, message = 'condition') {
@@ -403,19 +498,32 @@ test('the review page has landmarks, a skip link, live regions, and a labelled t
   assert.equal(document.getElementById('error').getAttribute('role'), 'alert');
   assert.match(document.getElementById('save').getAttribute('aria-keyshortcuts'), /Control\+S/);
   const tabs = document.querySelectorAll('button[role="tab"]');
-  assert.equal(tabs.length, 4);
+  assert.equal(tabs.length, 6);
   for (const tab of tabs) {
     const panel = document.getElementById(tab.getAttribute('aria-controls'));
     assert.equal(panel.getAttribute('role'), 'tabpanel');
     assert.equal(panel.getAttribute('aria-labelledby'), tab.id);
   }
-  assert.deepEqual(tabs.map((tab) => tab.tabIndex), [0, -1, -1, -1]);
+  assert.deepEqual(
+    tabs.map((tab) => tab.tabIndex),
+    [0, -1, -1, -1, -1, -1],
+  );
   assert.deepEqual(auditLabels(document), []);
 });
 
 test('every rendered control is labelled and every reference resolves across views', async (t) => {
   const { document } = await loadApp(t);
   assert.deepEqual(auditLabels(document), [], 'initial render');
+  const buildDetails = document.getElementById('build-details');
+  assert.equal(buildDetails.hasAttribute('open'), false);
+  assert.match(
+    buildDetails.getAttribute('data-build-fingerprint'),
+    /^sha256:[a-f0-9]{64}$/,
+  );
+  assert.match(
+    document.getElementById('build-details-content').textContent,
+    /Immutable mode · process \d+ · \d+ source filesServed fingerprint sha256:/,
+  );
   assert.match(
     document.getElementById('panel-summary').textContent,
     /2 complete proposals · 1 incomplete draft · 3 decisions still needed/,
@@ -429,9 +537,36 @@ test('every rendered control is labelled and every reference resolves across vie
     document.getElementById('panel-use-cases').querySelectorAll('button[data-list-item]')[index].click();
     assert.deepEqual(auditLabels(document), [], `use case ${index}`);
   }
+  document
+    .getElementById('panel-use-cases')
+    .querySelectorAll('button[data-list-item]')
+    .find((button) => /Review the dashboard/.test(button.textContent))
+    .click();
   assert.equal(document.getElementById('field-title').hasAttribute('readonly'), false, 'undecided proposals are editable');
   assert.equal(document.getElementById('decision-approve').disabled, false);
   assert.equal(document.querySelector('label[for="field-owner"]'), null);
+  assert.equal(
+    document.querySelector('label[for="field-rationale"]').textContent,
+    'Rationale (product intent)',
+  );
+  assert.match(
+    document.getElementById('field-rationale-help').textContent,
+    /Do not restate the goal or success outcome/,
+  );
+  assert.ok(
+    document
+      .getElementById('field-rationale')
+      .getAttribute('aria-describedby')
+      .includes('field-rationale-help'),
+  );
+  assert.match(
+    document.getElementById('panel-use-cases').textContent,
+    /Assessment evidence and diagnostics.*non-authoritative discovery observations/i,
+  );
+  assert.doesNotMatch(
+    document.getElementById('panel-use-cases').textContent,
+    /Why it was proposed/,
+  );
   assert.equal(document.querySelector('label[for="field-starts"]').textContent, 'Entry points (optional)');
   assert.match(
     document.getElementById('field-starts-help').textContent,
@@ -445,7 +580,458 @@ test('every rendered control is labelled and every reference resolves across vie
     assert.deepEqual(auditLabels(document), [], `subject ${index}`);
   }
   assert.match(document.getElementById('panel-summary').textContent, /unresolved decision/);
-  assert.match(document.getElementById('panel-preview').textContent, /This app never runs it/);
+  assert.match(document.getElementById('panel-preview').textContent, /Run the activation command/);
+});
+
+test('UI patterns support deep-link detail, decision save feedback, and isolated persistence', async (t) => {
+  const root = prepared(reviewRepo()).root;
+  const useCaseContext = context(root);
+  const approvedUseCaseReview = freshReview(useCaseContext);
+  approvedUseCaseReview.proposals['review-dashboard'] = {
+    action: 'approve',
+  };
+  saveReview(useCaseContext, approvedUseCaseReview);
+  let candidate = createUiPatternCandidate({
+    scan: {
+      files: ['src/App.tsx'],
+      componentUsages: [
+        {
+          component: 'Button',
+          props: { size: 'sm', variant: 'filled' },
+          file: 'src/App.tsx',
+          line: 12,
+          column: 5,
+        },
+      ],
+      occurrences: [
+        {
+          rule: 'inline-style',
+          file: 'src/App.tsx',
+          line: 20,
+          column: 7,
+        },
+      ],
+    },
+    config: { patterns: { components: { module: '@generic/ui' } } },
+    baseline: {
+      debt: {
+        'inline-style': { 'src/App.tsx': 1 },
+        'px-literal': {},
+        'raw-button': {},
+        'icon-library': {},
+        'hard-coded-color': {},
+      },
+    },
+    source: { test: true },
+  });
+  let buttonPattern = candidate.patterns.find(
+    ({ category }) => category === 'controls-components',
+  );
+  const manifest = createUiPatternVisualManifest({
+    source: { producer: 'review-app-test' },
+    patterns: [
+      {
+        patternId: buttonPattern.id,
+        status: 'partial',
+        reason: null,
+        contextReason: 'Context was not captured in this fixture.',
+        assets: [
+          {
+            id: 'button-normal',
+            kind: 'specimen',
+            path: 'evidence/button-normal.png',
+            sha256: `sha256:${'a'.repeat(64)}`,
+            mediaType: 'image/png',
+            width: 320,
+            height: 180,
+            alt: 'Small filled Button in its normal state.',
+            state: 'normal',
+            variantLabel: 'Button small filled',
+            source: { theme: 'product' },
+          },
+          {
+            id: 'button-focus',
+            kind: 'specimen',
+            path: 'evidence/button-focus.png',
+            sha256: `sha256:${'b'.repeat(64)}`,
+            mediaType: 'image/png',
+            width: 320,
+            height: 180,
+            alt: 'Small filled Button with keyboard focus.',
+            state: 'keyboard-focus',
+            variantLabel: 'Button small filled',
+            source: { theme: 'product' },
+          },
+          {
+            id: 'button-dashboard-context',
+            kind: 'context',
+            path: 'evidence/button-dashboard-context.png',
+            sha256: `sha256:${'d'.repeat(64)}`,
+            mediaType: 'image/png',
+            width: 120,
+            height: 36,
+            alt: 'Small filled Button in the approved dashboard journey.',
+            state: 'journey-visible',
+            variantLabel: 'Dashboard Button',
+            source: {
+              type: 'executed-browser-journey-context',
+              interfaceId: 'browser-ui',
+              useCaseId: 'review-dashboard',
+              journeyId: 'review-dashboard-default',
+              variantId: 'default',
+              executionStatus: 'observed',
+              route: '/dashboard',
+              runtime: { component: 'Button', text: 'Review' },
+            },
+          },
+        ],
+      },
+    ],
+  });
+  candidate = applyUiPatternVisualManifest(candidate, manifest, {
+    path: 'evidence/manifest.json',
+    sha256: `sha256:${'c'.repeat(64)}`,
+  });
+  buttonPattern = candidate.patterns.find(
+    ({ category }) => category === 'controls-components',
+  );
+  const review = emptyUiPatternReview(
+    DEFAULT_UI_PATTERN_PATHS.candidate,
+    candidate.canonicalHash,
+  );
+  mkdirSync(join(root, 'ux-guard'), { recursive: true });
+  writeFileSync(
+    join(root, DEFAULT_UI_PATTERN_PATHS.candidate),
+    serializeUiPatternArtifact(candidate),
+  );
+  writeFileSync(
+    join(root, DEFAULT_UI_PATTERN_PATHS.review),
+    serializeUiPatternArtifact(review),
+  );
+  const useCaseReviewPath = join(root, DEFAULT_REVIEW_PATHS.review);
+  const useCaseReviewBefore = readFileSync(useCaseReviewPath, 'utf8');
+  const { document, server } = await loadApp(t, {
+    root,
+    initialRoute:
+      `&tab=ui-patterns&pattern=${encodeURIComponent(buttonPattern.id)}`,
+  });
+  const panel = document.getElementById('panel-ui-patterns');
+  assert.match(panel.textContent, /UI patterns/);
+  assert.match(panel.textContent, /Button: size=sm, variant=filled/);
+  assert.match(panel.textContent, /Product-themed specimen/);
+  assert.match(panel.textContent, /In product contextDashboard Button/);
+  assert.equal(
+    panel.querySelector('img').getAttribute('alt'),
+    'Small filled Button in its normal state.',
+  );
+  assert.match(panel.textContent, /1 pattern seen in approved use cases/);
+  assert.match(
+    panel.textContent,
+    /Seen in approved use casesReview the dashboard · Browser journey review-dashboard-default/,
+  );
+  assert.match(
+    document.getElementById('pattern-relevance-help').textContent,
+    /Static source inventory and approval without an observation do not qualify/,
+  );
+  const shownCount = () =>
+    panel.querySelector('[aria-live="polite"]').textContent;
+  const relevance = document.getElementById('pattern-relevance');
+  relevance.value = 'seen';
+  relevance.dispatchEvent(makeEvent('change'));
+  assert.match(shownCount(), /^1 shown · 1 total catalog patterns$/);
+  const category = document.getElementById('pattern-category');
+  category.value = 'styling';
+  category.dispatchEvent(makeEvent('change'));
+  assert.match(shownCount(), /^0 shown · 1 total catalog patterns$/);
+  category.value = 'all';
+  category.dispatchEvent(makeEvent('change'));
+  const status = document.getElementById('pattern-status');
+  status.value = 'candidate';
+  status.dispatchEvent(makeEvent('change'));
+  relevance.value = 'not-seen';
+  relevance.dispatchEvent(makeEvent('change'));
+  assert.match(shownCount(), /^0 shown · 1 total catalog patterns$/);
+  status.value = 'all';
+  status.dispatchEvent(makeEvent('change'));
+  assert.match(shownCount(), /^0 shown · 1 total catalog patterns$/);
+  relevance.value = 'all';
+  relevance.dispatchEvent(makeEvent('change'));
+  panel
+    .querySelectorAll('button[data-list-item]')
+    .find((button) => /Button: size=sm, variant=filled/.test(button.textContent))
+    .click();
+  const detail = panel
+    .querySelectorAll('section')
+    .find((section) => section.classList.contains('pattern-detail'));
+  const decision = detail.querySelector('fieldset');
+  const visual = detail
+    .querySelectorAll('section')
+    .find((section) => section.classList.contains('pattern-visual-gallery'));
+  assert.ok(
+    detail.childNodes.indexOf(decision) < detail.childNodes.indexOf(visual),
+    'the complete decision workflow precedes visual and source evidence',
+  );
+  const choices = detail
+    .querySelectorAll('div')
+    .find((element) => element.classList.contains('pattern-decision-choices'));
+  const radios = choices.querySelectorAll('input');
+  assert.equal(radios.length, 4);
+  assert.deepEqual(
+    radios.map((radio) => radio.getAttribute('type')),
+    ['radio', 'radio', 'radio', 'radio'],
+  );
+  assert.equal(new Set(radios.map((radio) => radio.getAttribute('name'))).size, 1);
+  assert.deepEqual(
+    choices
+      .querySelectorAll('label')
+      .filter((label) => label.classList.contains('pattern-decision-label'))
+      .map((label) => label.textContent),
+    ['Candidate', 'Approved', 'Prohibited', 'Tolerated debt'],
+  );
+  const descriptions = choices.querySelectorAll('span[role="tooltip"]');
+  assert.equal(descriptions.length, 4);
+  for (const radio of radios) {
+    assert.ok(
+      descriptions.some(
+        (description) =>
+          description.id === radio.getAttribute('aria-describedby'),
+      ),
+      'each native radio keeps its collapsed explanation in the accessibility tree',
+    );
+  }
+  const candidateHelp = choices.querySelector('button[data-decision-help]');
+  const candidateOption = candidateHelp.parentNode.parentNode;
+  candidateHelp.click();
+  assert.equal(candidateOption.hasAttribute('data-open'), true);
+  assert.equal(candidateHelp.getAttribute('aria-expanded'), 'true');
+  candidateHelp.click();
+  assert.equal(candidateOption.hasAttribute('data-open'), false);
+  assert.equal(candidateOption.hasAttribute('data-dismissed'), true);
+  candidateHelp.dispatchEvent(makeEvent('focus'));
+  candidateHelp.click();
+  const escapeHelp = key(candidateHelp, 'Escape');
+  assert.equal(escapeHelp.defaultPrevented, true);
+  assert.equal(candidateOption.hasAttribute('data-open'), false);
+  assert.equal(candidateOption.hasAttribute('data-dismissed'), true);
+  candidateHelp.dispatchEvent(makeEvent('blur'));
+  assert.equal(candidateOption.hasAttribute('data-dismissed'), false);
+  const enlarge = panel
+    .querySelectorAll('button[aria-label]')
+    .find((button) => button.getAttribute('aria-label').startsWith('Enlarge:'));
+  assert.match(enlarge.getAttribute('aria-label'), /Small filled Button/);
+  enlarge.click();
+  assert.equal(panel.querySelector('[role="dialog"]').getAttribute('aria-modal'), 'true');
+  assert.match(panel.textContent, /Close preview/);
+  assert.match(panel.textContent, /src\/App\.tsx:12:5/);
+  assert.match(panel.textContent, /26|Candidate/);
+  const approve = document.querySelector(
+    `input[data-focus-key="pattern-status:${buttonPattern.id}:approved"]`,
+  );
+  approve.focus();
+  approve.checked = true;
+  approve.dispatchEvent(makeEvent('change'));
+  assert.equal(
+    document.activeElement,
+    document.querySelector(
+      `input[data-focus-key="pattern-status:${buttonPattern.id}:approved"]`,
+    ),
+    'selecting a decision preserves radio focus across the detail render',
+  );
+  const saveButton = document.getElementById('save-pattern-review');
+  assert.equal(saveButton.disabled, false);
+  saveButton.click();
+  await until(
+    () => document.getElementById('pattern-save-confirmation'),
+    'pattern save confirmation',
+  );
+  assert.match(
+    document.getElementById('pattern-save-confirmation').textContent,
+    /policy and enforcement remain inactive/,
+  );
+  assert.equal(
+    document.activeElement,
+    document.getElementById('pattern-save-confirmation'),
+    'save moves focus to authoritative confirmation',
+  );
+  assert.equal(readFileSync(useCaseReviewPath, 'utf8'), useCaseReviewBefore);
+  const saved = loadUiPatternReviewContext(root);
+  assert.equal(saved.review.decisions[buttonPattern.id].status, 'approved');
+  assert.equal(saved.review.candidate.canonicalHash, candidate.canonicalHash);
+  const reloaded = await nodeFetch(`${server.origin}/api/state`, {
+    headers: { 'X-UX-Guard-Token': server.token },
+  });
+  assert.equal(reloaded.status, 200);
+  const reloadedState = await reloaded.json();
+  assert.equal(
+    reloadedState.patterns.review.decisions[buttonPattern.id].status,
+    'approved',
+  );
+  assert.ok(readFileSync(join(root, DEFAULT_UI_PATTERN_PATHS.preview), 'utf8'));
+  assert.deepEqual(auditLabels(document), []);
+});
+
+test('semantic pattern catalog nests supporting variants and separates unmatched evidence', async (t) => {
+  const root = prepared(reviewRepo()).root;
+  const candidate = createUiPatternCandidate({
+    scan: {
+      files: ['src/Actions.tsx'],
+      componentUsages: [
+        {
+          component: 'Button',
+          props: { variant: 'filled' },
+          file: 'src/Actions.tsx',
+          line: 10,
+          column: 3,
+        },
+        {
+          component: 'Button',
+          props: { variant: 'light' },
+          file: 'src/Actions.tsx',
+          line: 20,
+          column: 3,
+        },
+        {
+          component: 'ActionIcon',
+          props: { variant: 'default' },
+          file: 'src/Actions.tsx',
+          line: 30,
+          column: 3,
+        },
+        {
+          component: 'ActionIcon',
+          props: { size: 'xs', variant: 'transparent' },
+          file: 'src/Actions.tsx',
+          line: 40,
+          column: 3,
+        },
+        {
+          component: 'Badge',
+          props: { variant: 'outline' },
+          file: 'src/Actions.tsx',
+          line: 50,
+          column: 3,
+        },
+        {
+          component: 'Text',
+          props: {},
+          file: 'src/Actions.tsx',
+          line: 60,
+          column: 3,
+        },
+        {
+          component: 'Title',
+          props: { order: '2' },
+          file: 'src/Actions.tsx',
+          line: 70,
+          column: 3,
+        },
+        {
+          component: 'Table',
+          props: { striped: 'true' },
+          file: 'src/Actions.tsx',
+          line: 80,
+          column: 3,
+        },
+      ],
+      occurrences: [],
+    },
+    config: {
+      patterns: {
+        components: { module: '@generic/ui' },
+        semantic: { profile: 'design-system-v1' },
+      },
+    },
+    baseline: { debt: {} },
+    source: { test: true },
+  });
+  const primary = candidate.patterns.find(
+    ({ id }) => id === 'ui-pattern.semantic.primary-action',
+  );
+  const review = emptyUiPatternReview(
+    DEFAULT_UI_PATTERN_PATHS.candidate,
+    candidate.canonicalHash,
+  );
+  mkdirSync(join(root, 'ux-guard'), { recursive: true });
+  writeFileSync(
+    join(root, DEFAULT_UI_PATTERN_PATHS.candidate),
+    serializeUiPatternArtifact(candidate),
+  );
+  writeFileSync(
+    join(root, DEFAULT_UI_PATTERN_PATHS.review),
+    serializeUiPatternArtifact(review),
+  );
+
+  const { document, window } = await loadApp(t, {
+    root,
+    initialRoute:
+      `&tab=ui-patterns&pattern=${encodeURIComponent(primary.id)}`,
+  });
+  const panel = document.getElementById('panel-ui-patterns');
+  assert.match(
+    panel.textContent,
+    /13 approvable patterns7 nested supporting variants1 unmatched evidence records5 reviewed debt categories/,
+  );
+  assert.match(panel.textContent, /Typography2 semantic candidates/);
+  assert.match(panel.textContent, /Data display1 semantic candidate/);
+  assert.match(
+    panel.textContent,
+    /NavigationEvidence gap · no approvable semantic candidate/,
+  );
+  assert.match(panel.textContent, /Primary button/);
+  assert.match(
+    panel.textContent,
+    /Button · Filled product-primary blue text button/,
+  );
+  assert.match(panel.textContent, /Proposed canonical implementation/);
+  assert.match(panel.textContent, /Implementation variants\/matchers/);
+  assert.match(panel.textContent, /Confidence/);
+  assert.doesNotMatch(
+    panel.querySelector('button[data-list-item]').textContent,
+    /Button: variant=filled|ui-pattern\.semantic/,
+  );
+  assert.equal(document.getElementById('pattern-type').value, 'catalog');
+  assert.equal(
+    window.location.hash,
+    `#tab=ui-patterns&pattern=${primary.id}`,
+  );
+  const approve = document.querySelector(
+    `input[data-focus-key="pattern-status:${primary.id}:approved"]`,
+  );
+  approve.checked = true;
+  approve.dispatchEvent(makeEvent('change'));
+  document.getElementById('save-pattern-review').click();
+  await until(
+    () => document.getElementById('pattern-save-confirmation'),
+    'semantic pattern save',
+  );
+  assert.equal(
+    loadUiPatternReviewContext(root).review.decisions[primary.id].status,
+    'approved',
+  );
+
+  panel
+    .querySelectorAll('button[data-list-item]')
+    .find((button) => /Destructive button/.test(button.textContent))
+    .click();
+  assert.match(panel.textContent, /Destructive triggerRemove monitor/);
+  assert.match(
+    panel.textContent,
+    /Final destructive confirmationDelete storage class/,
+  );
+  assert.match(panel.textContent, /Literal red source evidence/);
+  assert.match(panel.textContent, /0 unresolved red occurrences/);
+
+  const type = document.getElementById('pattern-type');
+  type.value = 'unmatched-evidence';
+  type.dispatchEvent(makeEvent('change'));
+  const variants = panel.querySelectorAll('button[data-list-item]');
+  assert.equal(variants.length, 1);
+  assert.match(variants[0].textContent, /Implementation evidence/);
+  variants[0].click();
+  assert.match(panel.textContent, /Read-only unmatched implementation evidence/);
+  assert.match(panel.textContent, /Raw matcher, stable ID, and provenance/);
+  assert.equal(panel.querySelector('fieldset'), null);
+  assert.deepEqual(auditLabels(document), []);
 });
 
 test('direct-route entry points edit, persist, and reject malformed paths accessibly', async (t) => {
@@ -492,11 +1078,11 @@ test('tabs and lists follow the arrow, Home, and End keyboard pattern', async (t
   assert.equal(document.getElementById('panel-summary').hidden, true);
   assert.equal(tab('summary').tabIndex, -1);
   key(document.activeElement, 'End');
-  assert.equal(document.activeElement, tab('preview'));
+  assert.equal(document.activeElement, tab('audit'));
   key(document.activeElement, 'ArrowRight');
   assert.equal(document.activeElement, tab('summary'));
   key(document.activeElement, 'ArrowLeft');
-  assert.equal(document.activeElement, tab('preview'));
+  assert.equal(document.activeElement, tab('audit'));
   key(document.activeElement, 'Home');
   assert.equal(document.activeElement, tab('summary'));
   assert.equal(key(document.activeElement, 'Enter').defaultPrevented, false);
@@ -514,7 +1100,554 @@ test('tabs and lists follow the arrow, Home, and End keyboard pattern', async (t
   assert.equal(document.activeElement, items()[0]);
 });
 
-test('incomplete discovery drafts lead with completion and require explicit acceptance', async (t) => {
+test('the Audit tab shows the saved advisory result and excludes unsaved edits', async (t) => {
+  const root = prepared(reviewRepo()).root;
+  const ctx = context(root);
+  let releaseAudit;
+  const auditGate = new Promise((resolve) => {
+    releaseAudit = resolve;
+  });
+  saveReview(ctx, {
+    ...freshReview(ctx),
+    proposals: { 'review-dashboard': { action: 'approve' } },
+  });
+  const before = listFiles(root);
+  const { document, window, server, clipboard } = await loadApp(t, {
+    root,
+    audit: () => reviewAuditFixture(ctx),
+    wrapFetch: (request) => async (path, init) => {
+      const response = await request(path, init);
+      if (path === '/api/audit') await auditGate;
+      return response;
+    },
+    initialRoute:
+      '&tab=audit&audit-area=use-cases&use-case=review-dashboard',
+  });
+
+  assert.equal(
+    document.getElementById('tab-audit').getAttribute('aria-selected'),
+    'true',
+    'the audit tab is selected before its asynchronous data arrives',
+  );
+  assert.equal(
+    window.location.hash,
+    '#tab=audit&audit-area=use-cases&use-case=review-dashboard',
+    'the private token is removed without discarding the explicit audit route',
+  );
+  assert.equal(
+    document.activeElement,
+    document.body,
+    'a cold deep link does not steal focus while audit data loads',
+  );
+  releaseAudit();
+  await until(
+    () =>
+      /Browser UI, Agentic, and API are independent/i.test(
+        document.getElementById('panel-audit').textContent,
+      ),
+    'saved audit render',
+  );
+  assert.equal(
+    document.getElementById('tab-audit').getAttribute('aria-selected'),
+    'true',
+    'the audit route opens the redesigned view directly',
+  );
+  assert.equal(
+    document
+      .querySelector(
+        'button[data-focus-key="audit-use-case:review-dashboard"]',
+      )
+      .getAttribute('aria-current'),
+    'true',
+    'the route opens the exact use-case audit row',
+  );
+  assert.equal(
+    document.activeElement,
+    document.body,
+    'the async audit render keeps the user’s existing focus',
+  );
+  const audit = document.getElementById('panel-audit');
+  assert.match(audit.textContent, /Read-only advisory view/);
+  assert.match(audit.textContent, /enforcement (?:is|are) off/);
+  assert.match(audit.textContent, /OverviewUse casesSurfaces & workflowsUI patternsCatalog & evidence/);
+  assert.match(audit.textContent, /Browser UI, Agentic, and API are independent/);
+  document.getElementById('audit-area-tab-overview').click();
+  const refreshBanner = document.getElementById('audit-refresh-banner');
+  assert.match(refreshBanner.textContent, /Audit refresh required/);
+  assert.match(
+    refreshBanner.textContent,
+    /Saved intent revision 1 has not yet been evaluated with provably refreshed discovery and evidence/,
+  );
+  assert.match(refreshBanner.textContent, /Policy, catalog activation.*enforcement remain separate and inactive/);
+  const promptDisclosure = document.getElementById(
+    'audit-rerun-prompt-disclosure',
+  );
+  assert.equal(
+    promptDisclosure.hasAttribute('open'),
+    false,
+    'the giant prompt fallback is collapsed by default',
+  );
+  const rerunPrompt = document.querySelector(
+    'pre[aria-label="Audit rerun prompt"]',
+  );
+  assert.ok(rerunPrompt, 'the banner retains a selectable fallback prompt');
+  assert.match(rerunPrompt.textContent, /UX_GUARD_AUDIT_RERUN_CONTEXT_V1 /);
+  assert.match(rerunPrompt.textContent, new RegExp(root.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  assert.match(rerunPrompt.textContent, /"mode":"update"/);
+  assert.match(rerunPrompt.textContent, /"revision":1/);
+  assert.doesNotMatch(rerunPrompt.textContent, new RegExp(server.token));
+  assert.doesNotMatch(rerunPrompt.textContent, /#token=|127\.0\.0\.1:/);
+  const copyRerun = document.querySelector(
+    'button[data-focus-key="copy-audit-rerun-prompt-banner"]',
+  );
+  assert.equal(copyRerun.textContent, 'Copy audit rerun prompt');
+  copyRerun.click();
+  await until(() => clipboard.writes.length === 1, 'rerun prompt copy');
+  assert.equal(clipboard.writes[0], rerunPrompt.textContent);
+  assert.equal(
+    promptDisclosure.hasAttribute('open'),
+    false,
+    'copy works without expanding the fallback prompt',
+  );
+  await until(
+    () => /Paste it into Cursor or Claude/.test(
+      document.getElementById('status').textContent,
+    ),
+    'rerun prompt copy feedback',
+  );
+  clipboard.denied = true;
+  copyRerun.click();
+  await until(
+    () => /selectable audit rerun prompt is now expanded and focused/i.test(
+      document.getElementById('status').textContent,
+    ),
+    'rerun prompt clipboard fallback',
+  );
+  assert.equal(promptDisclosure.hasAttribute('open'), true);
+  assert.equal(
+    document.querySelector('pre[aria-label="Audit rerun prompt"]').textContent,
+    rerunPrompt.textContent,
+    'clipboard denial leaves selectable plain text visible',
+  );
+  assert.equal(document.activeElement, rerunPrompt);
+  clipboard.denied = false;
+  document.getElementById('audit-area-tab-use-cases').click();
+  assert.match(audit.textContent, /AgenticEvidence needed/);
+  assert.doesNotMatch(audit.textContent, /Not auditable/);
+  assert.match(audit.textContent, /APIFailed \(local evidence\)/);
+  assert.match(audit.textContent, /EvidenceFailed current execution/);
+  assert.match(audit.textContent, /Evidence provenanceLocal audit run/);
+  assert.match(audit.textContent, /EnforceabilityReview\/scoring only/);
+  assert.match(
+    audit.textContent,
+    /Product behavior failure observed by an executed assertion/i,
+  );
+  assert.match(audit.textContent, /Why this score is 0/i);
+  assert.match(audit.textContent, /Outcome failed · Score 0/i);
+  assert.match(
+    audit.textContent,
+    /Failed outcome: 0 when compatible executed evidence proves a required journey outcome failed/i,
+  );
+  assert.match(audit.textContent, /Compliance\s*not-specified/i);
+  assert.match(audit.textContent, /not scored/i);
+  const mixedTokens = audit
+    .querySelectorAll('li')
+    .filter(({ className }) => className.includes('outcome-token'));
+  const authenticationTokens = mixedTokens.filter(({ textContent }) =>
+    /Authentication passed/.test(textContent),
+  );
+  const failedResponseTokens = mixedTokens.filter(({ textContent }) =>
+    /Dashboard response failed/.test(textContent),
+  );
+  assert.ok(authenticationTokens.length > 0);
+  assert.ok(
+    authenticationTokens.every(({ className }) =>
+      className.includes('outcome-positive'),
+    ),
+    'passed checks use positive token styling',
+  );
+  assert.ok(failedResponseTokens.length > 0);
+  assert.ok(
+    failedResponseTokens.every(({ className }) =>
+      className.includes('outcome-negative'),
+    ),
+    'failed checks use negative token styling',
+  );
+  assert.ok(
+    audit
+      .querySelectorAll('ul[aria-label]')
+      .some(
+        (list) =>
+          ['Named check summary', 'Named check results'].includes(
+            list.getAttribute('aria-label'),
+          ),
+      ),
+    'named check lists expose screen-reader labels',
+  );
+  assert.match(audit.textContent, /Approved in saved review, not active/);
+  assert.match(audit.textContent, /1 pending definition/);
+  audit
+    .querySelector('button[data-focus-key="audit-use-case:create-record"]')
+    .click();
+  assert.match(
+    audit.textContent,
+    /AgenticPassed \(local evidence\)/,
+  );
+  const compactOutcomeLists = audit
+    .querySelectorAll('ul[aria-label="Named check summary"]');
+  const repeatedSummary = compactOutcomeLists.find((list) =>
+    /Edit passed · 2 variants/.test(list.textContent),
+  );
+  assert.ok(repeatedSummary, 'repeated variant checks are compacted once');
+  const passedTokens = repeatedSummary
+    .querySelectorAll('li')
+    .filter(({ className }) => className.includes('outcome-token'));
+  assert.equal(
+    passedTokens.filter(({ textContent }) => /Edit passed/.test(textContent))
+      .length,
+    1,
+  );
+  assert.ok(
+    passedTokens.every(
+      ({ className }) =>
+        className.includes('outcome-positive') &&
+        !className.includes('outcome-negative'),
+    ),
+    'all-passed summaries never receive error styling',
+  );
+  assert.match(audit.textContent, /EvidenceSuccessful current execution/);
+  assert.match(audit.textContent, /Score pending target values/);
+  assert.match(
+    audit.textContent,
+    /Explicit at-most target values are the sole missing score prerequisite/,
+  );
+  assert.match(
+    audit.textContent,
+    /no additional mapping approval is required/i,
+  );
+  const targetProposal = audit
+    .querySelectorAll('details')
+    .find((detail) => detail.classList.contains('target-proposal'));
+  assert.ok(targetProposal);
+  assert.match(
+    targetProposal.textContent,
+    /journeyRef=journey\.create-record\.agentic\.console-mcp-tools/,
+  );
+  assert.match(
+    targetProposal.textContent,
+    /metric=steps; operator=at-most; value=<required>; observedValue=5/,
+  );
+  const scoreBreakdown = audit
+    .querySelectorAll('details')
+    .find((detail) => detail.classList.contains('score-breakdown'));
+  assert.ok(scoreBreakdown, 'a numerical interface score has a details disclosure');
+  const scoreSummary = scoreBreakdown.querySelector('summary');
+  assert.equal(scoreSummary.tabIndex, 0);
+  assert.match(scoreSummary.getAttribute('aria-label'), /Score 60 out of 100/);
+  const scoreExplanation = scoreBreakdown
+    .querySelectorAll('div')
+    .find((element) => element.classList.contains('score-explanation'));
+  assert.ok(scoreExplanation);
+  assert.match(scoreExplanation.textContent, /Why this score is 60/);
+  assert.match(scoreExplanation.textContent, /Strong results cannot hide a weak one/);
+  assert.match(scoreExplanation.textContent, /Standard creation path/);
+  assert.match(scoreExplanation.textContent, /Edited fields5 \/ 3Missed/);
+  assert.doesNotMatch(scoreExplanation.textContent, /journey\./);
+  assert.doesNotMatch(scoreExplanation.textContent, /sha256|[a-f0-9]{40,64}/i);
+  const technical = scoreBreakdown
+    .querySelectorAll('details')
+    .find((detail) => detail.classList.contains('score-technical'));
+  assert.ok(technical);
+  assert.equal(technical.hasAttribute('open'), false);
+  assert.match(technical.textContent, /ux-guard-numerical-score v1/);
+  assert.match(technical.textContent, /round\(100 \* target \/ actual\)/);
+  assert.match(technical.textContent, /working-tree-reviewed-targets/);
+  assert.match(technical.textContent, /Evidence provenance: Local audit run/);
+  assert.match(technical.textContent, /test-results\/browser-ui\.json/);
+  assert.match(technical.textContent, /journey\.create-record\.standard/);
+  assert.doesNotMatch(scoreExplanation.textContent, /weight/i);
+  scoreBreakdown.dispatchEvent(makeEvent('mouseenter'));
+  assert.equal(scoreBreakdown.hasAttribute('open'), true);
+  assert.equal(scoreBreakdown.hasAttribute('data-hover-opened'), true);
+  scoreBreakdown.dispatchEvent(makeEvent('mouseleave'));
+  assert.equal(scoreBreakdown.hasAttribute('open'), false);
+  scoreBreakdown.dispatchEvent(makeEvent('mouseenter'));
+  scoreSummary.click();
+  assert.equal(scoreBreakdown.hasAttribute('open'), true);
+  assert.equal(scoreBreakdown.hasAttribute('data-hover-opened'), false);
+  scoreBreakdown.setAttribute('open', '');
+  const escape = key(technical, 'Escape');
+  assert.equal(escape.defaultPrevented, true);
+  assert.equal(scoreBreakdown.hasAttribute('open'), false);
+  assert.equal(document.activeElement, scoreSummary);
+  assert.deepEqual(auditLabels(document), []);
+  assert.deepEqual(listFiles(root), before, 'Audit GET writes no repository files');
+  const interfaceFilter = document.getElementById('audit-interface');
+  interfaceFilter.value = 'agentic';
+  interfaceFilter.dispatchEvent(makeEvent('change'));
+  const statusFilter = document.getElementById('audit-status');
+  statusFilter.value = 'passed';
+  statusFilter.dispatchEvent(makeEvent('change'));
+  let filteredRows = document
+    .getElementById('panel-audit')
+    .querySelectorAll('button[data-list-item]');
+  assert.equal(filteredRows.length, 1);
+  assert.match(filteredRows[0].textContent, /Passed \(local evidence\)/);
+  statusFilter.value = 'all';
+  statusFilter.dispatchEvent(makeEvent('change'));
+  filteredRows = document
+    .getElementById('panel-audit')
+    .querySelectorAll('button[data-list-item]');
+  assert.equal(filteredRows.length, 2);
+  filteredRows[0].focus();
+  key(filteredRows[0], 'ArrowDown');
+  assert.equal(
+    document.activeElement.getAttribute('data-focus-key'),
+    'audit-use-case:review-dashboard',
+  );
+
+  document.getElementById('tab-use-cases').click();
+  document
+    .getElementById('panel-use-cases')
+    .querySelectorAll('button[data-list-item]')
+    .find((button) => /Review the dashboard/.test(button.textContent))
+    .click();
+  const viewAudit = document.querySelector(
+    'button[data-focus-key="view-audit:review-dashboard"]',
+  );
+  assert.ok(viewAudit, 'approved use cases expose an audit deep link');
+  viewAudit.click();
+  assert.equal(
+    document.getElementById('tab-audit').getAttribute('aria-selected'),
+    'true',
+  );
+  assert.equal(
+    document.activeElement.getAttribute('data-focus-key'),
+    'audit-use-case:review-dashboard',
+  );
+  assert.equal(
+    window.location.hash,
+    '#tab=audit&audit-area=use-cases&use-case=review-dashboard',
+    'View audit and direct audit entry use the same route state',
+  );
+  await until(
+    () => /Opened the saved audit for Review the dashboard/.test(document.getElementById('status').textContent),
+    'audit deep-link announcement',
+  );
+  assert.match(
+    document.getElementById('panel-audit').textContent,
+    /Definition status: Approved in saved review/,
+  );
+
+  document.getElementById('tab-use-cases').click();
+  document
+    .getElementById('panel-use-cases')
+    .querySelectorAll('button[data-list-item]')
+    .find((button) => /Archive a record/.test(button.textContent))
+    .click();
+  assert.match(
+    document.getElementById('panel-use-cases').textContent,
+    /definition is still pending and is not in the saved preview audit/i,
+  );
+  const goal = document.getElementById('field-goal');
+  goal.value = 'An unsaved goal that must not enter the audit.';
+  goal.dispatchEvent(makeEvent('input'));
+  document.getElementById('tab-audit').click();
+  assert.match(
+    document.getElementById('panel-audit').textContent,
+    /Unsaved edits are not included/,
+  );
+  assert.doesNotMatch(
+    document.getElementById('panel-audit').textContent,
+    /An unsaved goal that must not enter the audit/,
+  );
+  assert.deepEqual(listFiles(root), before);
+});
+
+test('Audit area routes, nested tabs, history, and main-tab status links stay aligned', async (t) => {
+  const root = prepared(reviewRepo()).root;
+  const ctx = context(root);
+  saveReview(ctx, freshReview(ctx));
+  const candidate = createUiPatternCandidate({
+    scan: {
+      files: ['src/App.tsx'],
+      componentUsages: [
+        {
+          component: 'Button',
+          props: { size: 'sm', variant: 'filled' },
+          file: 'src/App.tsx',
+          line: 12,
+          column: 5,
+        },
+      ],
+      occurrences: [],
+    },
+    config: { patterns: { components: { module: '@generic/ui' } } },
+    baseline: { debt: {} },
+    source: { test: true },
+  });
+  const patternId = candidate.patterns[0].id;
+  const patternReview = emptyUiPatternReview(
+    DEFAULT_UI_PATTERN_PATHS.candidate,
+    candidate.canonicalHash,
+  );
+  mkdirSync(join(root, 'ux-guard'), { recursive: true });
+  writeFileSync(
+    join(root, DEFAULT_UI_PATTERN_PATHS.candidate),
+    serializeUiPatternArtifact(candidate),
+  );
+  writeFileSync(
+    join(root, DEFAULT_UI_PATTERN_PATHS.review),
+    serializeUiPatternArtifact(patternReview),
+  );
+  const fixture = reviewAuditFixture(ctx);
+  fixture.controls.audit.compliance.results[0].patternId = patternId;
+  const markerPath = reviewRerunMarkerPath(ctx.reviewPath);
+  startReviewRerun({
+    root,
+    markerPath,
+    audit: fixture,
+    review: ctx.review,
+  });
+  completeReviewRerun({
+    root,
+    markerPath,
+    audit: fixture,
+    review: ctx.review,
+  });
+  const { document, window } = await loadApp(t, {
+    root,
+    audit: () => fixture,
+    initialRoute: '&tab=audit&audit-area=overview',
+  });
+  await until(
+    () => /Each card summarizes one declaration area/.test(
+      document.getElementById('panel-audit').textContent,
+    ),
+    'audit overview',
+  );
+  assert.match(
+    document.getElementById('audit-refresh-banner').textContent,
+    /Audit refreshed; gaps remain/,
+  );
+  assert.doesNotMatch(
+    document.getElementById('audit-refresh-banner').textContent,
+    /Audit refresh required/,
+  );
+
+  const audit = document.getElementById('panel-audit');
+  const overviewCards = audit
+    .querySelectorAll('article')
+    .filter(({ className }) => className.includes('audit-overview-card'));
+  assert.equal(overviewCards.length, 4);
+  assert.match(audit.textContent, /Good \d+Needs attention \d+/);
+  assert.equal(document.getElementById('audit-search'), null);
+  assert.doesNotMatch(audit.textContent, /Technical evidence and provenance/);
+
+  const areaTabs = audit.querySelectorAll('button[role="tab"]');
+  assert.equal(areaTabs.length, 5);
+  assert.deepEqual(
+    areaTabs.map((tab) => tab.getAttribute('aria-selected')),
+    ['true', 'false', 'false', 'false', 'false'],
+  );
+  const nextArea = key(document.getElementById('audit-area-tab-overview'), 'ArrowRight');
+  assert.equal(nextArea.defaultPrevented, true);
+  assert.equal(document.activeElement.id, 'audit-area-tab-use-cases');
+  assert.equal(
+    window.location.hash,
+    '#tab=audit&audit-area=use-cases',
+  );
+  assert.match(audit.textContent, /Browser UI, Agentic, and API are independent/);
+
+  window.history.back();
+  assert.equal(
+    document.getElementById('audit-area-tab-overview').getAttribute('aria-selected'),
+    'true',
+  );
+  assert.match(audit.textContent, /Each card summarizes one declaration area/);
+  window.history.forward();
+  assert.equal(
+    document.getElementById('audit-area-tab-use-cases').getAttribute('aria-selected'),
+    'true',
+  );
+
+  document.getElementById('audit-area-tab-surfaces').click();
+  const bulkImport = audit.querySelector(
+    'button[data-focus-key="audit-subject:workflow:bulk-import"]',
+  );
+  assert.ok(bulkImport);
+  bulkImport.click();
+  assert.equal(
+    window.location.hash,
+    '#tab=audit&audit-area=surfaces&subject=workflow%3Abulk-import',
+  );
+  assert.match(audit.textContent, /Ownership is unclear/);
+
+  document.getElementById('tab-coverage').click();
+  document
+    .getElementById('panel-coverage')
+    .querySelectorAll('button[data-list-item]')
+    .find((button) => /Bulk import/.test(button.textContent))
+    .click();
+  const surfaceStatusLink = document
+    .getElementById('panel-coverage')
+    .querySelectorAll('button')
+    .find((button) => button.textContent === 'View surfaces/workflows audit');
+  assert.ok(surfaceStatusLink);
+  surfaceStatusLink.click();
+  assert.equal(
+    window.location.hash,
+    '#tab=audit&audit-area=surfaces&subject=workflow%3Abulk-import',
+  );
+  assert.match(audit.textContent, /Ownership is unclear/);
+
+  document.getElementById('audit-area-tab-ui-patterns').click();
+  const patternRow = audit.querySelector(
+    `button[data-focus-key="audit-pattern:${patternId}"]`,
+  );
+  assert.ok(patternRow);
+  patternRow.click();
+  assert.equal(
+    window.location.hash,
+    `#tab=audit&audit-area=ui-patterns&pattern=${patternId}`,
+  );
+  assert.match(audit.textContent, /Pending classification/);
+  assert.deepEqual(auditLabels(document), []);
+
+  document.getElementById('tab-ui-patterns').click();
+  const patternStatusLink = document
+    .getElementById('panel-ui-patterns')
+    .querySelectorAll('button')
+    .find((button) => button.textContent === 'View UI-pattern audit');
+  assert.ok(patternStatusLink);
+  patternStatusLink.click();
+  assert.equal(
+    window.location.hash,
+    `#tab=audit&audit-area=ui-patterns&pattern=${patternId}`,
+  );
+
+  document.getElementById('audit-area-tab-catalog-evidence').click();
+  assert.match(audit.textContent, /Catalog activationOff/);
+  const provenance = audit
+    .querySelectorAll('details')
+    .find(({ textContent }) => /Technical evidence and provenance/.test(textContent));
+  assert.ok(provenance);
+  assert.equal(provenance.hasAttribute('open'), false);
+
+  document.getElementById('tab-preview').click();
+  const catalogStatusLink = document
+    .getElementById('panel-preview')
+    .querySelectorAll('button')
+    .find((button) => button.textContent === 'View catalog/evidence audit');
+  assert.ok(catalogStatusLink);
+  catalogStatusLink.click();
+  assert.equal(
+    window.location.hash,
+    '#tab=audit&audit-area=catalog-evidence',
+  );
+});
+
+test('incomplete discovery drafts lead with completion and require explicit approval', async (t) => {
   const { document, root } = await loadApp(t);
   document
     .getElementById('panel-use-cases')
@@ -524,7 +1657,7 @@ test('incomplete discovery drafts lead with completion and require explicit acce
 
   assert.equal(document.getElementById('decision-approve'), null);
   assert.match(document.getElementById('complete-draft-title').textContent, /Complete this draft/);
-  assert.match(document.getElementById('panel-use-cases').textContent, /accepted when Goal, Success outcome/);
+  assert.match(document.getElementById('panel-use-cases').textContent, /approved when Goal, Success outcome/);
   const goalLink = document.querySelector('button[data-focus-key="missing:goal"]');
   goalLink.click();
   assert.equal(document.activeElement, document.getElementById('field-goal'));
@@ -538,8 +1671,8 @@ test('incomplete discovery drafts lead with completion and require explicit acce
   await until(() => /Draft completion · still Undecided/.test(document.getElementById('panel-use-cases').textContent), 'draft completion');
   assert.equal(document.getElementById('decision-pending').checked, true);
   assert.equal(document.getElementById('decision-revise').disabled, false);
-  assert.equal(document.querySelector('label[for="decision-revise"]').textContent, 'Accept completed use case');
-  assert.match(document.getElementById('decision-revise-help').textContent, /Accept the completed definition with Goal, Success outcome/);
+  assert.equal(document.querySelector('label[for="decision-revise"]').textContent, 'Approve completed use case');
+  assert.match(document.getElementById('decision-revise-help').textContent, /Approve the completed definition with Goal, Success outcome/);
 
   document.getElementById('save').click();
   await until(() => /Saved revision 1/.test(document.getElementById('save-confirmation').textContent), 'draft save');
@@ -551,15 +1684,352 @@ test('incomplete discovery drafts lead with completion and require explicit acce
   revise.checked = true;
   revise.dispatchEvent(makeEvent('change'));
   await until(
-    () => /Accepted completed use case/.test(document.getElementById('panel-use-cases').textContent),
+    () => /Approved completed definition/.test(document.getElementById('panel-use-cases').textContent),
     'explicit completed-use-case acceptance',
   );
-  assert.match(document.getElementById('panel-use-cases').textContent, /Accepted completed use case/);
+  assert.match(document.getElementById('panel-use-cases').textContent, /Approved completed definition/);
   document.getElementById('save').click();
   await until(() => /Saved revision 2/.test(document.getElementById('save-confirmation').textContent), 'approved revision save');
   saved = JSON.parse(readFileSync(join(root, DEFAULT_REVIEW_PATHS.review), 'utf8'));
   assert.equal(saved.proposals['archive-record'].action, 'revise');
   assert.deepEqual(Object.keys(saved.proposals['archive-record'].fields), ['goal', 'success']);
+
+  document
+    .querySelector('button[data-focus-key="add-use-case"]')
+    .click();
+  await until(
+    () => /Added during review/.test(document.getElementById('panel-use-cases').textContent),
+    'owner-added draft',
+  );
+  assert.equal(document.getElementById('decision-pending').checked, true);
+  assert.equal(document.getElementById('decision-approve').disabled, true);
+  assert.match(
+    document.getElementById('panel-use-cases').textContent,
+    /Still Undecided. Saving preserves this draft but does not approve it/,
+  );
+  assert.ok(document.querySelector('button[data-focus-key="remove-added"]'));
+
+  for (const [id, value] of [
+    ['field-persona', 'Storage administrator'],
+    ['field-goal', 'Manage storage service offerings.'],
+    ['field-success', 'The intended offerings are available.'],
+  ]) {
+    const control = document.getElementById(id);
+    control.value = value;
+    control.dispatchEvent(makeEvent('input'));
+  }
+  for (const [id, value] of [
+    ['field-tier', 'primary'],
+    ['field-effect', 'change'],
+  ]) {
+    const control = document.getElementById(id);
+    control.value = value;
+    control.dispatchEvent(makeEvent('change'));
+  }
+  await until(
+    () => document.getElementById('decision-approve')?.disabled === false,
+    'complete owner-added draft',
+  );
+
+  document.getElementById('save').click();
+  await until(
+    () => /Saved revision 3/.test(document.getElementById('save-confirmation').textContent),
+    'undecided owner-added save',
+  );
+  saved = JSON.parse(
+    readFileSync(join(root, DEFAULT_REVIEW_PATHS.review), 'utf8'),
+  );
+  assert.equal(saved.added[0].decision, 'pending');
+  assert.doesNotMatch(
+    readFileSync(join(root, DEFAULT_REVIEW_PATHS.preview), 'utf8'),
+    /new-use-case-1/,
+    'saving an owner-added draft does not silently make it authoritative',
+  );
+
+  const approveAdded = document.getElementById('decision-approve');
+  approveAdded.checked = true;
+  approveAdded.dispatchEvent(makeEvent('change'));
+  await until(
+    () => /Approved owner-added definition/.test(document.getElementById('panel-use-cases').textContent),
+    'owner-added approval',
+  );
+  document.getElementById('save').click();
+  await until(
+    () => /Saved revision 4/.test(document.getElementById('save-confirmation').textContent),
+    'approved owner-added save',
+  );
+  saved = JSON.parse(
+    readFileSync(join(root, DEFAULT_REVIEW_PATHS.review), 'utf8'),
+  );
+  assert.equal(saved.added[0].decision, 'approved');
+  assert.match(
+    readFileSync(join(root, DEFAULT_REVIEW_PATHS.preview), 'utf8'),
+    /new-use-case-1/,
+  );
+});
+
+test('existing catalog definitions are searchable and owner overlap reconciles through the stable-ID revision flow', async (t) => {
+  const catalog = `${CATALOG}  - id: define-sites
+    title: Define Sites
+    persona: Storage administrator
+    tier: secondary
+    effect: change
+    goal: "Define deployment sites."
+    success: "Sites are available for placement decisions."
+    starts:
+      - entry: route
+        route: /automation/sites
+  - id: define-platform-blueprint
+    title: Define a Platform Blueprint
+    persona: Platform administrator
+    tier: primary
+    effect: change
+    goal: "Define a reusable platform blueprint."
+    success: "The blueprint is available for application deployment."
+    starts:
+      - entry: route
+        route: /automation/blueprints
+  - id: configure-storage-classes
+    title: Configure storage classes
+    persona: Storage administrator
+    tier: secondary
+    effect: change
+    owner: storage-platform
+    goal: "Publish service offerings for application storage provisioning."
+    success: "Application teams can select approved service offerings."
+    rationale: "Storage class configuration defines the service offerings available for application storage."
+    starts:
+      - entry: route
+        route: /automation/policies
+    gaps:
+      - "Runtime evidence is not yet bound."
+`;
+  const root = prepared(reviewRepo({ catalog })).root;
+  const ctx = context(root);
+  saveReview(ctx, {
+    ...freshReview(ctx),
+    added: [
+      {
+        id: 'new-use-case-1',
+        origin: 'added',
+        decision: 'approved',
+        title: 'Manage storage service offerings',
+        persona: 'Storage administrator',
+        tier: 'primary',
+        effect: 'change',
+        goal:
+          'Publish service offerings for application storage provisioning.',
+        success:
+          'Application teams can select approved service offerings.',
+        rationale:
+          'Service offerings define the application storage choices available to platform teams.',
+        requirements: [
+          'Keep service offerings aligned with application needs.',
+        ],
+      },
+    ],
+  });
+
+  const { document, clipboard } = await loadApp(t, {
+    root,
+    audit: () => reviewAuditFixture(context(root)),
+  });
+  const panel = document.getElementById('panel-use-cases');
+  assert.match(panel.textContent, /Existing catalog \(4 shown\)/);
+  assert.match(
+    panel.textContent,
+    /1 of 4 proposal decisions complete · 4 existing catalog definitions · showing 8 of 8 \(4 existing, 4 proposals\/additions\)/,
+  );
+  assert.equal(
+    panel.querySelectorAll('button[data-list-item]').length,
+    8,
+    'all active definitions and proposals/additions render as visible selectable cards',
+  );
+  for (const title of [
+    'Define Sites',
+    'Define a Platform Blueprint',
+    'Configure storage classes',
+  ]) {
+    assert.ok(
+      panel
+        .querySelectorAll('button[data-list-item]')
+        .some((button) => button.textContent.includes(title)),
+      `${title} is visible in the existing catalog group`,
+    );
+  }
+
+  const search = document.getElementById('use-case-search');
+  search.value = 'sites';
+  search.dispatchEvent(makeEvent('input'));
+  const siteMatches = panel
+    .querySelectorAll('button[data-list-item]')
+    .filter((button) => /Sites/.test(button.textContent));
+  assert.equal(siteMatches.length, 1);
+  assert.match(siteMatches[0].textContent, /Define Sites.*Adequately covered/);
+  assert.equal(
+    document.getElementById('detail-title').textContent,
+    'Define Sites',
+    'search selects the matching active definition',
+  );
+  assert.match(
+    panel.textContent,
+    /define-sites · Existing active catalog definition/,
+  );
+  assert.equal(
+    document.getElementById('field-starts').value,
+    'route: /automation/sites',
+  );
+  assert.equal(document.getElementById('field-starts').hasAttribute('readonly'), true);
+  assert.ok(
+    document.querySelector(
+      'button[data-focus-key="revise-existing-definition"]',
+    ),
+  );
+  assert.match(
+    panel.textContent,
+    /Source surfaces and workflows \(0\).*Nothing is mapped to this use case yet/s,
+  );
+
+  search.value = 'Blueprints';
+  search.dispatchEvent(makeEvent('input'));
+  const blueprintMatches = panel
+    .querySelectorAll('button[data-list-item]')
+    .filter((button) => /Platform Blueprint/.test(button.textContent));
+  assert.equal(blueprintMatches.length, 1);
+  assert.match(
+    blueprintMatches[0].textContent,
+    /Define a Platform Blueprint.*Adequately covered/,
+  );
+  assert.equal(
+    document.getElementById('detail-title').textContent,
+    'Define a Platform Blueprint',
+    'plural search selects the matching active definition',
+  );
+  assert.equal(
+    document.getElementById('field-starts').value,
+    'route: /automation/blueprints',
+  );
+  assert.ok(
+    document.querySelector(
+      'button[data-focus-key="revise-existing-definition"]',
+    ),
+  );
+
+  search.value = '';
+  search.dispatchEvent(makeEvent('input'));
+
+  panel
+    .querySelectorAll('button[data-list-item]')
+    .find((button) =>
+      button.textContent.includes('Manage storage service offerings'),
+    )
+    .click();
+  assert.match(panel.textContent, /Semantic reconciliation required/);
+  assert.ok(
+    document.querySelector(
+      'button[data-focus-key="revise-existing:configure-storage-classes"]',
+    ),
+  );
+  assert.ok(
+    document.querySelector(
+      'button[data-focus-key="keep-distinct:configure-storage-classes"]',
+    ),
+  );
+
+  document
+    .querySelector(
+      'button[data-focus-key="revise-existing:configure-storage-classes"]',
+    )
+    .click();
+  assert.match(
+    panel.textContent,
+    /configure-storage-classes · Existing active catalog definition/,
+  );
+  assert.equal(
+    document.getElementById('field-title').value,
+    'Manage storage service offerings',
+  );
+  await until(
+    () =>
+      document.getElementById('decision-pending')?.checked === true &&
+      document.getElementById('decision-revise-existing')?.disabled === false,
+    'evaluated stable-ID revision draft',
+  );
+  assert.equal(document.getElementById('decision-pending').checked, true);
+  assert.equal(
+    document.getElementById('decision-revise-existing').disabled,
+    false,
+  );
+  const approve = document.getElementById('decision-revise-existing');
+  approve.checked = true;
+  approve.dispatchEvent(makeEvent('change'));
+  await until(
+    () => /Approved stable-ID revision/.test(panel.textContent),
+    'stable-ID revision approval',
+  );
+  document.getElementById('save').click();
+  await until(
+    () =>
+      /Saved revision 2/.test(
+        document.getElementById('save-confirmation').textContent,
+      ),
+    'reconciled review save',
+  );
+
+  const savedReviewText = readFileSync(
+    join(root, DEFAULT_REVIEW_PATHS.review),
+    'utf8',
+  );
+  const saved = JSON.parse(savedReviewText);
+  assert.deepEqual(saved.added, []);
+  assert.equal(
+    saved.existing['configure-storage-classes'].action,
+    'revise',
+  );
+  assert.equal(
+    saved.existing['configure-storage-classes'].fields.title,
+    'Manage storage service offerings',
+  );
+  assert.equal(saved.reconciliations.length, 1);
+  assert.equal(saved.reconciliations[0].sourceId, 'new-use-case-1');
+  assert.equal(
+    saved.reconciliations[0].targetId,
+    'configure-storage-classes',
+  );
+  assert.equal(saved.reconciliations[0].sourceReview.revision, 1);
+  assert.match(saved.reconciliations[0].sourceSha256, /^[a-f0-9]{64}$/);
+  document.querySelector(
+    'button[data-focus-key="copy-audit-rerun-prompt-banner"]',
+  ).click();
+  await until(() => clipboard.writes.length === 1, 'revision-safe rerun copy');
+  assert.match(clipboard.writes[0], /"revision":2/);
+  assert.match(
+    clipboard.writes[0],
+    new RegExp(`"sha256":"${sha256(savedReviewText)}"`),
+  );
+
+  const preview = readFileSync(
+    join(root, DEFAULT_REVIEW_PATHS.preview),
+    'utf8',
+  );
+  assert.equal(
+    [...preview.matchAll(/id: configure-storage-classes/g)].length,
+    1,
+  );
+  assert.doesNotMatch(preview, /id: new-use-case-1/);
+  assert.match(preview, /route: \/automation\/policies/);
+  assert.match(preview, /owner: storage-platform/);
+  assert.match(preview, /Runtime evidence is not yet bound/);
+
+  const status = document.getElementById('use-case-status');
+  status.value = 'semantic:revision-saved';
+  status.dispatchEvent(makeEvent('change'));
+  const revisedMatches = panel.querySelectorAll('button[data-list-item]');
+  assert.equal(revisedMatches.length, 1);
+  assert.match(
+    revisedMatches[0].textContent,
+    /Manage storage service offerings.*Revision saved/,
+  );
 });
 
 test('one approval follows the current definition and reset preserves approval intent', async (t) => {
@@ -623,7 +2093,7 @@ test('merge requires a searchable explicit target and previews what will move', 
 
   const pendingTarget = document.querySelector('button[data-focus-key="merge-target:export-records"]');
   assert.equal(pendingTarget.disabled, true);
-  assert.match(pendingTarget.textContent, /Must first be accepted/);
+  assert.match(pendingTarget.textContent, /Must first be approved/);
   const existingTarget = document.querySelector('button[data-focus-key="merge-target:create-record"]');
   assert.equal(existingTarget.disabled, false);
   assert.match(existingTarget.textContent, /surface\(s\).*workflow\(s\).*entry point\(s\)/);
@@ -646,8 +2116,12 @@ test('merge requires a searchable explicit target and previews what will move', 
   assert.deepEqual(saved.proposals['archive-record'], { action: 'merge', into: 'create-record' });
 });
 
-test('decisions keep focus through re-rendering and Ctrl+S saves with an unapproved announcement', async (t) => {
-  const { document, root } = await loadApp(t);
+test('decisions keep focus and Ctrl+S announces authoritative saved approval', async (t) => {
+  const root = prepared(reviewRepo()).root;
+  const { document, clipboard } = await loadApp(t, {
+    root,
+    audit: () => reviewAuditFixture(context(root)),
+  });
   const save = document.getElementById('save');
   assert.equal(save.disabled, true);
   const approve = document.getElementById('decision-approve');
@@ -656,19 +2130,44 @@ test('decisions keep focus through re-rendering and Ctrl+S saves with an unappro
   approve.dispatchEvent(makeEvent('change'));
   assert.equal(save.disabled, false);
   assert.match(document.getElementById('save-state').textContent, /Unsaved changes/);
-  await until(() => /Approved this use case\./.test(document.getElementById('status').textContent), 'decision announcement');
+  await until(() => /Approved \(unsaved\)\./.test(document.getElementById('status').textContent), 'decision announcement');
   await until(() => document.getElementById('decision-approve')?.checked === true, 'server evaluation');
   assert.equal(document.activeElement.id, 'decision-approve', 'focus survives the re-render');
 
   const shortcut = key(document.getElementById('decision-approve'), 's', { ctrlKey: true });
   assert.equal(shortcut.defaultPrevented, true);
   await until(() => /Saved revision 1/.test(document.getElementById('status').textContent), 'save announcement');
-  assert.match(document.getElementById('status').textContent, /Status: unapproved\. Nothing was approved, adopted, checked in, or enforced\./);
-  assert.match(document.getElementById('save-state').textContent, /Saved revision 1 · unapproved/);
+  assert.match(document.getElementById('status').textContent, /definition decision is now authoritative/);
+  assert.match(document.getElementById('status').textContent, /active catalog and enforcement were not changed/);
+  assert.match(document.getElementById('save-state').textContent, /Saved revision 1 · 1 decided · catalog inactive/);
   const confirmation = document.getElementById('save-confirmation');
   assert.equal(confirmation.hidden, false);
   assert.match(confirmation.textContent, /Saved revision 1 at \d{4}-\d{2}-\d{2}T/);
   assert.match(confirmation.textContent, new RegExp(DEFAULT_REVIEW_PATHS.review.replaceAll('/', '\\/')));
+  assert.match(
+    confirmation.textContent,
+    /Required next step: refresh the audit/,
+  );
+  const postSaveCopy = confirmation.querySelector(
+    'button[data-focus-key="copy-audit-rerun-prompt-post-save"]',
+  );
+  assert.equal(postSaveCopy.textContent, 'Copy audit rerun prompt');
+  postSaveCopy.click();
+  await until(() => clipboard.writes.length === 1, 'post-save prompt copy');
+  assert.match(clipboard.writes[0], /"revision":1/);
+  assert.match(
+    document.getElementById('audit-refresh-banner').textContent,
+    /Audit refresh required.*Saved intent revision 1/s,
+  );
+  document.getElementById('tab-summary').click();
+  const summary = document.getElementById('panel-summary');
+  assert.match(summary.textContent, /Next step: refresh the audit/);
+  assert.ok(
+    summary.querySelector(
+      'button[data-focus-key="copy-audit-rerun-prompt-summary-audit-rerun"]',
+    ),
+    'the top-level Summary keeps a compact rerun action after the transient save message',
+  );
   assert.equal(document.activeElement, confirmation);
   assert.equal(save.textContent, 'Saved ✓');
   assert.equal(save.disabled, true);
@@ -708,6 +2207,29 @@ test('dirty reviews warn on browser unload and require confirmation before close
   await until(() => /review is closed/i.test(document.body.textContent), 'confirmed close');
   assert.equal(confirmCalls.length, 2);
   assert.equal(document.activeElement.id, 'main');
+});
+
+test('a clean stale client reloads when the stable server fingerprint changes', async (t) => {
+  const replacementFingerprint = `sha256:${'f'.repeat(64)}`;
+  const app = await loadApp(t, {
+    wrapFetch: (request) => async (path, init) => {
+      if (path === '/api/build') {
+        return {
+          ok: true,
+          json: async () => ({
+            build: { fingerprint: replacementFingerprint },
+          }),
+        };
+      }
+      return request(path, init);
+    },
+  });
+  const monitor = app.intervals.find(
+    ({ delay, cleared }) => delay === 5000 && !cleared,
+  );
+  assert.ok(monitor, 'the loaded app monitors the exact served build');
+  await monitor.callback();
+  assert.equal(app.reloads, 1);
 });
 
 test('closing cancels queued and in-flight evaluation before a new review session', async (t) => {
@@ -799,6 +2321,40 @@ test('the stylesheet provides visible focus, reduced motion, and dark mode witho
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
   assert.match(css, /@media \(prefers-color-scheme: dark\)/);
   assert.match(css, /\.skip-link:focus/);
+  assert.match(css, /\.score-breakdown:not\(\[data-hover-dismissed\]\):hover/);
+  assert.match(css, /\.score-breakdown\[open\]/);
+  assert.match(css, /max-height:\s*min\([^;]*45vh/);
+  assert.match(css, /\.score-breakdown-body\s*\{[^}]*max-width:\s*100%/);
+  assert.match(css, /\.score-breakdown-body\s*\{[^}]*overflow:\s*auto/);
+  assert.doesNotMatch(css, /\.score-breakdown-body\s*\{[^}]*position:\s*absolute/);
+  assert.match(
+    css,
+    /\.pattern-decision-choices\s*\{[^}]*grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\)/,
+  );
+  assert.match(
+    css,
+    /@container pattern-decisions \(max-width: 46rem\)[\s\S]*?grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/,
+  );
+  assert.match(
+    css,
+    /@container pattern-decisions \(max-width: 28rem\)[\s\S]*?grid-template-columns:\s*minmax\(0,\s*1fr\)/,
+  );
+  assert.match(
+    css,
+    /\.pattern-decision-option\s*\{[^}]*min-width:\s*0/,
+  );
+  assert.match(
+    css,
+    /\.pattern-decision-description\s*\{[^}]*clip-path:\s*inset\(50%\)/,
+  );
+  assert.match(
+    css,
+    /\.pattern-decision-option:not\(\[data-dismissed\]\):hover/,
+  );
+  assert.match(
+    css,
+    /\.pattern-decision-option:not\(\[data-dismissed\]\):focus-within/,
+  );
   assert.doesNotMatch(css, /url\(|@import|https?:/);
   const js = readFileSync(join(APP, 'app.js'), 'utf8');
   assert.doesNotMatch(js, /innerHTML|insertAdjacentHTML|eval\(|new Function|https?:\/\//);

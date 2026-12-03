@@ -85,12 +85,12 @@ function requirementResult(requirementId, status) {
   };
 }
 
-test('migration exposes three unknown independent interfaces without failing legacy consumers', () => {
+test('approved use-case intent is inherited while three interfaces audit independently', () => {
   const audit = createInterfaceAudit({
     useCases: ['create-record'],
     evaluations: [evaluation('browser-ui')],
   });
-  assert.equal(audit.intent.status, 'not-declared');
+  assert.equal(audit.intent.status, 'use-case-defined');
   assert.deepEqual(
     audit.useCases[0].interfaces.map(({ interfaceId }) => interfaceId),
     ['browser-ui', 'agentic', 'api'],
@@ -98,17 +98,20 @@ test('migration exposes three unknown independent interfaces without failing leg
   const api = audit.useCases[0].interfaces.find(
     ({ interfaceId }) => interfaceId === 'api',
   );
-  assert.equal(api.intent.applicability, 'unknown');
+  assert.equal(api.intent.reviewStatus, 'reviewed');
+  assert.equal(api.intent.applicability, 'required');
+  assert.equal(api.intent.priority, 'not-specified');
   assert.equal(api.delivery.status, 'unknown');
+  assert.equal(api.binding.status, 'unbound');
   assert.equal(api.score.status, 'not-scored');
   assert.equal(api.score.value, null);
   assert.equal(api.requirements.status, 'not-specified');
   const signals = interfaceRatchetSignals(audit);
-  assert.equal(signals.executionOrEvidence.length, 0);
-  assert.equal(signals.advisory.length, 3);
+  assert.equal(signals.executionOrEvidence.length, 2);
+  assert.equal(signals.advisory.length, 0);
   assert.equal(
     createRatchetDecision({ categories: signals }).recommendedExit,
-    0,
+    2,
   );
 });
 
@@ -385,7 +388,7 @@ test('requirement intent changes are policy candidates until reviewed', () => {
   assert.equal(signals.policyCandidate[0].type, 'interface-intent-candidate');
   assert.equal(
     createRatchetDecision({ categories: signals }).recommendedExit,
-    3,
+    2,
   );
 });
 

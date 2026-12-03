@@ -15,6 +15,7 @@ import {
   JOURNEY_ARTIFACT_VERSION,
   JOURNEY_POLICY_VERSION,
 } from '../lib/journey-policy.mjs';
+import { INTERFACE_EVIDENCE_VERSION } from '../lib/interface-evidence.mjs';
 import {
   INTERFACE_AUDIT_VERSION,
   INTERFACE_INTENT_VERSION,
@@ -41,12 +42,13 @@ import {
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PACKAGE_NAME = '@edjbarron/ux-guard';
-const PACKAGE_VERSION = '0.7.0';
+const PACKAGE_VERSION = '0.8.0';
 const TYPESCRIPT_VERSION = '5.9.3';
 const RELEASE_WORKFLOW_PATH = '.github/workflows/release.yml';
 const EXPORTS = {
   './authoritative': './lib/authoritative.mjs',
   './baselines': './lib/baselines.mjs',
+  './interface-evidence': './lib/interface-evidence.mjs',
   './interfaces': './lib/interfaces.mjs',
   './journey-policy': './lib/journey-policy.mjs',
   './journeys': './lib/journeys.mjs',
@@ -56,6 +58,7 @@ const EXPORTS = {
   './run-contract': './lib/run-contract.mjs',
   './shards': './lib/shards.mjs',
   './targets': './lib/targets.mjs',
+  './ui-patterns': './lib/ui-patterns.mjs',
   './visuals': './lib/visuals.mjs',
   './verdicts': './lib/verdicts.mjs',
 };
@@ -66,6 +69,7 @@ const LIBRARY_FILES = [
   'cli.mjs',
   'config.mjs',
   'discovery.mjs',
+  'interface-evidence.mjs',
   'interfaces.mjs',
   'journey-policy.mjs',
   'journeys.mjs',
@@ -75,13 +79,21 @@ const LIBRARY_FILES = [
   'ratchet.mjs',
   'review-app',
   'review-audit.mjs',
+  'review-build.mjs',
   'review-command.mjs',
+  'review-rerun.mjs',
   'review-server.mjs',
+  'review-session.mjs',
   'review-store.mjs',
+  'review-verification.mjs',
+  'review-watch.mjs',
   'review.mjs',
   'run-contract.mjs',
+  'semantic-ui-patterns.mjs',
   'shards.mjs',
   'targets.mjs',
+  'ui-pattern-store.mjs',
+  'ui-patterns.mjs',
   'verdicts.mjs',
   'visuals.mjs',
   'yaml.mjs',
@@ -92,6 +104,7 @@ const PACKED_FILES = [
   'docs/ratchet-model.md',
   'docs/scoring-and-backslide.md',
   'docs/test-suite.md',
+  'docs/ui-pattern-review.md',
   'docs/use-case-review-design.md',
   'docs/use-case-review.md',
   'LICENSE',
@@ -101,6 +114,7 @@ const PACKED_FILES = [
   ...LIBRARY_FILES.filter((name) => name !== 'review-app').map((name) => `lib/${name}`),
   ...REVIEW_APP_FILES.map((name) => `lib/review-app/${name}`),
   'package.json',
+  'scripts/verify-review-source.mjs',
   'skills/ux-guard/SKILL.md',
 ].sort();
 const ROOT_FILES = new Set([
@@ -141,6 +155,7 @@ function verifyMetadata() {
     'bin',
     'docs',
     'lib',
+    'scripts/verify-review-source.mjs',
     'skills',
     'README.md',
     'LICENSE',
@@ -173,6 +188,7 @@ function verifyVersions() {
     {
       authoritativeBundle: AUTHORITATIVE_BUNDLE_VERSION,
       interfaceAudit: INTERFACE_AUDIT_VERSION,
+      interfaceEvidence: INTERFACE_EVIDENCE_VERSION,
       interfaceIntent: INTERFACE_INTENT_VERSION,
       journeyArtifact: JOURNEY_ARTIFACT_VERSION,
       journeyBaseline: JOURNEY_BASELINE_VERSION,
@@ -194,6 +210,7 @@ function verifyVersions() {
     {
       authoritativeBundle: 2,
       interfaceAudit: 1,
+      interfaceEvidence: 1,
       interfaceIntent: 2,
       journeyArtifact: 2,
       journeyBaseline: 1,
@@ -247,7 +264,7 @@ function verifyRepositoryBoundary() {
     const source = readFileSync(join(ROOT, 'test', name), 'utf8');
     return count + [...source.matchAll(/^test\(/gm)].length;
   }, 0);
-  assert.equal(testCount, 183);
+  assert.equal(testCount, 239);
 }
 
 function verifyPackedBoundary() {

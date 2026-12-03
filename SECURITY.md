@@ -22,14 +22,28 @@ telemetry or provide a privileged browser runner. Configuration, evidence,
 repository files, and candidate artifacts are untrusted input.
 
 `ux-guard review` is the only command that listens on a socket. It binds to
-`127.0.0.1` on an ephemeral port for the life of the review and serves only
-its bundled page, script, and stylesheet. API requests require a per-session
-token delivered in the printed link's URL fragment, a loopback `Host` header
+`127.0.0.1` and serves only its bundled page, script, and stylesheet. Token
+and port are ephemeral by default. The explicit `--session-file` option
+creates a mode-`0600`, current-user-owned file containing a 256-bit random
+token and assigned port so a supervised restart can reuse the exact link.
+Session files reject traversal, symbolic links, invalid schema, and permissive
+file modes. Keep the file untracked and private; delete it to rotate the link.
+The optional `--watch` source-development mode requires that private session,
+closes only an older loopback server that proves possession of the same token,
+and restarts one child after fingerprinted review UI or model source changes.
+Default/package mode continues to serve one immutable startup snapshot.
+
+API requests require the session token delivered in the printed link's URL
+fragment, a loopback `Host` header
 (rejecting DNS rebinding), a same-origin JSON request, and a bounded body.
 Responses set a restrictive content security policy and forbid framing,
 caching, and content sniffing. The app can save only unapproved review
-artifacts; changing the active catalog requires the separate `review adopt`
-command. Treat the printed link like a password for the session.
+artifacts; changing the active catalog requires the separate `review activate`
+command. Treat the printed link and persistent session file like passwords.
+Removing the token from the visible browser hash does not invalidate the
+original private URL. Close review stops the socket; it does not delete an
+explicit session file. In watch mode it also ends the supervisor, so an
+intentional close cannot enter an automatic restart loop.
 
 Reports can contain repository paths and source-derived names. Treat generated
 output according to the consumer repository's sensitivity. Consumers should

@@ -4,10 +4,20 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { main } from '../lib/cli.mjs';
 import { createJourneyPolicy } from '../lib/journey-policy.mjs';
-import { createJourneyReport } from '../lib/journeys.mjs';
+import {
+  createJourneyRecorder,
+  createJourneyReport,
+} from '../lib/journeys.mjs';
+import {
+  createInterfaceEvidenceReport,
+  interfaceEvidenceHash,
+  serializeInterfaceEvidenceReport,
+} from '../lib/interface-evidence.mjs';
+import { reviewAuditHash } from '../lib/review-audit.mjs';
 import { REVIEW_AGENT_PROMPTS } from '../lib/review-command.mjs';
+import { reviewRerunMarkerPath } from '../lib/review-rerun.mjs';
 import { DEFAULT_REVIEW_PATHS, saveReview } from '../lib/review-store.mjs';
-import { runFor } from './contract-helpers.mjs';
+import { ownerTargets, runFor } from './contract-helpers.mjs';
 import { capture, config, tempRepo } from './helpers.mjs';
 import { context, draft, freshReview, listFiles, prepared, reviewRepo } from './review-helpers.mjs';
 
@@ -60,8 +70,14 @@ test('review --format json reports status without starting the app or writing fi
   assert.equal(document.status, 'review-in-progress');
   assert.equal(document.review.saved, false);
   assert.ok(document.summary.unresolvedDecisions > 0);
+  assert.equal(document.summary.definitions.active, 1);
+  assert.equal(document.summary.definitions.adequatelyCovered, 1);
+  assert.deepEqual(document.semantic, {
+    overlaps: [],
+    reconciliations: [],
+  });
   assert.equal(document.safety.policyChanged, false);
-  assert.match(document.adoptCommand, /review adopt/);
+  assert.match(document.activateCommand, /review activate/);
   assert.deepEqual(listFiles(root), before);
 });
 
@@ -105,15 +121,52 @@ test('review audit assesses the exact saved preview against an explicit trusted 
   assert.equal(result.code, 0, result.err);
   const audit = JSON.parse(result.out);
   assert.equal(audit.kind, 'ux-guard-review-audit');
-  assert.equal(audit.approval.state, 'unapproved');
+  assert.equal(audit.version, 4);
+  assert.equal(audit.canonicalHash, reviewAuditHash(audit));
+  assert.equal(audit.provenance.tool.version, '0.8.0');
+  assert.equal(audit.approval.state, 'reviewed-intent');
   assert.equal(audit.provenance.preview.matchesSavedReview, true);
   assert.equal(audit.review.proposals.decided, 1);
   assert.equal(audit.review.proposals.pending, 2);
+  assert.equal(
+    audit.review.subjects.length,
+    audit.review.mappings.discovered,
+  );
+  assert.ok(
+    audit.review.subjects.every(
+      (subject) =>
+        /^(surface|workflow):/.test(subject.key) &&
+        Array.isArray(subject.sources) &&
+        Array.isArray(subject.issues),
+    ),
+  );
   assert.equal(audit.catalogs.active.approval, 'reviewed-active-policy');
-  assert.equal(audit.catalogs.preview.approval, 'unapproved-review-preview');
+  assert.equal(audit.catalogs.preview.approval, 'approved-reviewed-intent');
   assert.equal(audit.assessment.evidence.status, 'unconfigured');
   assert.equal(audit.assessment.visuals.status, 'not-evaluated');
   assert.equal(audit.guard.recommendedExit, 2);
+  assert.equal(audit.guard.advisoryOutcome, 'would-fail-closed');
+  assert.deepEqual(audit.assessment.interfaces.interfaces, [
+    'browser-ui',
+    'agentic',
+    'api',
+  ]);
+  assert.equal(audit.assessment.interfaces.presentation.aggregateScore, null);
+  assert.equal(audit.assessment.useCaseAudit.activeReviewed.length, 1);
+  assert.equal(audit.assessment.useCaseAudit.approvedReview.length, 1);
+  assert.equal(audit.assessment.useCaseAudit.pendingDefinitions.length, 2);
+  assert.equal(audit.summary.guard.label, 'Would fail closed');
+  assert.equal(audit.summary.guard.enforcement, 'off');
+  assert.equal(audit.controls.audit.newGrowth.length, 0);
+  assert.ok(
+    audit.assessment.interfaces.useCases.every(({ interfaces }) =>
+      interfaces.every(
+        (result) =>
+          result.intent.reviewStatus === 'reviewed' &&
+          result.score.value === null,
+      ),
+    ),
+  );
   assert.deepEqual(audit.safety.filesWritten, []);
 
   const markdown = await run([
@@ -127,13 +180,98 @@ test('review audit assesses the exact saved preview against an explicit trusted 
     'audit',
   ]);
   assert.equal(markdown.code, 0, markdown.err);
-  assert.match(markdown.out, /Unapproved, read-only assessment/);
-  assert.match(markdown.out, /Two explicit remediation paths/);
+  assert.match(markdown.out, /Advisory and read-only/);
+  assert.match(
+    markdown.out,
+    /## Audit areas[\s\S]*\[Overview\]\(#overview\)[\s\S]*\[Catalog & evidence\]\(#catalog--evidence\)/,
+  );
+  assert.match(
+    markdown.out,
+    /## Overview[\s\S]*## Use cases[\s\S]*## Surfaces & workflows[\s\S]*## UI patterns[\s\S]*## Catalog & evidence/,
+  );
+  assert.match(markdown.out, /Advisory outcome: Would fail closed/);
+  assert.match(markdown.out, /Fix candidate product or source code/);
+  assert.match(markdown.out, /Canonical audit JSON SHA-256/);
+  assert.match(markdown.out, /Markdown body SHA-256/);
   assert.equal(readFileSync(join(root, DEFAULT_REVIEW_PATHS.review), 'utf8'), beforeReview);
   assert.equal(readFileSync(join(root, DEFAULT_REVIEW_PATHS.preview), 'utf8'), beforePreview);
 });
 
-test('review audit distinguishes compatible candidate diagnostics from incompatible evidence without treating either as a trusted pass', async () => {
+test('review rerun commands own the validated in-progress and completion marker lifecycle', async () => {
+  const root = reviewRepo({
+    git: true,
+    extra: {
+      'ux/patterns-baseline.json': {
+        version: 1,
+        controlValues: {},
+        debt: {
+          'inline-style': {},
+          'hard-coded-color': {},
+          'px-literal': {},
+          'raw-button': {},
+          'icon-library': {},
+        },
+      },
+    },
+  });
+  const ctx = prepared(root);
+  saveReview(ctx, {
+    ...freshReview(ctx),
+    proposals: { 'review-dashboard': { action: 'approve' } },
+  });
+  const reviewBefore = readFileSync(
+    join(root, DEFAULT_REVIEW_PATHS.review),
+    'utf8',
+  );
+  const previewBefore = readFileSync(
+    join(root, DEFAULT_REVIEW_PATHS.preview),
+    'utf8',
+  );
+  const markerPath = reviewRerunMarkerPath(DEFAULT_REVIEW_PATHS.review);
+
+  const started = await run([
+    '--root',
+    root,
+    '--base',
+    'HEAD',
+    '--format',
+    'json',
+    'review',
+    'rerun-start',
+  ]);
+  assert.equal(started.code, 0, started.err);
+  assert.equal(JSON.parse(started.out).marker.status, 'in-progress');
+  assert.equal(JSON.parse(started.out).markerPath, markerPath);
+
+  const completed = await run([
+    '--root',
+    root,
+    '--base',
+    'HEAD',
+    '--format',
+    'json',
+    'review',
+    'rerun-complete',
+  ]);
+  assert.equal(completed.code, 0, completed.err);
+  const result = JSON.parse(completed.out);
+  assert.equal(result.marker.status, 'completed-with-gaps');
+  assert.ok(result.marker.completion.gaps.unscoredInterfaces.length > 0);
+  assert.equal(
+    JSON.parse(readFileSync(join(root, markerPath), 'utf8')).canonicalHash,
+    result.marker.canonicalHash,
+  );
+  assert.equal(
+    readFileSync(join(root, DEFAULT_REVIEW_PATHS.review), 'utf8'),
+    reviewBefore,
+  );
+  assert.equal(
+    readFileSync(join(root, DEFAULT_REVIEW_PATHS.preview), 'utf8'),
+    previewBefore,
+  );
+});
+
+test('review audit separates local outcomes, score readiness, trust, and incompatible journey evidence', async () => {
   const policy = createJourneyPolicy([
     {
       useCaseId: 'create-record',
@@ -153,6 +291,311 @@ test('review audit distinguishes compatible candidate diagnostics from incompati
     catalog: ['create-record'],
     policy,
     run: runFor(policy, []),
+  });
+  const root = reviewRepo({
+    withConfig: false,
+    git: true,
+    extra: {
+      '.uxguard.json': config({
+        journeys: {
+          policy: 'ux/journey-policy.json',
+          report: 'test-results/ux-guard/journeys.json',
+          targets: 'ux/journey-targets.json',
+        },
+      }),
+      'ux/journey-policy.json': policy,
+      'ux/patterns-baseline.json': {
+        version: 1,
+        controlValues: {},
+        debt: {
+          'inline-style': {},
+          'hard-coded-color': {},
+          'px-literal': {},
+          'raw-button': {},
+          'icon-library': {},
+        },
+      },
+      'test-results/ux-guard/journeys.json': report,
+    },
+  });
+  const ctx = prepared(root);
+  saveReview(ctx, {
+    ...freshReview(ctx),
+    proposals: {
+      'review-dashboard': { action: 'approve' },
+    },
+  });
+  const interfaceEvidence = createInterfaceEvidenceReport({
+    interfaceId: 'agentic',
+    producer: {
+      name: 'test-agentic-producer',
+      version: '1',
+      command: 'node test-agentic-producer.mjs',
+    },
+    repository: { commit: null, dirty: true },
+    useCases: [
+      {
+        useCaseId: 'review-dashboard',
+        mapping: {
+          status: 'candidate',
+          source: 'ux/candidates/review-dashboard.json',
+          rationale: 'Executable candidate mapping for this test.',
+        },
+        delivery: {
+          status: 'delivered',
+          rationale: 'The producer exercised the agentic capability.',
+          evidence: ['test-agentic-producer.mjs'],
+        },
+        journeys: [
+          {
+            journeyId: 'review',
+            variantId: 'mcp',
+            status: 'successful',
+            metrics: { steps: 1, toolCalls: 1 },
+            assertions: [
+              {
+                assertionId: 'outcome',
+                status: 'pass',
+                dimension: 'clarity',
+                summary: 'The dashboard result was returned.',
+                evidence: ['tool:review_dashboard'],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  });
+  writeFileSync(
+    join(root, 'test-results/agentic.json'),
+    serializeInterfaceEvidenceReport(interfaceEvidence),
+  );
+  const command = [
+    '--root',
+    root,
+    '--base',
+    'HEAD',
+    '--journey-report',
+    'test-results/ux-guard/journeys.json',
+    '--interface-evidence',
+    'test-results/agentic.json',
+    '--format',
+    'json',
+    'review',
+    'audit',
+  ];
+  const compatible = await run(command);
+  assert.equal(compatible.code, 0, compatible.err);
+  const compatibleAudit = JSON.parse(compatible.out);
+  assert.equal(compatibleAudit.assessment.evidence.status, 'compatible');
+  assert.equal(
+    compatibleAudit.assessment.evidence.executionTrust,
+    'candidate-untrusted',
+  );
+  assert.equal(compatibleAudit.guard.status, 'block-untrusted-execution');
+  assert.equal(compatibleAudit.guard.recommendedExit, 2);
+  const agentic = compatibleAudit.assessment.useCaseAudit.approvedReview[0]
+    .interfaces.find(({ interfaceId }) => interfaceId === 'agentic');
+  assert.equal(agentic.status, 'passed');
+  assert.equal(agentic.statusLabel, 'Passed (local evidence)');
+  assert.equal(agentic.details.delivery.status, 'delivered');
+  assert.equal(agentic.details.binding.status, 'observed');
+  assert.equal(agentic.details.execution.status, 'successful');
+  assert.equal(agentic.evidence, 'successful');
+  assert.equal(agentic.trustStatus, 'candidate-untrusted');
+  assert.equal(agentic.trustLabel, 'Local audit run');
+  assert.equal(agentic.enforceabilityStatus, 'not-eligible-local-evidence');
+  assert.equal(agentic.score, null);
+  assert.equal(agentic.scoreStatus, 'pending-target-review');
+  assert.equal(agentic.scoreReadiness.status, 'target-values-required');
+  assert.ok(
+    agentic.scoreReadiness.targetProposal.candidates.some(
+      ({ metric, value, observedValue }) =>
+        metric === 'steps' && value === null && observedValue === 1,
+    ),
+  );
+
+  const targets = ownerTargets(policy, {
+    metrics: [
+      {
+        journeyRef: 'journey.review-dashboard.agentic.mcp',
+        metric: 'steps',
+        operator: 'at-most',
+        value: 1,
+      },
+    ],
+  });
+  writeFileSync(
+    join(root, 'ux/journey-targets.json'),
+    `${JSON.stringify(targets, null, 2)}\n`,
+  );
+  const scored = await run(command);
+  assert.equal(scored.code, 0, scored.err);
+  const scoredAudit = JSON.parse(scored.out);
+  const scoredRow = scoredAudit.assessment.useCaseAudit.approvedReview[0];
+  const scoredAgentic = scoredRow
+    .interfaces.find(({ interfaceId }) => interfaceId === 'agentic');
+  assert.equal(scoredAgentic.statusLabel, 'Passed (local evidence)');
+  assert.equal(scoredAgentic.score, 100);
+  assert.equal(scoredAgentic.scoreStatus, 'scored');
+  assert.equal(scoredAgentic.scoreBreakdown.aggregation, 'minimum');
+  assert.equal(
+    scoredAgentic.scoreBreakdown.basis.provenance.type,
+    'working-tree-reviewed-targets',
+  );
+  assert.equal(
+    scoredAgentic.scoreBreakdown.basis.provenance.path,
+    'ux/journey-targets.json',
+  );
+  assert.equal(
+    scoredAgentic.scoreBreakdown.evidence.label,
+    'Local audit run',
+  );
+  assert.equal(
+    scoredAgentic.scoreBreakdown.evidence.path,
+    'test-results/agentic.json',
+  );
+
+  interfaceEvidence.useCases[0].journeys[0].status = 'failed';
+  interfaceEvidence.useCases[0].journeys[0].assertions[0].status = 'finding';
+  interfaceEvidence.useCases[0].journeys[0].assertions[0].summary =
+    'The executed dashboard request returned the wrong product result.';
+  interfaceEvidence.canonicalHash = interfaceEvidenceHash(interfaceEvidence);
+  writeFileSync(
+    join(root, 'test-results/agentic.json'),
+    serializeInterfaceEvidenceReport(interfaceEvidence),
+  );
+  const failed = await run(command);
+  assert.equal(failed.code, 0, failed.err);
+  const failedAudit = JSON.parse(failed.out);
+  const failedAgentic = failedAudit.assessment.useCaseAudit.approvedReview[0]
+    .interfaces.find(({ interfaceId }) => interfaceId === 'agentic');
+  assert.equal(failedAgentic.status, 'failed');
+  assert.equal(failedAgentic.statusLabel, 'Failed (local evidence)');
+  assert.equal(failedAgentic.trustStatus, 'candidate-untrusted');
+  assert.equal(failedAgentic.score, 0);
+  assert.equal(failedAgentic.scoreLabel, 'Local score 0');
+  assert.equal(
+    failedAgentic.scoreReadiness.status,
+    'failed-outcome-scored',
+  );
+  assert.match(
+    failedAgentic.statusReason,
+    /Product behavior failure observed by an executed assertion/,
+  );
+  assert.match(
+    failedAgentic.scoreReason,
+    /required outcome failed/,
+  );
+
+  interfaceEvidence.useCases[0].journeys[0].status = 'unexecutable';
+  interfaceEvidence.useCases[0].journeys[0].assertions[0].summary =
+    'The required execution evidence could not be collected.';
+  interfaceEvidence.canonicalHash = interfaceEvidenceHash(interfaceEvidence);
+  writeFileSync(
+    join(root, 'test-results/agentic.json'),
+    serializeInterfaceEvidenceReport(interfaceEvidence),
+  );
+  const incomplete = await run(command);
+  assert.equal(incomplete.code, 0, incomplete.err);
+  const incompleteAudit = JSON.parse(incomplete.out);
+  const incompleteAgentic =
+    incompleteAudit.assessment.useCaseAudit.approvedReview[0].interfaces.find(
+      ({ interfaceId }) => interfaceId === 'agentic',
+    );
+  assert.equal(incompleteAgentic.status, 'not-auditable');
+  assert.equal(incompleteAgentic.statusLabel, 'Evidence needed');
+  assert.equal(incompleteAgentic.score, null);
+  assert.match(incompleteAgentic.statusReason, /^Evidence incomplete:/);
+
+  interfaceEvidence.useCases[0].journeys[0].status = 'successful';
+  interfaceEvidence.useCases[0].journeys[0].assertions[0].status = 'pass';
+  interfaceEvidence.useCases[0].journeys[0].assertions[0].summary =
+    'The dashboard result was returned.';
+  interfaceEvidence.canonicalHash = interfaceEvidenceHash(interfaceEvidence);
+  writeFileSync(
+    join(root, 'test-results/agentic.json'),
+    serializeInterfaceEvidenceReport(interfaceEvidence),
+  );
+
+  report.run.tool.version = '0.5.0';
+  writeFileSync(
+    join(root, 'test-results/ux-guard/journeys.json'),
+    `${JSON.stringify(report, null, 2)}\n`,
+  );
+  const result = await run(command);
+  assert.equal(result.code, 0, result.err);
+  const audit = JSON.parse(result.out);
+  assert.equal(audit.assessment.status, 'evidence-unavailable');
+  assert.equal(audit.assessment.evidence.status, 'incompatible');
+  assert.equal(audit.assessment.scoring.status, 'not-scored');
+  assert.equal(audit.guard.status, 'block-unknown-evidence');
+  assert.equal(audit.guard.recommendedExit, 2);
+  assert.ok(
+    audit.assessment.useCases.every(({ scoring }) => scoring.score === null),
+  );
+  assert.ok(
+    audit.assessment.useCaseAudit.activeReviewed.every(
+      (row) =>
+        row.interfaces.find(({ interfaceId }) => interfaceId === 'browser-ui')
+          .status === 'evidence-unavailable',
+    ),
+  );
+  assert.ok(
+    audit.assessment.useCaseAudit.rows.every(
+      (row) =>
+        row.interfaces.find(({ interfaceId }) => interfaceId === 'api').status ===
+        'unbound',
+    ),
+  );
+  assert.equal(
+    audit.assessment.useCaseAudit.activeReviewed[0].interfaces.find(
+      ({ interfaceId }) => interfaceId === 'agentic',
+    ).status,
+    'unbound',
+  );
+  assert.equal(
+    audit.assessment.useCaseAudit.approvedReview[0].interfaces.find(
+      ({ interfaceId }) => interfaceId === 'agentic',
+    ).status,
+    'passed',
+  );
+  assert.match(
+    audit.summary.evidence.reason,
+    /uses ux-guard@0\.5\.0; this evaluator requires ux-guard@/,
+  );
+});
+
+test('approved saved-review intent can use reviewed journey coverage before catalog activation', async () => {
+  const policy = createJourneyPolicy([
+    {
+      useCaseId: 'review-dashboard',
+      journeyId: 'standard',
+      variant: 'canonical',
+      intent: {
+        summary: 'Review the dashboard.',
+        steps: ['Open the dashboard.', 'Review its current state.'],
+        success: 'The current state is visible.',
+      },
+      approval: { status: 'owner-approved', approvedBy: 'product-owner' },
+      automation: {
+        status: 'bound',
+        source: 'e2e/review-dashboard.spec.ts',
+      },
+      measurements: { explicit: [], elapsed: null },
+    },
+  ]);
+  const recorder = createJourneyRecorder({
+    useCaseId: 'review-dashboard',
+    journeyId: 'standard',
+  });
+  recorder.beginStep('open-dashboard');
+  recorder.endStep();
+  const journey = recorder.finish();
+  const report = createJourneyReport([journey], {
+    catalog: ['review-dashboard'],
+    policy,
+    run: runFor(policy, ['successful']),
   });
   const root = reviewRepo({
     withConfig: false,
@@ -186,7 +629,7 @@ test('review audit distinguishes compatible candidate diagnostics from incompati
       'review-dashboard': { action: 'approve' },
     },
   });
-  const command = [
+  const result = await run([
     '--root',
     root,
     '--base',
@@ -197,34 +640,16 @@ test('review audit distinguishes compatible candidate diagnostics from incompati
     'json',
     'review',
     'audit',
-  ];
-  const compatible = await run(command);
-  assert.equal(compatible.code, 0, compatible.err);
-  const compatibleAudit = JSON.parse(compatible.out);
-  assert.equal(compatibleAudit.assessment.evidence.status, 'compatible');
-  assert.equal(
-    compatibleAudit.assessment.evidence.executionTrust,
-    'candidate-untrusted',
-  );
-  assert.equal(compatibleAudit.guard.status, 'block-untrusted-execution');
-  assert.equal(compatibleAudit.guard.recommendedExit, 2);
-
-  report.run.tool.version = '0.5.0';
-  writeFileSync(
-    join(root, 'test-results/ux-guard/journeys.json'),
-    `${JSON.stringify(report, null, 2)}\n`,
-  );
-  const result = await run(command);
+  ]);
   assert.equal(result.code, 0, result.err);
   const audit = JSON.parse(result.out);
-  assert.equal(audit.assessment.status, 'unknown');
-  assert.equal(audit.assessment.evidence.status, 'incompatible');
-  assert.equal(audit.assessment.scoring.status, 'not-scored');
-  assert.equal(audit.guard.status, 'block-unknown-evidence');
-  assert.equal(audit.guard.recommendedExit, 2);
-  assert.ok(
-    audit.assessment.useCases.every(({ scoring }) => scoring.score === null),
+  const approved = audit.assessment.useCases.find(
+    ({ id }) => id === 'review-dashboard',
   );
+  assert.equal(approved.catalogState, 'approved-review-intent');
+  assert.equal(approved.evidence.status, 'measured');
+  assert.equal(approved.quality.status, 'acceptable');
+  assert.doesNotMatch(approved.quality.reason, /No reviewed journey coverage/);
 });
 
 test('review audit rejects stale previews and a working active catalog that differs from its trusted judge', async () => {
@@ -286,7 +711,7 @@ test('review audit rejects stale previews and a working active catalog that diff
   assert.match(changedJudge.err, /differs from trusted base/);
 });
 
-test('prepare and adopt run end to end and leave configuration and baselines unchanged', async () => {
+test('prepare and activate run end to end without a second approval or enforcement change', async () => {
   const root = reviewRepo({ extra: { 'ux/patterns-baseline.json': { version: 1, findings: [] } } });
   const protectedFiles = ['.uxguard.json', 'ux/patterns-baseline.json'];
   const snapshot = () => protectedFiles.map((path) => readFileSync(join(root, path), 'utf8'));
@@ -317,34 +742,69 @@ test('prepare and adopt run end to end and leave configuration and baselines unc
       'workflow:bulk-import': { disposition: 'excluded', useCaseIds: [], rationale: 'Not offered.' },
     },
   });
-  const catalogBefore = readFileSync(join(root, 'ux/use-cases.yml'), 'utf8');
-  const status = JSON.parse((await run(['--root', root, 'review', '--format', 'json'])).out);
-  assert.equal(status.status, 'ready-for-owner-approval');
-
-  const unapproved = await run(['--root', root, 'review', 'adopt']);
-  assert.equal(unapproved.code, 2);
-  assert.match(unapproved.err, /--reviewer/);
-  assert.equal(readFileSync(join(root, 'ux/use-cases.yml'), 'utf8'), catalogBefore);
-
-  const approval = ['--reviewer', 'product-owner', '--reviewed-at', '2026-01-31T12:00:00Z', '--rationale', 'Reviewed.'];
-  const noHash = await run(['--root', root, 'review', 'adopt', ...approval]);
-  assert.equal(noHash.code, 2);
-  assert.match(noHash.err, /--replace-catalog-sha256/);
-
-  const adopted = await run([
+  const refreshedDraft = draft();
+  refreshedDraft.proposals = refreshedDraft.proposals.map((proposal) =>
+    proposal.id === 'archive-record'
+      ? {
+          ...proposal,
+          rationale:
+            'Archive is a distinct lifecycle task for records no longer in active use.',
+          assessmentNotes: [
+            'The current archive control is reached from the record list.',
+          ],
+        }
+      : proposal,
+  );
+  writeFileSync(
+    join(root, DEFAULT_REVIEW_PATHS.draft),
+    `${JSON.stringify(refreshedDraft, null, 2)}\n`,
+  );
+  const refresh = await run([
     '--root',
     root,
     '--format',
     'json',
     'review',
-    'adopt',
-    ...approval,
+    'refresh',
+  ]);
+  assert.equal(refresh.code, 0, refresh.err);
+  const refreshResult = JSON.parse(refresh.out);
+  assert.equal(refreshResult.command, 'review refresh');
+  assert.equal(refreshResult.review.revision, 1);
+  assert.deepEqual(refreshResult.safety, {
+    ownerDecisionsPreserved: true,
+    reviewRevisionIncremented: false,
+    catalogActivated: false,
+    enforcementChanged: false,
+    filesWritten: [
+      DEFAULT_REVIEW_PATHS.candidate,
+      DEFAULT_REVIEW_PATHS.review,
+      DEFAULT_REVIEW_PATHS.preview,
+    ],
+  });
+  const catalogBefore = readFileSync(join(root, 'ux/use-cases.yml'), 'utf8');
+  const status = JSON.parse((await run(['--root', root, 'review', '--format', 'json'])).out);
+  assert.equal(status.status, 'ready-for-activation');
+
+  const noHash = await run(['--root', root, 'review', 'activate']);
+  assert.equal(noHash.code, 2);
+  assert.match(noHash.err, /--replace-catalog-sha256/);
+  assert.equal(readFileSync(join(root, 'ux/use-cases.yml'), 'utf8'), catalogBefore);
+
+  const activated = await run([
+    '--root',
+    root,
+    '--format',
+    'json',
+    'review',
+    'activate',
     '--replace-catalog-sha256',
     status.catalog.activeSha256,
   ]);
-  assert.equal(adopted.code, 0, adopted.err);
-  const record = JSON.parse(adopted.out);
-  assert.equal(record.kind, 'ux-guard-use-case-adoption');
+  assert.equal(activated.code, 0, activated.err);
+  const record = JSON.parse(activated.out);
+  assert.equal(record.kind, 'ux-guard-use-case-activation');
+  assert.equal(record.authority.kind, 'saved-use-case-review');
   assert.deepEqual(record.unchanged, { configuration: true, baselines: true, targets: true, waivers: true, enforcement: true });
   assert.notEqual(readFileSync(join(root, 'ux/use-cases.yml'), 'utf8'), catalogBefore);
   assert.match(readFileSync(join(root, 'ux/use-cases.yml'), 'utf8'), /id: review-dashboard/);
@@ -379,15 +839,23 @@ test('review options are rejected outside review and incompatible options are re
   const root = reviewRepo();
   for (const [args, pattern] of [
     [['check', '--port', '0'], /--port is only valid with review/],
+    [['check', '--session-file', 'session.json'], /--session-file is only valid with review/],
+    [['check', '--watch'], /--watch is only valid with review/],
     [['check', '--no-open'], /--no-open is only valid with review/],
     [['report', '--review', 'x.json'], /--review is only valid with review/],
-    [['review', '--base', 'HEAD'], /do not pass --base/],
+    [['review', 'prepare', '--base', 'HEAD'], /audit evidence options are only valid/],
+    [['review', '--journey-report', 'report.json'], /require --base/],
     [['review', '--format', 'markdown'], /not valid with review/],
-    [['review', 'adopt', '--port', '0'], /--port is not valid with review adopt/],
+    [['review', 'activate', '--port', '0'], /--port is not valid with review activate/],
+    [['review', 'activate', '--session-file', 'session.json'], /--session-file is not valid with review activate/],
+    [['review', 'activate', '--watch'], /--watch is not valid with review activate/],
     [['review', 'prepare', '--catalog', 'x.yml'], /--catalog is not valid with review prepare/],
     [['review', '--catalog', 'x.yml'], /--catalog is not valid with review/],
-    [['review', 'prepare', '--reviewer', 'someone'], /approval options are only valid with review adopt/],
+    [['review', 'prepare', '--reviewer', 'someone'], /approval options are not valid with review prepare/],
     [['review', '--format', 'json', '--no-open'], /--no-open is not valid with review --format json/],
+    [['review', '--format', 'json', '--session-file', 'session.json'], /--session-file is not valid with review --format json/],
+    [['review', '--format', 'json', '--watch'], /--watch is not valid with review --format json/],
+    [['review', '--watch', '--no-open'], /--watch requires --session-file/],
     [['review', 'publish'], /unknown review command publish/],
     [['review', '--port', '70000'], /--port/],
   ]) {
@@ -401,7 +869,7 @@ test('review options are rejected outside review and incompatible options are re
   );
 });
 
-test('review help and documentation describe the unapproved workflow with the exact agent prompts', async () => {
+test('review help and documentation describe authoritative approval and activation with the exact agent prompts', async () => {
   const prose = (path) =>
     readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
       .replace(/^> ?/gm, '')
@@ -412,9 +880,15 @@ test('review help and documentation describe the unapproved workflow with the ex
   }
   const result = await run(['review', '--help']);
   assert.equal(result.code, 0);
-  assert.match(result.out, /usage: ux-guard review \[prepare\|audit\|adopt\]/);
+  assert.match(
+    result.out,
+    /usage: ux-guard review \[prepare\|refresh\|audit\|rerun-start\|rerun-complete\|activate\]/,
+  );
+  assert.match(result.out, /review rerun-start\s+write an advisory in-progress marker/);
+  assert.match(result.out, /review rerun-complete\s+validate preservation and audit inputs/);
   assert.match(result.out, /bound to 127\.0\.0\.1/);
-  assert.match(result.out, /never changes active policy, baselines,\s+targets, waivers, or enforcement/);
+  assert.match(result.out, /--watch\s+source-development mode/);
+  assert.match(result.out, /never activates catalog policy,\s+baselines, targets, waivers, or enforcement/);
   const general = await run(['--help']);
   assert.match(general.out, /review\s+review proposed use cases in a local app/);
 });

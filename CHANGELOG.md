@@ -5,6 +5,8 @@ not guaranteed before 1.0.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-03
+
 ### Added
 
 - Added the versioned generic ratchet decision and delivery-interface
@@ -13,6 +15,18 @@ not guaranteed before 1.0.
   production, requirement compliance, and explicit exit-3 judge candidates.
 - Added no-overwrite `interfaces propose` and read-only `interfaces inspect`
   migration tooling.
+- Added review update/rerun lifecycle commands: `review rerun-start` records an
+  advisory in-progress marker before evidence writes, and
+  `review rerun-complete` validates exact owner intent, trusted-base and
+  evidence bindings before recording completed or completed-with-gaps.
+- Added a machine-readable, token-free rerun handoff prompt for Cursor or
+  Claude, with revision- and SHA-bound stale-context rejection.
+- Added provenance-bound interface evidence and semantic UI-pattern review,
+  including separate global source discovery and Browser-journey runtime
+  context.
+- Added exact-source and cold-browser verification for saved review sessions,
+  visible existing-catalog definitions, search, stale-client refresh, and
+  revision-safe rerun status.
 
 ### Changed
 
@@ -21,6 +35,15 @@ not guaranteed before 1.0.
   scores or live as target authority.
 - Added owner-target v3 without `requirements`; v2 remains readable with an
   explicit migration diagnostic.
+- Expanded use-case review with active catalog definitions, stable-ID revision,
+  semantic overlap detection, traceable reconciliation, explicit owner-added
+  approval, and preservation-safe `review refresh`.
+- Made saved review state and audit freshness lifecycle-aware. The review app
+  prominently requests a rerun when evidence does not match the saved revision
+  and reports current or current-with-gaps only from a validated completion
+  marker.
+- Expanded the serial generic suite to 239 tests and strengthened package,
+  install, documentation, accessibility, and browser-DOM verification.
 
 ## [0.7.0] - 2026-12-01
 
@@ -131,6 +154,7 @@ not guaranteed before 1.0.
   a CycloneDX SBOM, package manifest, and GitHub/Sigstore attestations.
 
 [Unreleased]: https://github.com/ebarron/ux-guard/commits/main
+[0.8.0]: https://github.com/ebarron/ux-guard/releases/tag/v0.8.0
 [0.7.0]: https://github.com/ebarron/ux-guard/releases/tag/v0.7.0
 [0.6.1]: https://github.com/ebarron/ux-guard/releases/tag/v0.6.1
 [0.6.0]: https://github.com/ebarron/ux-guard/releases/tag/v0.6.0
