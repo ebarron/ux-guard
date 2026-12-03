@@ -774,7 +774,9 @@ test('one persistent CLI link cold-loads before and after a controlled restart',
     ).status,
     200,
   );
-  assert.equal(statSync(sessionFile).mode & 0o777, 0o600);
+  if (process.platform !== 'win32') {
+    assert.equal(statSync(sessionFile).mode & 0o777, 0o600);
+  }
   assert.match(first.output.out, /private, persistent URL/);
   assert.match(first.output.out, /Delete the\s+session file to rotate/);
   await stop(first);
