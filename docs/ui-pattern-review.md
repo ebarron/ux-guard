@@ -85,19 +85,27 @@ action patterns. It never turns the proposal into policy:
 10. Panel toggle
 
 The broader `design-system-v1` profile preserves those stable action IDs and
-adds source-backed families only when their configured components are
-discovered:
+adds source-backed families only when their configured components, explicit
+adapters, native semantics, or notification-call adapters are discovered:
 
 - `Text` supports **Text treatment**;
 - `Title` supports **Heading hierarchy**;
 - `Table` supports **Data table**;
-- `NavLink` supports **Application navigation** when present.
+- navigation includes application links/navigation, Tabs, Pagination, and
+  Stepper;
+- inputs/forms include text, number, password, select, multi-select,
+  checkbox, radio, and switch families;
+- feedback/overlays include Modal, Drawer, Alert, notifications, Loader,
+  Skeleton, Badge, Tooltip, Popover, and Menu;
+- layout/spacing includes Stack, Group, Grid, Flex, Box, Paper, Card, Center,
+  AppShell, and Divider.
 
 Family coverage is explicit. Missing configured navigation evidence produces
-an evidence gap, not an invented candidate. Native navigation markup and CSS
-need a dedicated generic evidence adapter. Text and Title usage supports
-component-level typography patterns, but does not prove a font family or a
-complete token system because theme tokens and font assets are not scanned.
+an evidence gap, not an invented candidate. Only configured native and wrapper
+adapters qualify. Text and Title usage supports component-level typography
+patterns, but does not prove a font family or complete token system; an
+explicit theme/font token must be discovered separately. Component frequency
+never makes a family canonical.
 
 ## Discovery and inherited debt
 
@@ -148,10 +156,13 @@ The five inherited debt categories remain separate reviewed debt patterns
 with their exact per-file limits. They are never merged into the semantic
 catalog.
 
-## Optional visual evidence
+## Source, specimen, and runtime evidence
 
 A consumer may generate actual product-themed specimens, named states,
-representative in-context crops, and source-derived visual aids. The generated
+representative runtime crops, and source-derived visual aids. Source
+occurrences, canonical specimens, and approved-use-case runtime context remain
+three separate evidence classes. Static source and specimens never imply that
+a pattern was seen at runtime. The generated
 manifest and images live in the consumer's assessment evidence area rather
 than in the authoritative review JSON. Each candidate visual names a safe
 repository-relative path, media type, dimensions, accessible description,
@@ -167,6 +178,23 @@ authoritative canonical identity: regenerated screenshots therefore do not
 rewrite the review artifact, revision, decisions, rationale, or allowed
 contexts. The manifest and each image remain independently hash-bound.
 
+Every successful approved Browser journey must produce exactly one versioned
+pattern-context envelope at stable checkpoints. An explicit `observed-empty`
+envelope is valid. Coverage distinguishes journey absent, not executed,
+collector unsupported, observed empty, observed unresolved, and observed
+classified. Failed, unexecuted, and unapproved journeys cannot claim successful
+context. Each observation retains route/checkpoint, a stable element
+fingerprint, native role semantics, resolved adapter, state and props,
+accessibility metadata, row/list/table/nav/form/dialog/layout ancestry,
+screenshot and DOM references, and candidate/policy provenance. Row action
+semantics require runtime row, list, or table ancestry; ambiguous controls stay
+unresolved.
+
+Manifest generation validates policy approval, successful journey-report
+status, envelope multiplicity, candidate and policy hashes, routes,
+checkpoints, and report provenance. Stale candidate/manifest inputs fail
+closed. Deduplication is allowed only for truly identical observations.
+
 Visuals support review; they do not prove compliance or activate policy.
 Unavailable context must carry an explanation. Broad debt categories should
 use a truthful representative aid rather than imply that every occurrence has
@@ -178,11 +206,12 @@ The Destructive specimen visibly separates a subtle red trigger from a filled
 red final confirmation with a consequence-oriented object label and secondary
 Cancel action.
 
-Executed Browser journey context can also establish approved-use-case
-relevance. **Seen** requires a context asset with an explicit Browser
-interface, use-case, journey, variant, execution status, and runtime payload,
-joined to approved use-case intent. Static source membership, approval without
-an executed observation, specimens, and source-derived aids do not qualify.
+Successful Browser journey context can also establish approved-use-case
+relevance. **Seen** requires a classified context asset with an explicit
+Browser interface, use-case, journey, variant, successful execution, and
+runtime payload, joined to approved use-case intent. Static source membership,
+approval without a successful observation, unresolved controls, specimens, and
+source-derived aids do not qualify.
 **Not seen** means only that supplied approved-use-case journeys did not
 observe the pattern; it never claims that the pattern is absent. Semantic
 patterns and supporting implementation variants are counted separately.

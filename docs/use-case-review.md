@@ -54,7 +54,7 @@ Other prompts the bundled skill understands:
 3. **Review.** `ux-guard review` starts the local app. In it, people:
    - inspect active authoritative definitions in the **Existing catalog**
      group alongside proposals and owner additions;
-   - leave an active definition adequately covered or explicitly choose
+   - leave an active definition with **Coverage adequate** reconciliation or explicitly choose
      **Revise this use case**, retaining its stable ID, mappings, and any
      unchanged fields;
    - approve the complete definition currently shown, including edits, with
@@ -251,9 +251,10 @@ The same evaluator is available in the local review app when it starts with
 `--base <ref>`. The top-level **Audit** tab reads only the exact saved revision;
 unsaved edits remain visibly excluded until the reviewer chooses **Save
 review**. Stable hash routes preserve selected audit details, while the
-top-level **Summary** and **Audit** locations keep the saved-revision rerun
-handoff discoverable. Do not rely on or instruct operators to use an
-`Audit → Overview` navigation path.
+global lifecycle banner above the top-level navigation keeps the
+saved-revision rerun handoff discoverable from **Summary** and **Audit** without
+duplicating it inside either tab. Do not rely on or instruct operators to use
+an `Audit → Overview` navigation path.
 
 The Use cases area shows the three interface results without an aggregate
 score. Missing delivery is `not delivered` or `unbound`; missing, incompatible,
@@ -282,10 +283,11 @@ evidence files.
 
 After saving owner decisions, use **Copy audit rerun prompt** in the top-level
 **Audit refresh required** banner and paste the complete prompt into Cursor or
-Claude. The save-success banner repeats the immediate action; compact actions
-remain discoverable on the top-level **Summary** and **Audit** tabs. This is
-the primary supported rerun path; the generic review server does not execute
-collectors or expose arbitrary shell execution.
+Claude. This global lifecycle banner is the single primary rerun action; the
+save-success banner only confirms the save, and **Summary** and **Audit** do
+not repeat the action in the same viewport. This is the primary supported
+rerun path; the generic review server does not execute collectors or expose
+arbitrary shell execution.
 
 The prompt carries one machine-readable
 `UX_GUARD_AUDIT_RERUN_CONTEXT_V1` line. It selects update mode and identifies
@@ -487,7 +489,9 @@ Fields:
   blocking issues and warnings; open questions from the assessment.
 - **Use cases**: active definitions in **Existing catalog** plus proposals and
   owner additions, searchable together with semantic-status filters; active
-  definitions show **Adequately covered**, **Revision proposed/saved**, or
+  intent shows **Active catalog** and has no Approve button because it is
+  already authoritative. Separate reconciliation shows **Coverage adequate**,
+  **Revision proposed/saved**, or
   **Needs reconciliation**, and offer **Revise this use case** without changing
   their stable IDs or mappings. Evidence-backed overlap offers explicit
   **Revise existing** and **Keep as distinct proposal** choices. The same view

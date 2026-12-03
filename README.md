@@ -167,10 +167,11 @@ than being reported as success.
 ### Update after owner approval
 
 After a save, the top-level **Audit refresh required** banner provides
-**Copy audit rerun prompt**. The success banner repeats that immediate next
-action, while the top-level **Summary** and **Audit** tabs retain compact
-access. Paste the prompt into Cursor or Claude to invoke the bundled `ux-guard`
-Agent Skill in update/rerun mode. The prompt contains a
+**Copy audit rerun prompt** as the single primary rerun action. The success
+banner only confirms the saved revision and inactive catalog/enforcement;
+**Summary** and **Audit** do not duplicate the visible global action. Paste the
+prompt into Cursor or Claude to invoke the bundled `ux-guard` Agent Skill in
+update/rerun mode. The prompt contains a
 `UX_GUARD_AUDIT_RERUN_CONTEXT_V1` JSON line with the exact repository root,
 candidate, saved review, inactive preview, saved revision, hashes, and trusted
 base. It never contains the private review URL or session token.
@@ -544,8 +545,8 @@ The package exposes fifteen explicit module subpaths:
 - `@edjbarron/ux-guard/verdicts`
 
 TypeScript `5.9.3` is an exact runtime dependency. The ux-guard tool version
-metadata is `0.8.0`; interface intent v2 and owner targets v3 are additive
-contracts in this release.
+metadata is `0.9.0`; interface intent v2, owner targets v3, and pattern-context
+envelope v1 remain additive contracts in this release.
 
 ## Development
 

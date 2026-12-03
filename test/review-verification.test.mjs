@@ -85,10 +85,11 @@ function browserResult(fingerprint) {
       bannerBeforeNavigation: true,
       bannerTitle: 'Audit refresh required',
       primaryCopyInBanner: true,
+      visibleCopyCount: 1,
       disclosureOpen: false,
       fallbackPromptVisible: false,
       summaryVisible: true,
-      summaryCopyVisible: true,
+      summaryCopyVisible: false,
     },
   };
 }
@@ -250,5 +251,29 @@ test('handoff verification rejects a different browser-rendered snapshot', async
         browserResult(`sha256:${'c'.repeat(64)}`),
     }),
     /cold Chrome rendered/,
+  );
+});
+
+test('handoff verification rejects a duplicate visible rerun action', async (t) => {
+  const { root, path } = session();
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const fingerprint = `sha256:${'a'.repeat(64)}`;
+  const browser = browserResult(fingerprint);
+  browser.rerunHandoff.visibleCopyCount = 2;
+  browser.rerunHandoff.summaryCopyVisible = true;
+  await assert.rejects(
+    verifyReviewSourceHandoff({
+      sessionFile: path,
+      expected: { fingerprint },
+      requireRerunHandoff: true,
+      fetchImpl: async () => ({
+        ok: true,
+        json: async () => ({
+          build: { fingerprint, processId: 10, mode: 'watch' },
+        }),
+      }),
+      inspectBrowser: async () => browser,
+    }),
+    /exactly one visible Copy audit rerun prompt action/,
   );
 });

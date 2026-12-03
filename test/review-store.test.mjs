@@ -10,6 +10,7 @@ import {
   activateReview,
   evaluateReview,
   prepareCandidate,
+  readRepositoryFile,
   refreshCandidate,
   refreshContext,
   saveReview,
@@ -33,6 +34,22 @@ function decided(ctx) {
     },
   };
 }
+
+test('large runtime-backed UI-pattern artifacts retain a bounded dedicated read limit', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'ux-guard-large-pattern-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const path = 'pattern.json';
+  writeFileSync(join(root, path), Buffer.alloc(17 * 1024 * 1024, 0x20));
+
+  assert.throws(
+    () => readRepositoryFile(root, path, 'generic candidate'),
+    /larger than 16 MiB/,
+  );
+  assert.equal(
+    readRepositoryFile(root, path, 'UI-pattern candidate').text.length,
+    17 * 1024 * 1024,
+  );
+});
 
 test('prepare stamps repository identity and input hashes without overwriting', () => {
   const root = reviewRepo({ git: true });

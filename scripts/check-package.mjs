@@ -42,7 +42,7 @@ import {
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PACKAGE_NAME = '@edjbarron/ux-guard';
-const PACKAGE_VERSION = '0.8.0';
+const PACKAGE_VERSION = '0.9.0';
 const TYPESCRIPT_VERSION = '5.9.3';
 const RELEASE_WORKFLOW_PATH = '.github/workflows/release.yml';
 const EXPORTS = {
@@ -264,7 +264,7 @@ function verifyRepositoryBoundary() {
     const source = readFileSync(join(ROOT, 'test', name), 'utf8');
     return count + [...source.matchAll(/^test\(/gm)].length;
   }, 0);
-  assert.equal(testCount, 239);
+  assert.equal(testCount, 245);
 }
 
 function verifyPackedBoundary() {

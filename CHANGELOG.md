@@ -5,6 +5,36 @@ not guaranteed before 1.0.
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-03
+
+### Added
+
+- Added configurable wrapper, re-export, native-semantic, notification-call,
+  and theme-font discovery with deterministic semantic families for navigation,
+  forms, feedback and overlays, data display, typography, and layout.
+- Added journey-wide pattern-context coverage and provenance contracts,
+  including explicit empty observations and distinct absent, unexecuted,
+  unsupported, unresolved, and classified states.
+- Added rerun completion bindings for the UI-pattern candidate, visual
+  manifest, successful-journey context coverage, and dependent artifact
+  reconstruction.
+
+### Changed
+
+- Made approved-use-case relevance aggregate every qualified supporting
+  variant while requiring successful runtime structure for contextual
+  semantics such as row actions.
+- Expanded the generated update/rerun prompt and bundled skill to cover
+  rediscovery, three-interface evidence, global pattern discovery, approved
+  Browser journeys, context envelopes, semantic attachment, advisory audit,
+  and preservation in one ordered contract.
+- Separated source inventory, canonical specimens, and approved-use-case
+  runtime context in the review UI, including prominent relevance counts,
+  journey coverage explanations, distinct active-catalog and coverage labels,
+  and one lifecycle rerun action.
+- Expanded the generic suite to 245 tests and allowed bounded larger
+  UI-pattern artifacts produced by comprehensive runtime evidence.
+
 ## [0.8.0] - 2026-12-03
 
 ### Added
@@ -154,6 +184,7 @@ not guaranteed before 1.0.
   a CycloneDX SBOM, package manifest, and GitHub/Sigstore attestations.
 
 [Unreleased]: https://github.com/ebarron/ux-guard/commits/main
+[0.9.0]: https://github.com/ebarron/ux-guard/releases/tag/v0.9.0
 [0.8.0]: https://github.com/ebarron/ux-guard/releases/tag/v0.8.0
 [0.7.0]: https://github.com/ebarron/ux-guard/releases/tag/v0.7.0
 [0.6.1]: https://github.com/ebarron/ux-guard/releases/tag/v0.6.1

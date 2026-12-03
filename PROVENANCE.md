@@ -48,7 +48,11 @@ trusted-base review auditing while preserving approval, adoption, and
 enforcement boundaries. Version `0.8.0` adds interface-intent and target-v3
 contracts, preservation-safe review refresh, advisory rerun lifecycle markers,
 three-interface evidence, semantic UI-pattern review, and revision-bound audit
-handoff while retaining those activation and enforcement boundaries.
+handoff while retaining those activation and enforcement boundaries. Version
+`0.9.0` expands that advisory contract across every successful approved Browser
+journey, adds provenance-bound pattern-context coverage and broader
+source-backed semantic families, and makes rerun completion fail closed when
+candidate, manifest, coverage, or dependent pattern artifacts are stale.
 
 ## Original Git blob manifest
 

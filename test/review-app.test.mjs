@@ -679,7 +679,7 @@ test('UI patterns support deep-link detail, decision save feedback, and isolated
               useCaseId: 'review-dashboard',
               journeyId: 'review-dashboard-default',
               variantId: 'default',
-              executionStatus: 'observed',
+              executionStatus: 'successful',
               route: '/dashboard',
               runtime: { component: 'Button', text: 'Review' },
             },
@@ -718,8 +718,8 @@ test('UI patterns support deep-link detail, decision save feedback, and isolated
   const panel = document.getElementById('panel-ui-patterns');
   assert.match(panel.textContent, /UI patterns/);
   assert.match(panel.textContent, /Button: size=sm, variant=filled/);
-  assert.match(panel.textContent, /Product-themed specimen/);
-  assert.match(panel.textContent, /In product contextDashboard Button/);
+  assert.match(panel.textContent, /Canonical specimen evidence/);
+  assert.match(panel.textContent, /Runtime approved-use-case contextDashboard Button/);
   assert.equal(
     panel.querySelector('img').getAttribute('alt'),
     'Small filled Button in its normal state.',
@@ -731,10 +731,12 @@ test('UI patterns support deep-link detail, decision save feedback, and isolated
   );
   assert.match(
     document.getElementById('pattern-relevance-help').textContent,
-    /Static source inventory and approval without an observation do not qualify/,
+    /Static source inventory.*approval without an observation do not qualify/,
   );
   const shownCount = () =>
-    panel.querySelector('[aria-live="polite"]').textContent;
+    panel
+      .querySelector('[data-scroll-key="pattern-inbox"]')
+      .querySelector('[aria-live="polite"]').textContent;
   const relevance = document.getElementById('pattern-relevance');
   relevance.value = 'seen';
   relevance.dispatchEvent(makeEvent('change'));
@@ -912,6 +914,13 @@ test('semantic pattern catalog nests supporting variants and separates unmatched
           column: 3,
         },
         {
+          component: 'MysteryChip',
+          props: { variant: 'outline' },
+          file: 'src/Actions.tsx',
+          line: 55,
+          column: 3,
+        },
+        {
           component: 'Text',
           props: {},
           file: 'src/Actions.tsx',
@@ -969,10 +978,11 @@ test('semantic pattern catalog nests supporting variants and separates unmatched
   const panel = document.getElementById('panel-ui-patterns');
   assert.match(
     panel.textContent,
-    /13 approvable patterns7 nested supporting variants1 unmatched evidence records5 reviewed debt categories/,
+    /14 approvable patterns8 nested supporting variants1 unmatched evidence records5 reviewed debt categories/,
   );
   assert.match(panel.textContent, /Typography2 semantic candidates/);
   assert.match(panel.textContent, /Data display1 semantic candidate/);
+  assert.match(panel.textContent, /Feedback and overlays1 semantic candidate/);
   assert.match(
     panel.textContent,
     /NavigationEvidence gap · no approvable semantic candidate/,
@@ -1872,7 +1882,7 @@ test('existing catalog definitions are searchable and owner overlap reconciles t
     .querySelectorAll('button[data-list-item]')
     .filter((button) => /Sites/.test(button.textContent));
   assert.equal(siteMatches.length, 1);
-  assert.match(siteMatches[0].textContent, /Define Sites.*Adequately covered/);
+  assert.match(siteMatches[0].textContent, /Define Sites.*Coverage adequate/);
   assert.equal(
     document.getElementById('detail-title').textContent,
     'Define Sites',
@@ -1887,6 +1897,16 @@ test('existing catalog definitions are searchable and owner overlap reconciles t
     'route: /automation/sites',
   );
   assert.equal(document.getElementById('field-starts').hasAttribute('readonly'), true);
+  assert.match(
+    panel.textContent,
+    /Active catalog.*Coverage adequate.*no Approve button/s,
+  );
+  assert.equal(
+    panel
+      .querySelectorAll('button')
+      .filter((button) => /Approve/.test(button.textContent)).length,
+    0,
+  );
   assert.ok(
     document.querySelector(
       'button[data-focus-key="revise-existing-definition"]',
@@ -1905,7 +1925,7 @@ test('existing catalog definitions are searchable and owner overlap reconciles t
   assert.equal(blueprintMatches.length, 1);
   assert.match(
     blueprintMatches[0].textContent,
-    /Define a Platform Blueprint.*Adequately covered/,
+    /Define a Platform Blueprint.*Coverage adequate/,
   );
   assert.equal(
     document.getElementById('detail-title').textContent,
@@ -2123,9 +2143,9 @@ test('merge requires a searchable explicit target and previews what will move', 
   assert.deepEqual(saved.proposals['archive-record'], { action: 'merge', into: 'create-record' });
 });
 
-test('decisions keep focus and Ctrl+S announces authoritative saved approval', async (t) => {
+test('decisions keep focus and save leaves one lifecycle-aware rerun action', async (t) => {
   const root = prepared(reviewRepo()).root;
-  const { document, clipboard } = await loadApp(t, {
+  const { document } = await loadApp(t, {
     root,
     audit: () => reviewAuditFixture(context(root)),
   });
@@ -2144,36 +2164,54 @@ test('decisions keep focus and Ctrl+S announces authoritative saved approval', a
   const shortcut = key(document.getElementById('decision-approve'), 's', { ctrlKey: true });
   assert.equal(shortcut.defaultPrevented, true);
   await until(() => /Saved revision 1/.test(document.getElementById('status').textContent), 'save announcement');
-  assert.match(document.getElementById('status').textContent, /definition decision is now authoritative/);
   assert.match(document.getElementById('status').textContent, /active catalog and enforcement were not changed/);
+  assert.doesNotMatch(document.getElementById('status').textContent, /refresh the audit|Cursor or Claude/i);
   assert.match(document.getElementById('save-state').textContent, /Saved revision 1 · 1 decided · catalog inactive/);
   const confirmation = document.getElementById('save-confirmation');
   assert.equal(confirmation.hidden, false);
   assert.match(confirmation.textContent, /Saved revision 1 at \d{4}-\d{2}-\d{2}T/);
   assert.match(confirmation.textContent, new RegExp(DEFAULT_REVIEW_PATHS.review.replaceAll('/', '\\/')));
-  assert.match(
-    confirmation.textContent,
-    /Required next step: refresh the audit/,
-  );
-  const postSaveCopy = confirmation.querySelector(
-    'button[data-focus-key="copy-audit-rerun-prompt-post-save"]',
-  );
-  assert.equal(postSaveCopy.textContent, 'Copy audit rerun prompt');
-  postSaveCopy.click();
-  await until(() => clipboard.writes.length === 1, 'post-save prompt copy');
-  assert.match(clipboard.writes[0], /"revision":1/);
+  assert.match(confirmation.textContent, /definition decision is now authoritative/);
+  assert.match(confirmation.textContent, /active catalog and enforcement were not changed/);
+  assert.doesNotMatch(confirmation.textContent, /refresh the audit|Cursor or Claude/i);
+  assert.equal(confirmation.querySelector('button'), null);
   assert.match(
     document.getElementById('audit-refresh-banner').textContent,
     /Audit refresh required.*Saved intent revision 1/s,
   );
+  const copyActions = document
+    .querySelectorAll('button')
+    .filter(({ textContent }) => textContent.trim() === 'Copy audit rerun prompt');
+  assert.equal(copyActions.length, 1, 'the top status banner is the only rerun CTA');
+  assert.equal(
+    copyActions[0].getAttribute('data-focus-key'),
+    'copy-audit-rerun-prompt-banner',
+  );
   document.getElementById('tab-summary').click();
   const summary = document.getElementById('panel-summary');
-  assert.match(summary.textContent, /Next step: refresh the audit/);
-  assert.ok(
-    summary.querySelector(
-      'button[data-focus-key="copy-audit-rerun-prompt-summary-audit-rerun"]',
-    ),
-    'the top-level Summary keeps a compact rerun action after the transient save message',
+  const rerunActionsIn = (panel) =>
+    panel
+      .querySelectorAll('button[data-focus-key]')
+      .filter((button) =>
+        button.getAttribute('data-focus-key').startsWith('copy-audit-rerun-prompt-')
+      );
+  assert.doesNotMatch(summary.textContent, /Next step: refresh the audit/);
+  assert.equal(
+    rerunActionsIn(summary).length,
+    0,
+    'Summary does not duplicate the global rerun action',
+  );
+  assert.equal(
+    rerunActionsIn(document.getElementById('panel-audit')).length,
+    0,
+    'Audit does not duplicate the global rerun action',
+  );
+  assert.equal(
+    document
+      .querySelectorAll('button')
+      .filter(({ textContent }) => textContent.trim() === 'Copy audit rerun prompt')
+      .length,
+    1,
   );
   assert.equal(document.activeElement, confirmation);
   assert.equal(save.textContent, 'Saved ✓');

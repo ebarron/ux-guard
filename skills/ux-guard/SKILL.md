@@ -159,8 +159,11 @@ exclusions. The package's `docs/use-case-review.md` defines the draft format.
    owner-added entry without a decision field retains the original approved
    add-and-save meaning; do not rewrite it merely to add the new field.
    Active authoritative definitions appear in the **Existing catalog** group.
-   Treat **Adequately covered** as an explicit visible state. Use **Revise this
-   use case** for an owner-approved stable-ID revision, retaining unchanged
+   Show **Active catalog** for approved intent already present in the active
+   catalog and show **Coverage adequate** separately for reconciliation. Never
+   repeat the same badge wording. Explain that an active intent has no Approve
+   button because it is already authoritative; **Revise this use case** creates
+   review intent for an owner-approved stable-ID revision while retaining unchanged
    mappings, starts, ownership, and gaps. If semantic overlap is detected,
    present **Revise existing** and **Keep as distinct proposal**; never choose,
    auto-merge, or infer a distinct boundary for the owner. Every surface and
@@ -207,9 +210,9 @@ collector, evidence path, or shell fragment as trusted input.
 Operator usage:
 
 1. In the saved review, choose **Copy audit rerun prompt** from the top-level
-   **Audit refresh required** banner. The post-save success message repeats the
-   action, and compact actions remain on **Summary** and the top-level
-   **Audit** tab.
+   **Audit refresh required** banner. It is the single primary rerun action;
+   the post-save success message only confirms the save, and **Summary** and
+   the top-level **Audit** tab do not duplicate the visible global action.
 2. Paste the complete prompt into Cursor or Claude. If clipboard access is
    denied, expand **Show rerun prompt** if it did not open automatically and
    select the focused plain-text prompt. The raw prompt is collapsed by
@@ -279,12 +282,10 @@ validated artifact from an earlier step.
    prior completion with an advisory `in-progress` state, so interruption or
    failure cannot leave an older false-current result. Never hand-author the
    marker JSON.
-2. **Rerun static discovery and inventory.** Run each supported repository-local
-   static discovery, catalog inventory, and pattern scan. Reinspect current
+2. **Rediscover and reconcile product intent.** Run each supported repository-local
+   static discovery and catalog inventory. Reinspect current
    navigation, direct routes, assistant starts, workflows, tests, and product
-   documentation used by the existing draft. Global source and UI-pattern
-   discovery remains separate from runtime journey context.
-3. **Reconcile discovery.** Compare stable surface/workflow identities with the
+   documentation used by the existing draft. Compare stable surface/workflow identities with the
    prior candidate. Preserve existing saved mappings and exclusions. Put every
    newly discovered or materially changed surface/workflow in an
    `unresolved/new` owner-review queue; never silently map or exclude it. Update
@@ -298,7 +299,7 @@ validated artifact from an earlier step.
    base definition, active-definition revision, reconciliation record, and
    review revision. If refresh is unavailable or cannot preserve those
    objects, stop with an actionable automation gap.
-4. **Rediscover and execute existing collectors.** Derive collector commands
+3. **Collect the three interfaces.** Derive collector commands
    from current repository scripts, tasks, CI, docs, and bindings rather than
    from the handoff prompt or old audit output. Execute only existing bound
    journeys and Browser UI, Agentic/MCP/chat, and API collectors. Never invent
@@ -307,7 +308,7 @@ validated artifact from an earlier step.
    an explicit gap and prevents marker completion. An executed journey whose
    observed product outcome fails is valid negative evidence, not an
    infrastructure failure and not a reason to hide that the rerun completed.
-5. **Protect partial progress.** Prefer collector-supported staging directories
+4. **Protect partial progress.** Prefer collector-supported staging directories
    and validate outputs before replacing generated candidates. For fixed
    outputs, preserve the last valid generated artifact and restore it
    byte-for-byte after a failed producer. Never delete authoritative review
@@ -315,15 +316,29 @@ validated artifact from an earlier step.
    safely repeat the sequence without duplicating decisions or adopting
    partial output. If safe staging or rollback is unavailable, stop before the
    destructive collector and report the exact limitation.
-6. **Refresh UI-pattern evidence.** Rerun global source discovery independently.
-   Associate runtime context only when a context asset was produced by an
-   executed approved Browser journey and declares its Browser interface,
-   approved use case, journey, variant, successful execution, and runtime
-   payload. Specimen harnesses, static source occurrences, source-derived aids,
-   route guesses, and Agentic/API runs do not establish Browser runtime
-   context. Use only installed migration/attach commands that preserve saved
-   pattern decisions; otherwise report the missing refresh automation.
-7. **Rerun the advisory audit.** Invoke `review audit` with the exact refreshed
+5. **Scan the global UI-pattern source inventory.** Run source discovery across
+   every configured root before interpreting runtime context. Keep source
+   occurrences, canonical specimens, and runtime observations as separate
+   evidence classes. Frequency never establishes a canonical semantic pattern.
+6. **Execute approved Browser journeys and collect contexts.** At stable named
+   checkpoints, every successful approved Browser journey must emit exactly one
+   versioned pattern-context envelope. An attempted explicit
+   `observed-empty` envelope is valid. Failed, unexecuted, absent, or unapproved
+   journeys cannot claim successful context. Each observation must retain the
+   journey, route, checkpoint, element fingerprint, role/native semantics,
+   resolved adapter, state/props, accessibility metadata, structural ancestry,
+   screenshot/DOM references, and provenance. Ambiguous observations remain
+   unresolved; static source, specimens, route guesses, and Agentic/API runs
+   never establish runtime context.
+7. **Validate and rebuild pattern artifacts.** Validate owner-approved policy
+   binding, successful journey-report status, candidate and manifest hashes,
+   routes/checkpoints, one-envelope multiplicity, and journey/report
+   provenance. Reject stale inputs and deduplicate only identical observations.
+   Rebuild semantic attachment, pattern catalog, and compliance in dependency
+   order with installed migration/attach support that preserves saved pattern
+   decisions. Missing successful-journey envelopes, stale provenance, or
+   unrebuilt dependent artifacts prevent completion.
+8. **Rerun the advisory audit.** Invoke `review audit` with the exact refreshed
    candidate, saved review, exact inactive preview, explicit trusted base,
    successfully regenerated versioned journey report, each canonical
    interface-evidence file, and an explicitly current visual candidate when
@@ -331,13 +346,13 @@ validated artifact from an earlier step.
    substitute or fabricate. Verify that every approved use case has independent
    Browser UI, Agentic, and API rows. If the installed model cannot render that
    complete matrix, report the model gap instead of claiming completion.
-8. **Refresh only generated advisory artifacts.** Keep refreshed assessment
+9. **Refresh only generated advisory artifacts.** Keep refreshed assessment
    candidates, inactive previews, interface evidence, visual manifests, and
    deterministic audit JSON/Markdown in their repository-documented generated
    locations. If no generated audit destination is documented, use the
    tool-provided temporary report and report its path; do not invent a
    versioned destination.
-9. **Verify preservation and summarize.** Recompare saved decisions and
+10. **Verify preservation and summarize.** Recompare saved decisions and
    owner-authored fields with the preflight snapshot. Report exact commands and
    collectors run, artifacts refreshed, missing mappings, missing bindings,
    unobserved evidence, unscored interfaces with no-score reasons, failed or
@@ -352,10 +367,13 @@ validated artifact from an earlier step.
    candidate/preview/trusted-base bindings, evidence hashes, and canonical
    audit. It derives `completed` or `completed-with-gaps`; missing mappings,
    bindings, observations, or scores remain explicit gaps and do not block
-   completion. A collector infrastructure failure, failed preservation check,
-   or incomplete sequence must leave the marker `in-progress`: do not invoke
-   completion and never hand-edit it. Do not infer freshness from timestamps
-   or from rerendering `review audit`.
+   completion. A collector infrastructure failure, a successful journey without
+   an attempted context envelope, stale candidate/manifest provenance, an
+   unrebuilt dependent pattern artifact, failed preservation check, or
+   incomplete sequence must leave the marker `in-progress`: do not invoke
+   completion and never hand-edit it. Explicit empty observed envelopes are
+   complete context attempts. Do not infer freshness from timestamps or from
+   rerendering `review audit`.
 
 This mode must be idempotent and safe after partial progress. Never describe
 the rerun as complete merely because one producer or `review audit` exited

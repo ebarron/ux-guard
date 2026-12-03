@@ -571,6 +571,14 @@ test('the Audit API renders one saved JSON result as Markdown without repository
     response.json.rerunHandoff.prompt,
     /policy and enforcement stayed inactive/,
   );
+  assert.match(
+    response.json.rerunHandoff.prompt,
+    /exactly\s+one versioned pattern-context envelope for every successful journey/,
+  );
+  assert.match(
+    response.json.rerunHandoff.prompt,
+    /stale candidate\/manifest provenance.*leave the marker in progress/s,
+  );
   assert.deepEqual(listFiles(ctx.root), before);
 
   const rejected = await api(server, '/api/audit', {});
