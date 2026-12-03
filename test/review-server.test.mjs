@@ -611,7 +611,9 @@ test('persistent review sessions are private, reusable, port-bound, and rotate o
   const created = loadOrCreateReviewSession(root, relativePath);
   assert.match(created.token, /^[0-9a-f]{64}$/);
   assert.equal(created.port, null);
-  assert.equal(statSync(path).mode & 0o777, 0o600);
+  if (process.platform !== 'win32') {
+    assert.equal(statSync(path).mode & 0o777, 0o600);
+  }
 
   const assigned = persistReviewSessionPort(created, 62510);
   assert.equal(assigned.port, 62510);
@@ -684,11 +686,13 @@ test('persistent review sessions reject traversal, symlinks, permissive modes, a
       createdAt: new Date().toISOString(),
     })}\n`,
   );
-  chmodSync(path, 0o644);
-  assert.throws(
-    () => loadOrCreateReviewSession(root, path),
-    /permissions 0600; found 644/,
-  );
+  if (process.platform !== 'win32') {
+    chmodSync(path, 0o644);
+    assert.throws(
+      () => loadOrCreateReviewSession(root, path),
+      /permissions 0600; found 644/,
+    );
+  }
 
   rmSync(path);
   const target = join(root, 'target.json');

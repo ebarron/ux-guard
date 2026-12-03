@@ -1192,7 +1192,14 @@ test('the Audit tab shows the saved advisory result and excludes unsaved edits',
   );
   assert.ok(rerunPrompt, 'the banner retains a selectable fallback prompt');
   assert.match(rerunPrompt.textContent, /UX_GUARD_AUDIT_RERUN_CONTEXT_V1 /);
-  assert.match(rerunPrompt.textContent, new RegExp(root.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  const contextLine = rerunPrompt.textContent
+    .split('\n')
+    .find((line) => line.startsWith('UX_GUARD_AUDIT_RERUN_CONTEXT_V1 '));
+  assert.ok(contextLine, 'the prompt includes machine-readable rerun context');
+  const rerunContext = JSON.parse(
+    contextLine.slice('UX_GUARD_AUDIT_RERUN_CONTEXT_V1 '.length),
+  );
+  assert.equal(rerunContext.repositoryRoot, root);
   assert.match(rerunPrompt.textContent, /"mode":"update"/);
   assert.match(rerunPrompt.textContent, /"revision":1/);
   assert.doesNotMatch(rerunPrompt.textContent, new RegExp(server.token));
