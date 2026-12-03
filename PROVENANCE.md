@@ -45,7 +45,10 @@ and refines setup guidance and scoring/backslide documentation without changing
 published schema versions. Version `0.7.0` adds the local use-case review
 workflow, optional direct-route bindings, unified approval UX, and read-only
 trusted-base review auditing while preserving approval, adoption, and
-enforcement boundaries.
+enforcement boundaries. Version `0.8.0` adds interface-intent and target-v3
+contracts, preservation-safe review refresh, advisory rerun lifecycle markers,
+three-interface evidence, semantic UI-pattern review, and revision-bound audit
+handoff while retaining those activation and enforcement boundaries.
 
 ## Original Git blob manifest
 

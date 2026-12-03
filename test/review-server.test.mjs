@@ -1,14 +1,55 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import {
+  chmodSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { request } from 'node:http';
 import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { main } from '../lib/cli.mjs';
-import { DEFAULT_REVIEW_PATHS } from '../lib/review-store.mjs';
-import { startReviewServer } from '../lib/review-server.mjs';
+import {
+  renderReviewAuditMarkdown,
+  reviewAuditMarkdownBodyHash,
+} from '../lib/review-audit.mjs';
+import { DEFAULT_REVIEW_PATHS, saveReview } from '../lib/review-store.mjs';
+import { sha256 } from '../lib/run-contract.mjs';
+import {
+  AUDIT_RERUN_CONTEXT_PREFIX,
+  createAuditRerunHandoff,
+  parseAuditRerunPrompt,
+  startReviewServer,
+} from '../lib/review-server.mjs';
+import {
+  completeReviewRerun,
+  reviewRerunMarkerPath,
+  startReviewRerun,
+} from '../lib/review-rerun.mjs';
+import {
+  loadOrCreateReviewSession,
+  persistReviewSessionPort,
+} from '../lib/review-session.mjs';
+import {
+  applyUiPatternVisualManifest,
+  createUiPatternCandidate,
+  createUiPatternCatalog,
+  createUiPatternVisualManifest,
+  emptyUiPatternReview,
+  serializeUiPatternArtifact,
+} from '../lib/ui-patterns.mjs';
+import {
+  DEFAULT_UI_PATTERN_PATHS,
+  loadUiPatternReviewContext,
+} from '../lib/ui-pattern-store.mjs';
 import { capture } from './helpers.mjs';
-import { listFiles, prepared, reviewRepo } from './review-helpers.mjs';
+import { reviewAuditFixture } from './review-audit-helpers.mjs';
+import { freshReview, listFiles, prepared, reviewRepo } from './review-helpers.mjs';
 
 function call(server, { method = 'GET', path = '/', headers = {}, body } = {}) {
   return new Promise((resolve, reject) => {
@@ -59,6 +100,89 @@ async function started() {
   return { ctx, server };
 }
 
+async function startedWithPatternVisual() {
+  const ctx = prepared(reviewRepo());
+  const bytes = Buffer.from('declared visual bytes');
+  const visualPath = 'ux-guard/evidence/button.png';
+  mkdirSync(join(ctx.root, 'ux-guard/evidence'), { recursive: true });
+  writeFileSync(join(ctx.root, visualPath), bytes);
+  let candidate = createUiPatternCandidate({
+    scan: {
+      files: ['src/App.tsx'],
+      componentUsages: [
+        {
+          component: 'Button',
+          props: { size: 'sm' },
+          file: 'src/App.tsx',
+          line: 4,
+          column: 3,
+        },
+      ],
+      occurrences: [],
+    },
+    config: { patterns: { components: { module: '@generic/ui' } } },
+    baseline: {
+      debt: {
+        'inline-style': {},
+        'px-literal': {},
+        'raw-button': {},
+        'icon-library': {},
+        'hard-coded-color': {},
+      },
+    },
+    source: {},
+  });
+  const target = candidate.patterns.find(
+    ({ category }) => category === 'controls-components',
+  );
+  const manifest = createUiPatternVisualManifest({
+    source: {},
+    patterns: [
+      {
+        patternId: target.id,
+        status: 'available',
+        reason: null,
+        contextReason: null,
+        assets: [
+          {
+            id: 'button-sm-normal',
+            kind: 'specimen',
+            path: visualPath,
+            sha256:
+              `sha256:${createHash('sha256').update(bytes).digest('hex')}`,
+            mediaType: 'image/png',
+            width: 10,
+            height: 10,
+            alt: 'Small button normal specimen.',
+            state: 'normal',
+            variantLabel: 'Button small',
+            source: { type: 'test' },
+          },
+        ],
+      },
+    ],
+  });
+  candidate = applyUiPatternVisualManifest(candidate, manifest, {
+    path: 'ux-guard/evidence/manifest.json',
+    sha256: `sha256:${'d'.repeat(64)}`,
+  });
+  const review = emptyUiPatternReview(
+    DEFAULT_UI_PATTERN_PATHS.candidate,
+    candidate.canonicalHash,
+  );
+  const preview = createUiPatternCatalog(candidate, review);
+  for (const [path, value] of [
+    [DEFAULT_UI_PATTERN_PATHS.candidate, candidate],
+    [DEFAULT_UI_PATTERN_PATHS.review, review],
+    [DEFAULT_UI_PATTERN_PATHS.preview, preview],
+  ]) {
+    writeFileSync(join(ctx.root, path), serializeUiPatternArtifact(value));
+  }
+  ctx.uiPatterns = loadUiPatternReviewContext(ctx.root);
+  const server = await startReviewServer(ctx);
+  return { ctx, server, bytes, visualPath };
+}
+
 test('the review server binds only to loopback and serves self-contained assets with strict headers', async (t) => {
   const { server } = await started();
   t.after(() => server.close());
@@ -79,7 +203,24 @@ test('the review server binds only to loopback and serves self-contained assets 
     assert.equal(response.headers['referrer-policy'], 'no-referrer');
     assert.equal(response.headers['cache-control'], 'no-store');
     assert.doesNotMatch(response.text, /https?:\/\/|\/\/[a-z0-9.-]+\.[a-z]{2,}\//i);
+    assert.equal(response.headers['x-ux-guard-build'], server.build.fingerprint);
   }
+  assert.equal(server.build.mode, 'immutable');
+  assert.match(server.build.fingerprint, /^sha256:[a-f0-9]{64}$/);
+  const build = await api(server, '/api/build');
+  assert.equal(build.status, 200);
+  assert.equal(build.json.build.fingerprint, server.build.fingerprint);
+  assert.equal(build.json.build.processId, process.pid);
+  assert.ok(
+    build.json.build.files.some(
+      ({ path }) => path === 'lib/review-app/app.js',
+    ),
+  );
+  assert.ok(
+    build.json.build.files.some(
+      ({ path }) => path === 'lib/review-audit.mjs',
+    ),
+  );
 
   // A VPN or proxy may accept any TCP connection on a non-loopback address, so
   // the check is that the review app itself never answers there.
@@ -124,14 +265,47 @@ test('the review API requires the session token and a loopback Host header', asy
 
   const state = await api(server, '/api/state');
   assert.equal(state.status, 200);
-  assert.equal(state.json.state.approval.status, 'unapproved');
+  assert.equal(state.json.build.fingerprint, server.build.fingerprint);
+  assert.equal(state.json.state.approval.status, 'definition-review');
   assert.equal(state.json.paths.review, DEFAULT_REVIEW_PATHS.review);
-  assert.match(state.json.adoptCommand, /^npx ux-guard review adopt .*--reviewer "<owner>"/);
+  assert.match(state.json.activateCommand, /^npx ux-guard review activate/);
   const local = await call(server, {
     path: '/api/state',
     headers: { host: `localhost:${server.port}`, 'x-ux-guard-token': server.token },
   });
   assert.equal(local.status, 200);
+});
+
+test('pattern visual endpoint serves only token-authorized declared hash-verified assets', async (t) => {
+  const { ctx, server, bytes, visualPath } =
+    await startedWithPatternVisual();
+  t.after(() => server.close());
+  const path =
+    `/api/pattern-visual/button-sm-normal?token=${server.token}`;
+  assert.equal((await call(server, { path: path.split('?')[0] })).status, 401);
+  const response = await call(server, { path });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers['content-type'], 'image/png');
+  assert.equal(response.headers['x-content-type-options'], 'nosniff');
+  assert.equal(response.text, bytes.toString('utf8'));
+  assert.equal(
+    (
+      await call(server, {
+        path: `/api/pattern-visual/not-declared?token=${server.token}`,
+      })
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await call(server, {
+        path: `/api/pattern-visual/%2e%2e%2fsecret?token=${server.token}`,
+      })
+    ).status,
+    400,
+  );
+  writeFileSync(join(ctx.root, visualPath), 'modified');
+  assert.equal((await call(server, { path })).status, 400);
 });
 
 test('the review API rejects cross-origin, cross-site, non-JSON, and oversized requests', async (t) => {
@@ -155,7 +329,7 @@ test('the review API rejects cross-origin, cross-site, non-JSON, and oversized r
   assert.equal((await call(server, { path: '/../.uxguard.json' })).status, 404);
   const invalid = await post({}, { review: { ...review, approval: { status: 'approved', activatesCatalog: true } } });
   assert.equal(invalid.status, 400);
-  assert.match(invalid.json.error, /must be unapproved/);
+  assert.match(invalid.json.error, /inactive activation envelope/);
 });
 
 test('the review API preserves undecided drafts and rejects stale incomplete approval choices', async (t) => {
@@ -181,6 +355,11 @@ test('the review API preserves undecided drafts and rejects stale incomplete app
   assert.equal(archive.draftCompleteness.complete, true);
   assert.deepEqual(archive.changedFields, ['goal', 'success']);
   assert.deepEqual(evaluated.json.state.summary.definitions, {
+    active: 1,
+    adequatelyCovered: 1,
+    activeNeedsReconciliation: 0,
+    activeRevisionDrafts: 0,
+    activeRevisions: 0,
     completeProposals: 2,
     incompleteDrafts: 1,
     completedDrafts: 1,
@@ -202,12 +381,15 @@ test('the review API preserves undecided drafts and rejects stale incomplete app
     },
   });
   assert.equal(invalidRevision.status, 400);
-  assert.match(invalidRevision.json.error, /cannot accept the completed use case until Success outcome/);
+  assert.match(invalidRevision.json.error, /cannot approve the completed use case until Success outcome/);
   assert.equal(ctx.reviewSha256, null);
 });
 
 test('evaluate never writes files and save writes only the review and its preview', async (t) => {
-  const { ctx, server } = await started();
+  const ctx = prepared(reviewRepo());
+  const server = await startReviewServer(ctx, {
+    audit: () => reviewAuditFixture(ctx),
+  });
   t.after(() => server.close());
   const before = listFiles(ctx.root);
   const decisions = { ...ctx.review, proposals: { 'review-dashboard': { action: 'approve' } } };
@@ -227,9 +409,173 @@ test('evaluate never writes files and save writes only the review and its previe
     [DEFAULT_REVIEW_PATHS.preview, DEFAULT_REVIEW_PATHS.review],
   );
   assert.equal(JSON.parse(readFileSync(join(ctx.root, DEFAULT_REVIEW_PATHS.review), 'utf8')).approval.status, 'unapproved');
+  assert.equal(saved.json.rerunHandoff.context.savedReview.revision, 1);
+  assert.equal(
+    saved.json.rerunHandoff.context.savedReview.sha256,
+    ctx.reviewSha256,
+    'the post-save handoff is rebuilt from the just-saved review bytes',
+  );
+  assert.equal(saved.json.auditRefresh.status, 'required');
+  assert.match(saved.json.auditRefresh.reason, /No validated rerun completion marker/);
+  assert.doesNotMatch(saved.json.rerunHandoff.prompt, new RegExp(server.token));
+  const reloaded = await api(server, '/api/state');
+  assert.equal(reloaded.json.rerunHandoff.context.savedReview.revision, 1);
+  assert.equal(
+    reloaded.json.rerunHandoff.context.savedReview.sha256,
+    ctx.reviewSha256,
+    'the Summary handoff remains revision-safe after reload',
+  );
   const replay = await api(server, '/api/save', { review: decisions });
   assert.equal(replay.status, 409);
   assert.match(replay.json.error, /reload before saving/);
+
+  const failedCtx = prepared(reviewRepo());
+  const failedServer = await startReviewServer(failedCtx, {
+    audit: () => {
+      throw new Error('collector metadata unavailable');
+    },
+  });
+  t.after(() => failedServer.close());
+  const savedWithoutHandoff = await api(failedServer, '/api/save', {
+    review: {
+      ...failedCtx.review,
+      proposals: { 'review-dashboard': { action: 'approve' } },
+    },
+  });
+  assert.equal(
+    savedWithoutHandoff.status,
+    200,
+    'a completed save is not misreported as failed when handoff generation has a gap',
+  );
+  assert.equal(savedWithoutHandoff.json.rerunHandoff, null);
+  assert.match(
+    savedWithoutHandoff.json.rerunHandoffError,
+    /review was saved.*collector metadata unavailable/i,
+  );
+});
+
+test('the Audit API renders one saved JSON result as Markdown without repository writes', async (t) => {
+  const ctx = prepared(reviewRepo());
+  saveReview(ctx, {
+    ...freshReview(ctx),
+    proposals: { 'review-dashboard': { action: 'approve' } },
+  });
+  const markerPath = reviewRerunMarkerPath(ctx.reviewPath);
+  const markerAudit = reviewAuditFixture(ctx);
+  startReviewRerun({
+    root: ctx.root,
+    markerPath,
+    audit: markerAudit,
+    review: ctx.review,
+  });
+  completeReviewRerun({
+    root: ctx.root,
+    markerPath,
+    audit: markerAudit,
+    review: ctx.review,
+  });
+  const before = listFiles(ctx.root);
+  const server = await startReviewServer(ctx, {
+    audit: () => reviewAuditFixture(ctx),
+    rerunMarkerPath: markerPath,
+  });
+  t.after(() => server.close());
+
+  const response = await api(server, '/api/audit');
+  assert.equal(response.status, 200);
+  assert.equal(response.json.audit.provenance.review.revision, 1);
+  assert.equal(
+    response.json.markdown,
+    renderReviewAuditMarkdown(response.json.audit),
+  );
+  assert.equal(response.json.report.sha256, sha256(response.json.markdown));
+  assert.equal(
+    response.json.report.canonicalAuditSha256,
+    response.json.audit.canonicalHash,
+  );
+  assert.equal(
+    response.json.report.markdownBodySha256,
+    reviewAuditMarkdownBodyHash(response.json.audit),
+  );
+  assert.equal(
+    response.json.report.fileSha256,
+    sha256(response.json.markdown),
+  );
+  assert.match(response.json.report.path, /review-audit-v4/);
+  assert.equal(readFileSync(response.json.report.path, 'utf8'), response.json.markdown);
+  assert.doesNotMatch(response.json.markdown, new RegExp(server.token));
+  assert.equal(response.json.rerunHandoff.mode, 'update');
+  assert.equal(response.json.auditRefresh.status, 'current');
+  assert.equal(
+    response.json.auditRefresh.completion,
+    'completed-with-gaps',
+  );
+  assert.ok(response.json.auditRefresh.gapCount > 0);
+  assert.match(
+    response.json.rerunHandoff.prompt,
+    new RegExp(
+      `^Run the ux-guard Agent Skill[\\s\\S]+^${AUDIT_RERUN_CONTEXT_PREFIX}`,
+      'm',
+    ),
+  );
+  const rerunContext = parseAuditRerunPrompt(
+    response.json.rerunHandoff.prompt,
+  );
+  assert.deepEqual(rerunContext, response.json.rerunHandoff.context);
+  assert.equal(rerunContext.repositoryRoot, ctx.root);
+  assert.deepEqual(rerunContext.candidate, {
+    path: ctx.candidatePath,
+    sha256: ctx.candidateSha256,
+  });
+  assert.deepEqual(rerunContext.savedReview, {
+    path: ctx.reviewPath,
+    revision: 1,
+    sha256: ctx.reviewSha256,
+  });
+  assert.deepEqual(rerunContext.inactivePreview, {
+    path: ctx.previewPath,
+    sha256: 'b'.repeat(64),
+  });
+  assert.deepEqual(rerunContext.trustedBase, {
+    ref: 'HEAD',
+    commit: 'a'.repeat(40),
+  });
+  assert.deepEqual(rerunContext.safety, {
+    advisoryOnly: true,
+    activateCatalog: false,
+    changePolicy: false,
+    changeEnforcement: false,
+  });
+  assert.equal(
+    createAuditRerunHandoff(ctx.root, response.json.audit).prompt,
+    response.json.rerunHandoff.prompt,
+    'the same saved audit deterministically produces the same handoff prompt',
+  );
+  assert.doesNotMatch(
+    response.json.rerunHandoff.prompt,
+    new RegExp(server.token),
+  );
+  assert.doesNotMatch(
+    response.json.rerunHandoff.prompt,
+    /https?:\/\/127\.0\.0\.1|#token=/,
+  );
+  assert.match(
+    response.json.rerunHandoff.prompt,
+    /If any value changed, stop and ask me to copy/,
+  );
+  assert.match(
+    response.json.rerunHandoff.prompt,
+    /missing\s+mappings, missing bindings, unobserved evidence, unscored interfaces/,
+  );
+  assert.match(
+    response.json.rerunHandoff.prompt,
+    /policy and enforcement stayed inactive/,
+  );
+  assert.deepEqual(listFiles(ctx.root), before);
+
+  const rejected = await api(server, '/api/audit', {});
+  assert.equal(rejected.status, 405);
+  assert.deepEqual(listFiles(ctx.root), before);
 });
 
 test('closing from the app stops the server and the review command exits cleanly', async () => {
@@ -243,7 +589,8 @@ test('closing from the app stops the server and the review command exits cleanly
   }
   assert.ok(url, output.out + output.err);
   assert.match(output.out, /Bound to 127\.0\.0\.1 only/);
-  assert.match(output.out, /Nothing is approved,\s+adopted, checked in, or enforced from the app/);
+  assert.match(output.out, /Saved Approve decisions are authoritative use-case intent/);
+  assert.match(output.out, /does not activate the\s+catalog, check in files, or enable enforcement/);
   const { port } = new URL(url);
   const token = url.split('#token=')[1];
   const closed = await call({ port: Number(port), token }, {
@@ -254,5 +601,220 @@ test('closing from the app stops the server and the review command exits cleanly
   });
   assert.equal(closed.status, 200);
   assert.equal(await running, 0);
-  assert.match(output.out, /closed\. Saved decisions remain unapproved/);
+  assert.match(output.out, /closed\. Saved approvals remain authoritative; catalog activation is unchanged/);
+});
+
+test('persistent review sessions are private, reusable, port-bound, and rotate only when deleted', () => {
+  const root = reviewRepo();
+  const relativePath = '.runtime/review-session.json';
+  const path = join(root, relativePath);
+  const created = loadOrCreateReviewSession(root, relativePath);
+  assert.match(created.token, /^[0-9a-f]{64}$/);
+  assert.equal(created.port, null);
+  if (process.platform !== 'win32') {
+    assert.equal(statSync(path).mode & 0o777, 0o600);
+  }
+
+  const assigned = persistReviewSessionPort(created, 62510);
+  assert.equal(assigned.port, 62510);
+  const reused = loadOrCreateReviewSession(root, relativePath);
+  assert.equal(reused.token, created.token);
+  assert.equal(reused.port, 62510);
+  assert.throws(
+    () =>
+      loadOrCreateReviewSession(root, relativePath, {
+        requestedPort: 62511,
+      }),
+    /conflicts with persistent review session port 62510/,
+  );
+
+  rmSync(path);
+  const rotated = loadOrCreateReviewSession(root, relativePath, {
+    requestedPort: 62510,
+  });
+  assert.notEqual(rotated.token, created.token);
+  assert.equal(rotated.port, 62510);
+});
+
+test('persistent review sessions reject traversal, symlinks, permissive modes, and invalid schemas', () => {
+  const root = reviewRepo();
+  assert.throws(
+    () => loadOrCreateReviewSession(root, '../review-session.json'),
+    /must stay inside the repository root/,
+  );
+  const linkedDirectoryTarget = join(root, 'linked-directory-target');
+  mkdirSync(linkedDirectoryTarget);
+  symlinkSync(linkedDirectoryTarget, join(root, 'linked-directory'));
+  assert.throws(
+    () =>
+      loadOrCreateReviewSession(
+        root,
+        'linked-directory/review-session.json',
+      ),
+    /directory .* must not be a symbolic link/,
+  );
+
+  const path = join(root, 'session.json');
+  writeFileSync(path, '{}\n', { mode: 0o600 });
+  assert.throws(
+    () => loadOrCreateReviewSession(root, path),
+    /unsupported schema/,
+  );
+
+  writeFileSync(
+    path,
+    `${JSON.stringify({
+      kind: 'ux-guard-review-session',
+      version: 1,
+      token: 'too-short',
+      port: 62510,
+      createdAt: new Date().toISOString(),
+    })}\n`,
+  );
+  assert.throws(
+    () => loadOrCreateReviewSession(root, path),
+    /32 random bytes encoded as 64 lowercase hexadecimal/,
+  );
+
+  writeFileSync(
+    path,
+    `${JSON.stringify({
+      kind: 'ux-guard-review-session',
+      version: 1,
+      token: 'a'.repeat(64),
+      port: 62510,
+      createdAt: new Date().toISOString(),
+    })}\n`,
+  );
+  if (process.platform !== 'win32') {
+    chmodSync(path, 0o644);
+    assert.throws(
+      () => loadOrCreateReviewSession(root, path),
+      /permissions 0600; found 644/,
+    );
+  }
+
+  rmSync(path);
+  const target = join(root, 'target.json');
+  writeFileSync(target, '{}\n', { mode: 0o600 });
+  symlinkSync(target, path);
+  assert.throws(
+    () => loadOrCreateReviewSession(root, path),
+    /must not be a symbolic link/,
+  );
+});
+
+test('one persistent CLI link cold-loads before and after a controlled restart', async () => {
+  const root = prepared(reviewRepo()).root;
+  const sessionFile = join(root, '.runtime/review-session.json');
+  const start = async () => {
+    const output = capture();
+    const running = main(
+      [
+        '--root',
+        root,
+        'review',
+        '--session-file',
+        sessionFile,
+        '--no-open',
+      ],
+      output.io,
+    );
+    let url = null;
+    for (let attempt = 0; attempt < 200 && !url; attempt += 1) {
+      url =
+        /Open (http:\/\/127\.0\.0\.1:\d+\/#token=[0-9a-f]+)/.exec(
+          output.out,
+        )?.[1] ?? null;
+      if (!url) await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    assert.ok(url, output.out + output.err);
+    return { output, running, url };
+  };
+  const stop = async ({ running, url }) => {
+    const parsed = new URL(url);
+    const token = url.split('#token=')[1];
+    const response = await call(
+      { port: Number(parsed.port), token },
+      {
+        method: 'POST',
+        path: '/api/close',
+        headers: {
+          'x-ux-guard-token': token,
+          'content-type': 'application/json',
+        },
+        body: {},
+      },
+    );
+    assert.equal(response.status, 200);
+    assert.equal(await running, 0);
+  };
+
+  const first = await start();
+  const firstUrl = new URL(first.url);
+  const firstToken = first.url.split('#token=')[1];
+  assert.equal(
+    (
+      await call(
+        { port: Number(firstUrl.port), token: firstToken },
+        { path: '/' },
+      )
+    ).status,
+    200,
+  );
+  assert.equal(
+    (
+      await call(
+        { port: Number(firstUrl.port), token: firstToken },
+        {
+          path: '/api/state',
+          headers: { 'x-ux-guard-token': firstToken },
+        },
+      )
+    ).status,
+    200,
+  );
+  if (process.platform !== 'win32') {
+    assert.equal(statSync(sessionFile).mode & 0o777, 0o600);
+  }
+  assert.match(first.output.out, /private, persistent URL/);
+  assert.match(first.output.out, /Delete the\s+session file to rotate/);
+  await stop(first);
+
+  const second = await start();
+  assert.equal(second.url, first.url);
+  const secondUrl = new URL(second.url);
+  const secondToken = second.url.split('#token=')[1];
+  assert.equal(
+    (
+      await call(
+        { port: Number(secondUrl.port), token: secondToken },
+        { path: '/app.js' },
+      )
+    ).status,
+    200,
+  );
+  assert.equal(
+    (
+      await call(
+        { port: Number(secondUrl.port), token: secondToken },
+        {
+          path: '/api/state',
+          headers: { 'x-ux-guard-token': secondToken },
+        },
+      )
+    ).status,
+    200,
+  );
+  await stop(second);
+});
+
+test('review sessions remain ephemeral by default', async () => {
+  const ctx = prepared(reviewRepo());
+  const first = await startReviewServer(ctx);
+  const firstToken = first.token;
+  await first.close();
+  const second = await startReviewServer(ctx);
+  assert.notEqual(second.token, firstToken);
+  await second.close();
 });

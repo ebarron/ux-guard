@@ -16,10 +16,12 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PACKAGE_NAME = '@edjbarron/ux-guard';
-const PACKAGE_VERSION = '0.7.0';
+const PACKAGE_VERSION = '0.8.0';
 const EXPORTS = [
   'authoritative',
   'baselines',
+  'interface-evidence',
+  'interfaces',
   'journey-policy',
   'journeys',
   'observations',
@@ -27,6 +29,7 @@ const EXPORTS = [
   'run-contract',
   'shards',
   'targets',
+  'ui-patterns',
   'visuals',
   'verdicts',
 ];
@@ -203,7 +206,7 @@ try {
   assert.match(installedReviewApp, /Entry points \(optional\)/);
   assert.match(installedReviewApp, /Definition draft/);
   assert.match(installedReviewApp, /Complete this draft/);
-  assert.match(installedReviewApp, /Accept completed use case/);
+  assert.match(installedReviewApp, /Approve completed use case/);
   assert.match(installedReviewApp, /Approve this use case/);
   assert.doesNotMatch(installedReviewApp, /Approve revised proposal/);
   assert.match(installedReviewApp, /Merge this proposal into …/);

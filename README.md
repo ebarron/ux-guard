@@ -42,12 +42,12 @@ CI enforcement decision.
 
 ux-guard turns reviewed intent into a one-way quality ratchet:
 
-1. **Declare intent.** Define the use cases and user flows or journeys that
-   matter, then review applicability, priority, and optional supporting
-   requirements independently for Browser UI, Agentic, and API delivery.
-   Friendly setup, discovery, and review tools keep unsupported assumptions
-   visible. Defining and reviewing intent does not activate it; adoption or
-   promotion, check-in, and CI enforcement are separate explicit decisions.
+1. **Declare intent.** Define and approve the use cases and user flows or
+   journeys that matter. Each approved use case supplies one authoritative
+   intent shared by Browser UI, Agentic, and API. Interface applicability,
+   optional priority, delivery bindings, and supporting requirements refine
+   delivery and audit behavior; they are not separate intent approvals.
+   Catalog activation, check-in, and CI enforcement remain separate decisions.
 2. **Audit each interface.** `check` answers discrete compliance questions.
    `report` and `review audit` keep requirement compliance, quality,
    reviewed-target attainment, regression, evidence status, and score separate
@@ -63,10 +63,9 @@ ux-guard turns reviewed intent into a one-way quality ratchet:
    candidates for separate review. Known debt stays visible and a baseline
    never turns an old defect into acceptable UX.
 
-The current audit interfaces are the CLI and its JSON and Markdown contracts.
-The local GUI reviews use-case definitions; it does not yet present an audit
-dashboard. A future read-only view can consume the same contract without
-changing these semantics.
+The CLI, JSON, Markdown, and local read-only Audit tab consume the same audit
+contract. The GUI reviews use-case definitions and presents the exact saved
+revision's independent Browser UI, Agentic, and API outcomes.
 
 The detailed invariants and state transitions are in the
 [ratchet model](docs/ratchet-model.md).
@@ -100,7 +99,8 @@ so an important use case can be defined before its route or prompt is known.
 Known bindings may be mapped navigation surfaces, direct application routes
 such as `/login`, or assistant prompts. Discovery records only bindings backed
 by repository routes, workflows, or tests; it does not invent them.
-Approval provenance is recorded separately when the catalog is adopted.
+Approval is recorded by the saved per-definition review decision. Catalog
+activation does not repeat that approval.
 
 > Help me define and review ux-guard use cases for this repo. Identify the
 > important user workflows, personas, goals, success outcomes, priority tiers,
@@ -113,9 +113,12 @@ quality and backslide actually matter.
 
 ### 2. Decide which UI patterns are allowed
 
-Review what setup observed: buttons and other controls, their props, component
-and icon libraries, styling, and repeated pattern debt. Frequency is evidence
-of current usage, not proof that a pattern is good.
+Review friendly action intent separately from implementation evidence. The
+review app can consolidate raw `Button` and `ActionIcon` matcher combinations
+into semantic candidates such as **Primary button**, **Inline action**, and
+**Panel toggle**, while keeping every raw matcher and source occurrence
+inspectable. Component props, icon libraries, styling, and repeated debt remain
+evidence. Frequency and a candidate recommendation are not approval.
 
 > Inspect ux-guard's setup findings and `ux-guard/setup-proposal.json`. Show me
 > the observed controls, control props, components, icons, and styling patterns.
@@ -161,6 +164,45 @@ than being reported as success.
 
 ## Daily use
 
+### Update after owner approval
+
+After a save, the top-level **Audit refresh required** banner provides
+**Copy audit rerun prompt**. The success banner repeats that immediate next
+action, while the top-level **Summary** and **Audit** tabs retain compact
+access. Paste the prompt into Cursor or Claude to invoke the bundled `ux-guard`
+Agent Skill in update/rerun mode. The prompt contains a
+`UX_GUARD_AUDIT_RERUN_CONTEXT_V1` JSON line with the exact repository root,
+candidate, saved review, inactive preview, saved revision, hashes, and trusted
+base. It never contains the private review URL or session token.
+
+The skill validates that context before running current repository-local
+discovery and existing product-owned evidence collectors. If the review or
+candidate changed after the prompt was copied, it stops and asks for a fresh
+prompt instead of guessing. If clipboard access is unavailable, the same
+plain-text prompt disclosure opens and receives focus. The raw prompt stays
+collapsed by default and copying does not require expanding it.
+
+The skill brackets a rerun with validated package commands:
+`review rerun-start --base <ref> --format json` writes an advisory
+`in-progress` marker before collectors run, and `review rerun-complete` can
+finalize it only after the saved review still matches its exact starting
+revision and SHA-256, preservation checks pass, and the advisory audit
+succeeds.
+The marker path defaults to `<review-name>.audit-rerun.json`. It binds the
+exact review path, revision, owner-intent digest and SHA-256 to candidate,
+preview, trusted-base, evidence, UI-pattern, visual, and canonical-audit
+identities. Missing mappings, bindings, evidence, or scores produce
+`completed-with-gaps`; failed or interrupted reruns remain `in-progress`.
+The app never infers freshness from timestamps or from merely rendering an
+audit, and the marker has no policy or enforcement effect.
+
+Initial assessment creates the first unapproved discovery candidate when no
+saved owner review exists. Update/rerun starts from an exact saved owner review,
+preserves its decisions and edits, reconciles new surfaces as unresolved,
+reruns only existing bindings, and refreshes advisory candidate/audit output.
+It does not activate catalog policy, baselines, waivers, targets, or
+enforcement.
+
 ### Check current work
 
 > Check my current work with ux-guard. Run the installed local check and, when
@@ -199,8 +241,8 @@ recommendations. `report` requires reviewed journey policy and a configured
 journey report path; until those exist, use `check` and complete the missing
 setup.
 
-A saved partial use-case review can be assessed before adoption without
-changing active policy:
+A saved partial use-case review can be audited before catalog activation
+without changing active policy:
 
 ```sh
 npx ux-guard review audit \
@@ -208,21 +250,90 @@ npx ux-guard review audit \
   --candidate ux-guard/use-case-candidate.json \
   --review ux-guard/use-case-review.json \
   --preview ux-guard/use-case-catalog.preview.yml \
+  --interface-evidence test-results/ux-guard/interfaces/browser-ui.json \
+  --interface-evidence test-results/ux-guard/interfaces/agentic.json \
+  --interface-evidence test-results/ux-guard/interfaces/api.json \
   --format markdown
 ```
 
 `review audit` requires the on-disk preview to match the saved review exactly.
-It labels active policy and the preview separately, scans candidate source
-against trusted catalog/control policy, and reports review readiness, mapping,
-journey evidence, quality, targets, regression, and score-or-not-scored per use
-case. `--journey-report <path>` can select a versioned current evidence file
-without changing configuration. Visual comparison is not reused implicitly;
+A saved Approve decision is authoritative approval of that use-case definition;
+the inactive preview is not a second, lesser approval state. The approved
+definition supplies one shared intent to Browser UI, Agentic, and API. The
+audit then reports each interface's delivery, binding, evidence, and independent
+score or explicit no-score reason. `--journey-report <path>` can select a
+versioned current Browser journey file without changing configuration.
+Repeatable `--interface-evidence <path>` inputs add canonical independent
+Browser UI, Agentic, and API producer evidence. The CLI only reads these
+repository-local files: it does not execute commands from the GUI. Run the
+product-owned evidence producers first, then refresh the Audit tab. Candidate
+provenance is shown in primary UI as **Local audit run**: the outcome is valid
+for review, and reviewed targets can produce a provisional local score, but
+the evidence cannot establish or advance an enforceable ratchet floor until a
+pinned CI producer reproduces it for a reviewed commit or artifact. The exact
+machine value remains `candidate-untrusted` in canonical details. Producer-
+declared and system-discovered mappings are observed implementation bindings,
+not another use-case-intent approval. If no applicable reviewed at-most target
+exists, the audit shows the exact `journeyRef`, metric, operator, blank target
+value, and observed value that require a user choice; it never adopts the
+observation as its own target. Visual
+comparison is not reused implicitly;
 pass `--visual-candidate <path>` only for an explicitly current visual
-manifest. Missing, old-version, or invalid evidence is reported as unknown and
-produces a fail-closed guard recommendation; the audit command itself remains
-read-only and advisory. Compatible local measurements can support diagnostic
-quality and scores, but their guard recommendation remains unknown until a
-pinned-base authoritative runner regenerates them as trusted execution.
+manifest. Missing implementation is reported as not delivered or unbound;
+missing, old-version, or invalid evidence is reported as evidence unavailable
+or not auditable with a next action. These states never make approved intent
+unknown. Compatible successful measurements and reviewed `at-most` targets can
+produce a score regardless of local or CI provenance. CI provenance and a
+reviewed floor are required only for ratchet enforcement; otherwise no number
+or enforceable floor is invented. The audit command remains read-only and
+advisory.
+
+For a define → save → audit loop in one local app, start the review with the
+same explicit trusted base:
+
+```sh
+npx ux-guard review --base origin/main
+```
+
+For a supervised local review whose private URL must survive controlled
+restarts, add an untracked private session file:
+
+```sh
+npx ux-guard review --base origin/main \
+  --session-file /tmp/ux-guard-review-session.json \
+  --watch
+```
+
+The file is created with mode `0600` and reuses the same random token and
+assigned loopback port. `--watch` is an explicit source-development mode: it
+fingerprints the review UI and model source, closes only an older server that
+accepts the same private token, and restarts one child process after a source
+change. The restarted child therefore reloads model modules as well as
+`app.js`, `app.css`, and `index.html`. The default packaged behavior remains an
+immutable startup snapshot. **Close review** ends both the child and watcher;
+it does not restart or delete the session file. Delete the file to rotate the
+link. Without `--session-file`, review sessions remain ephemeral.
+
+The app exposes the exact served fingerprint and process ID in collapsed
+**Build details**. Before handing off a source review, verify that exact
+persistent process and a cold Chrome render:
+
+```sh
+npm run verify:review-source -- \
+  --session-file /tmp/ux-guard-review-session.json \
+  --require-patterns --require-audit
+```
+
+The verifier computes the current source fingerprint, queries the
+token-authenticated `/api/build` response on the session's exact port, fails
+on any mismatch, and only then launches a fresh headless Chrome profile for
+DOM, layout, accessibility, keyboard, and overflow checks.
+
+Its read-only **Audit** tab evaluates only the exact saved revision, marks
+unsaved edits as excluded, and renders Browser UI, Agentic, and API results
+independently from the same JSON contract as `review audit`. It also exposes a
+deterministic local Markdown report path. The tab is not a separate policy
+engine or a general audit dashboard, and recommended exits remain advisory.
 
 ## Review use cases
 
@@ -231,6 +342,11 @@ ask your agent:
 
 > Help me discover and review the important use cases in this repository.
 > Populate every required definition field that repository evidence supports.
+> Write rationale only as durable product-intent justification: why the use
+> case exists distinctly, its scope boundary, persona value, tier, or effect.
+> Do not restate the goal or success outcome, and do not put route visibility,
+> implementation defects, transient diagnostics, or editorial criticism in
+> rationale; preserve those facts in assessmentNotes instead.
 > If a field cannot be supported, mark the item as an incomplete draft, add a
 > focused unresolved question, and never invent a goal. Open ux-guard’s local
 > review experience, explain the proposals and drafts in plain language, and
@@ -247,21 +363,30 @@ npx ux-guard review
 ```
 
 Discovery distinguishes a complete **proposal** from an incomplete **draft**.
-A proposal has every definition field needed for direct acceptance: id/title,
+A proposal has every definition field needed for direct approval: id/title,
 persona, goal, success outcome, tier, and effect. A draft is missing at least
 one of those fields because repository evidence could not support it; it carries
 a focused unresolved question instead of invented content. Owner metadata and
 entry-point bindings do not affect this distinction.
 
+Rationale explains why the use case exists as distinct product intent or where
+its scope ends; it does not restate the goal or success outcome. Discovery
+diagnostics belong in proposal-only assessment notes, which are visible during
+review but never become authoritative definition or catalog content. After a
+draft changes, `ux-guard review refresh` can refresh undecided proposals while
+preserving saved owner decisions and edits.
+
 In the app, a complete proposal offers one **Approve this use case** decision.
-It accepts the complete definition currently shown, including edits. Reset to
+Saving makes that approval authoritative for the complete definition currently
+shown, including edits. Reset to
 the assessment proposal first when that is the definition you want to approve.
 Incomplete drafts lead with **Complete this draft** and field-specific
-guidance; after completion, their distinct action is **Accept completed use
+guidance; after completion, their distinct action is **Approve completed use
 case**. Reject, merge, and split remain available, and merge uses an explicit
-searchable target picker with a movement preview. Saving records only an
-unapproved review. Use cases without entry-point bindings remain in the preview
-with implementation coverage marked unknown.
+searchable target picker with a movement preview. The use-case intent is shared
+by Browser UI, Agentic, and API; optional interface priority is planning
+metadata, not a second intent definition. Missing implementation or bindings
+remain concrete audit findings.
 
 Later, resume with:
 
@@ -272,11 +397,12 @@ Later, resume with:
 > Help me resolve the remaining unmapped workflows and exclusions. Do not
 > approve or activate anything.
 
-Changing the active catalog is a separate owner command, `ux-guard review
-adopt`, which requires a saved, current, conflict-free review and prints who
-approved it. Checking in the catalog and enforcement remain separate
-decisions. The app binds only to `127.0.0.1`, loads no external assets, and
-sends no telemetry. See [use-case review](docs/use-case-review.md) and its
+Changing the active catalog is a separate mechanical command, `ux-guard review
+activate`, which requires the saved, current, conflict-free review and its exact
+preview. It does not ask for a second approval. Checking in the catalog and
+enforcement remain separate decisions. The app binds only to `127.0.0.1`,
+loads no external assets, and sends no telemetry. See
+[use-case review](docs/use-case-review.md) and its
 [design](docs/use-case-review-design.md).
 
 ## Reading a result
@@ -308,7 +434,7 @@ the policy finding.
   acceptable.
 - `report` is advisory. A rendered report can describe a regression or target
   breach and still exit successfully.
-- Merge prevention exists only when the repository adopts a reviewed
+- Merge prevention exists only when the repository activates a reviewed
   enforcement decision and configures the relevant trusted check as required
   in CI.
 
@@ -390,18 +516,20 @@ gives the next safe action instead of reporting success.
 - [CLI reference and advanced maintainer commands](docs/cli-reference.md)
 - [Use-case review](docs/use-case-review.md)
 - [Use-case review design](docs/use-case-review-design.md)
+- [UI-pattern declaration and review](docs/ui-pattern-review.md)
 - [Ratchet model and design invariants](docs/ratchet-model.md)
 - [Scoring and backslide semantics](docs/scoring-and-backslide.md)
-- [Enumerated 183-test catalog and verification commands](docs/test-suite.md)
+- [Enumerated 200-test catalog and verification commands](docs/test-suite.md)
 - [Contributing](CONTRIBUTING.md)
 - [Security policy](SECURITY.md)
 - [Source provenance](PROVENANCE.md)
 - [Changelog](CHANGELOG.md)
 
-The package exposes thirteen explicit module subpaths:
+The package exposes fifteen explicit module subpaths:
 
 - `@edjbarron/ux-guard/authoritative`
 - `@edjbarron/ux-guard/baselines`
+- `@edjbarron/ux-guard/interface-evidence`
 - `@edjbarron/ux-guard/interfaces`
 - `@edjbarron/ux-guard/journey-policy`
 - `@edjbarron/ux-guard/journeys`
@@ -411,12 +539,13 @@ The package exposes thirteen explicit module subpaths:
 - `@edjbarron/ux-guard/run-contract`
 - `@edjbarron/ux-guard/shards`
 - `@edjbarron/ux-guard/targets`
+- `@edjbarron/ux-guard/ui-patterns`
 - `@edjbarron/ux-guard/visuals`
 - `@edjbarron/ux-guard/verdicts`
 
 TypeScript `5.9.3` is an exact runtime dependency. The ux-guard tool version
-metadata remains `0.7.0` until a separately approved release; interface intent
-v2 and owner targets v3 in this source are unreleased contracts.
+metadata is `0.8.0`; interface intent v2 and owner targets v3 are additive
+contracts in this release.
 
 ## Development
 

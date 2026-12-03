@@ -21,6 +21,11 @@ priority, delivery, evidence, quality, targets, score, regression, operational
 floor, and recommendations remain independent. There is no aggregate score and
 one interface cannot compensate for another.
 
+An approved use-case definition supplies one authoritative intent inherited by
+all three interfaces. Interface applicability and optional priority are
+delivery/planning metadata, not separate intent definitions or approvals.
+Unspecified priority does not make intent unknown and does not block audit.
+
 Requirements are optional supporting intent. A use case remains valid with no
 requirements. When declared, each requirement has:
 
@@ -42,14 +47,17 @@ intent explicitly; migration never rewrites an existing saved review. Legacy
 deprecation diagnostic. Targets own measurable metrics; interface intent,
 journey policy, and reviewed bindings own requirements and compliance.
 
-Definitions do not require a human `owner` field. Review provenance belongs to
-the artifact and adoption record.
+Definitions do not require a human `owner` field. Approval provenance belongs
+to the saved per-definition review decision; catalog activation does not repeat
+that approval.
 
 ## Audit each interface
 
 Numerical scores require explicit reviewed targets, an approved formula, and
-compatible successful measurements. Missing prerequisites produce
-`not-scored`, never zero, 100, or a guessed threshold.
+compatible successful measurements. Local candidate provenance does not block
+a provisional score; it blocks only use of that score to establish or advance
+an enforceable floor. Missing targets produce exact target-readiness proposals,
+never zero, 100, or a guessed threshold.
 
 Compliance, quality, target attainment, score, regression, and evidence are
 separate signals:
@@ -59,13 +67,13 @@ separate signals:
 - improvement can pass while still missing a target;
 - requirement noncompliance cannot be offset by another requirement or
   interface;
-- `unknown` and `unbound` remain distinct.
+- requirement-evidence `unknown` and `unbound` remain distinct.
 
-Existing consumers without interface intent see Browser UI, Agentic, and API
-as unknown and unreviewed. That migration state is advisory rather than an
-immediate failure. Once intent is reviewed, missing required or high-priority
-bindings/evidence fails closed; optional phased intent remains visible and
-cannot masquerade as a compliance pass.
+Existing consumers without optional interface metadata still inherit the
+approved use-case intent. Each interface is audited for delivery and binding:
+absent implementation is `not-delivered`, missing binding is `unbound`, and
+missing or incompatible evidence is `evidence-unavailable` or `not-auditable`.
+None of those findings changes approved intent into unreviewed or unknown.
 
 ## Trusted evidence ownership
 
@@ -135,14 +143,14 @@ accepting candidate-authored evidence merely to pass is forbidden.
 
 Definition, review, activation, check-in, trust, and enforcement are distinct.
 Setup, discovery, and review prepare unapproved artifacts; they do not activate
-policy. A saved use-case review remains unapproved until explicit adoption.
-Making an advisory classifier required in CI is another human decision.
+policy. Saving an Approve decision makes the use-case definition authoritative;
+`review activate` separately changes which catalog is active. Making an
+advisory classifier required in CI is another human decision.
 
-The current audit surfaces are the CLI and its JSON and Markdown contracts.
-The local GUI reviews use-case definitions and saved decisions; it does not
-provide an audit dashboard. A future read-only Audit view may render the same
-contract side by side, but must not re-evaluate, approve, adopt, promote, or
-enable enforcement.
+The CLI, JSON, Markdown, and local read-only Audit tab use the same contract.
+The GUI reviews use-case definitions and renders saved interface outcomes side
+by side, but does not re-evaluate in the browser, activate policy, promote
+baselines, or enable enforcement.
 
 The cycle is:
 

@@ -12,11 +12,12 @@ in the [ratchet model](ratchet-model.md).
 Give a person a local way to turn an assessment of a repository into a
 reviewed use-case catalog. ux-guard validates the assessment, keeps unknowns
 visible, and shows the exact catalog diff. It does not invent use cases, and
-it does not treat a saved review as approval to change active policy.
+it does not treat definition approval as permission to activate policy or
+enforcement.
 
 Analysis stays deterministic. TypeScript parsing and the reviewed catalog
 rules decide structure. No model is called. The optional agent explains the
-proposals in plain language and stops before adoption, check-in, and
+proposals in plain language and stops before activation, check-in, and
 enforcement.
 
 ## Compatibility
@@ -33,48 +34,83 @@ from the same completeness rule when read. An explicit status that contradicts
 the fields is rejected rather than trusted.
 
 Files appear only when someone prepares a candidate, saves a review, or runs
-`review adopt`. The active catalog changes only when `review adopt` is run
-with the reviewer, a UTC time, a rationale, and, when a catalog already
-exists, the current file hash.
+`review activate`. The active catalog changes only when `review activate` is
+run against a current, conflict-free saved review and exact preview and, when
+a catalog already exists, the current file hash.
 
-The original review workflow shipped in `0.7.0`. The unreleased interface
-intent and target-v3 contracts preserve its files and saved decisions without
-rewriting them.
+The original review workflow shipped in `0.7.0`. The interface intent and
+target-v3 contracts added in `0.8.0` preserve its files and saved decisions
+without rewriting them.
 
 ## Four artifacts
 
 | Artifact | Default path | Who writes it | What it is |
 | --- | --- | --- | --- |
-| Draft | `ux-guard/use-case-draft.json` | A person or an agent | The assessment. It must not carry repository identity or hashes. |
+| Draft | `ux-guard/use-case-draft.json` | A person or an agent | The assessment. It must not carry repository identity or hashes. Definition `rationale` is durable product intent; proposal-only `assessmentNotes` hold diagnostics. |
 | Candidate | `ux-guard/use-case-candidate.json` | `review prepare` | The validated draft plus identity computed by ux-guard. Always unapproved. Never overwritten. |
-| Review | `ux-guard/use-case-review.json` | Save in the app | Decisions about proposals and mappings. Always unapproved. Revisioned. |
-| Preview | `ux-guard/use-case-catalog.preview.yml` | Save in the app | The catalog that those decisions would produce, marked generated and unapproved. |
+| Review | `ux-guard/use-case-review.json` | Save in the app | Authoritative per-definition decisions and mappings. Revisioned; its legacy envelope remains an inactive-policy marker. |
+| Preview | `ux-guard/use-case-catalog.preview.yml` | Save in the app | The inactive catalog generated from those decisions. Its legacy marker remains for byte compatibility. |
 
-The active catalog stays a separate file. Only `review adopt` writes it.
+The active catalog stays a separate file. Only `review activate` writes it.
 
-A file that claims `approval.status` is `approved`, or that
-`activatesCatalog` is true, is rejected. Approval of the catalog is the
-`review adopt` command, not a field an agent can set.
+`assessmentNotes` are non-authoritative proposal evidence. They retain route
+visibility, implementation defects, transient diagnostics, and editorial
+discovery observations without allowing those facts to become the effective
+definition or catalog. Definition `rationale` instead explains why the use
+case exists distinctly, its scope boundary, persona value, tier, or effect.
+It does not repeat the goal or success outcome.
+
+`review refresh` regenerates assessment content from the draft while retaining
+saved decisions exactly, retaining approved base intent where a decision
+depends on it, and leaving the review revision unchanged. It updates the saved
+candidate hash and inactive preview, refuses to remove any reviewed proposal,
+and does not activate policy.
+
+For compatibility, the envelope still rejects `approval.status: approved` and
+`activatesCatalog: true`; those fields govern activation, not definition
+approval. Saved per-definition `approve` and compatible `revise` actions are
+the authoritative approval records. Activation is not another approval.
 
 ## Read-only audit contract
 
-`review audit` is intentionally between Save and Adopt. It requires the exact
+`review audit` is intentionally between Save and Activate. It requires the exact
 saved review/preview pair and an explicit trusted Git revision. The preview
 catalog is parsed and validated in memory while the active catalog, reviewed
 journey policy, targets, comparison baselines, visual policy, and static
 pattern baseline come from the trusted revision. Candidate source and optional
-versioned journey evidence remain candidate inputs; they cannot replace their
-judge.
+versioned journey evidence remain candidate inputs; they cannot replace
+reviewed targets or an enforceable operational floor.
+
+Independent product-owned producers can supply repeatable canonical
+`ux-guard-interface-evidence` reports for Browser UI, Agentic, and API. The
+orchestrator reads these repository-local artifacts; the loopback GUI never
+executes producer commands. Successful compatible execution always produces an
+audit outcome, and failed execution remains a finding. Producer-declared and
+system-discovered mappings are observed implementation bindings, not a second
+intent-approval ceremony. Evidence provenance is independent: primary UI calls
+`candidate-untrusted` a **Local audit run** and explains on demand that it is
+valid for review and target-backed provisional scoring, but cannot establish or
+advance an enforceable ratchet floor until reproduced by a pinned CI producer
+for a reviewed commit or artifact. Missing explicit target values can block a
+number; local provenance cannot.
+
+Compatible executed evidence that proves a required outcome failed receives a
+non-compensating numerical score of 0 for that use-case × interface lane.
+Missing, incompatible, unexecuted, and genuinely not-applicable evidence stays
+unscored; absence of evidence is never presented as a product failure.
 
 The versioned `ux-guard-review-audit` document keeps definition/mapping
 readiness, source/control compliance, evidence compatibility, quality, target
-attainment, regression, and numerical scoring separate. Every preview use case
-has independent Browser UI, Agentic, and API assessment records. Optional
+attainment, regression, and numerical scoring separate. Every approved use case
+has independent Browser UI, Agentic, and API assessment records inheriting one
+shared intent. Optional
 supporting requirement compliance is a separate, non-compensating signal and
 never manufactures a score. A use case without reviewed journey coverage or
 compatible measurements is `not-evaluated` and `not-scored` with the missing
-prerequisite; catalog acceptance or an entry-point mapping alone never creates
-a UX score.
+prerequisite; definition approval or an entry-point mapping alone never creates
+a UX score. Missing delivery and binding are concrete findings; missing or
+incompatible evidence is evidence unavailable or not auditable, never unknown
+approved intent.
 
 Evidence parser/version failures are data in this read-only report:
 `incompatible` or `invalid`, with a fail-closed recommended guard exit. Unsafe
@@ -84,43 +120,49 @@ the command does not enforce; its `guard.recommendedExit` documents how a
 separately approved trusted CI classifier would treat the same state.
 Configured visual candidates are not assumed current: visual evidence remains
 not evaluated unless the caller supplies an explicit current manifest.
-Compatible local journey evidence remains `candidate-untrusted`. It can support
-diagnostic quality, target, regression, and scoring output, but the guard stays
-fail-closed until immutable-base authoritative regeneration establishes
-trusted execution.
+Compatible local journey evidence remains `candidate-untrusted` in canonical
+provenance and appears as **Local audit run** in primary UI. It can support
+quality, target, regression, and provisional scoring output. The guard stays
+fail-closed for enforcement until immutable-base authoritative regeneration
+establishes trusted execution; that enforceability result does not rewrite the
+audit outcome or suppress a local score.
 
-No audit path writes, approves, adopts, promotes, or changes enforcement.
+No audit path writes repository state, activates policy, promotes evidence, or
+changes enforcement. The local app may write its deterministic Markdown
+rendering under the operating-system temporary directory.
 
-The local app does not yet render this audit contract. A coherent later GUI
-addition is one read-only **Audit** tab backed by the same JSON: an active vs
-preview provenance banner, review and mapping readiness, control findings,
-evidence/quality/target/regression columns, per-use-case score or a named
-missing prerequisite, and the two remediation paths. The tab must not add
-approval, adoption, baseline, target, or enforcement controls and must not
-reimplement evaluation in browser JavaScript.
+The local app renders this contract in one read-only **Audit** tab backed by
+the same JSON: active versus approved-not-active provenance, delivery, binding,
+evidence, quality, target, and regression results, and one independent score or
+named missing prerequisite for each use-case × interface row. Numerical scores
+disclose the canonical formula, aggregation, targets, measurements, and
+evidence references by hover, keyboard focus, and click/tap; Markdown renders
+the same canonical fields. The tab adds no activation, baseline, target, or
+enforcement controls and does not reimplement evaluation in browser JavaScript.
 
-The interface-intent lifecycle is available through non-adopting
+Optional interface metadata is available through non-activating
 `interfaces propose` and `interfaces inspect` artifacts. It supports optional
 stable requirement IDs, explicit interface scope, and generic evidence/rule
 bindings. Legacy catalog requirement strings become deterministic unreviewed
 migration candidates with empty scope and bindings; the saved catalog review
-is not changed. A future intent-review UI may edit this same artifact, but no
-separate requirement evaluator belongs in browser JavaScript.
+is not changed. This metadata never replaces or separately approves the shared
+use-case intent. No separate requirement evaluator belongs in browser
+JavaScript.
 
-## Use-case approval and catalog adoption
+## Use-case approval and catalog activation
 
 In the app, **Approve this use case** is a decision about the complete
 definition currently shown, including edits. Save writes that decision into
-the review file. Reopening the app shows it again. The review file itself
-remains `unapproved`, so saving does not activate the catalog.
+the review file and makes it authoritative for that definition. Reopening the
+app shows it again. The legacy review-envelope `unapproved` value remains only
+as an inactive-catalog compatibility marker.
 
-**Owner approval** is `ux-guard review adopt` in a terminal. That command
-writes the catalog. Its receipt — reviewer, time, rationale, and catalog
-hash — is printed to the terminal, and as JSON with `--format json`. It is
-not written into the catalog or into its own file. Keep the output in the
-commit message or pull request when a durable record is needed.
+`ux-guard review activate` writes the exact saved catalog to the active catalog
+after consistency checks. Its receipt references the saved review revision and
+approved-definition count. It does not collect reviewer, time, rationale, or
+another approval.
 
-Adoption, check-in, and enforcement remain separate decisions. Adoption keeps
+Activation, check-in, and enforcement remain separate decisions. Activation keeps
 the existing catalog `inventory` value, or uses `partial` for a new catalog,
 so enforcement does not change. Configuration, baselines, targets, and
 waivers are not modified.
@@ -129,7 +171,7 @@ waivers are not modified.
 
 Discovered definitions are grouped by the user outcome they serve. A complete
 definition is a **proposal** and can be left undecided, approved, rejected,
-merged into an accepted use case, or split into parts. Its single approval
+merged into an approved use case, or split into parts. Its single approval
 choice applies to the complete definition currently shown. Reset restores the
 assessment proposal; editing or resetting approved content keeps the approval
 choice while automatically selecting the compatible stored action:
@@ -137,9 +179,9 @@ choice while automatically selecting the compatible stored action:
 files using either action load into the same choice. An incomplete definition
 is a **draft**: it cannot be directly approved and instead leads with
 field-specific completion guidance. Once complete, its explicit affirmative
-decision is **Accept completed use case**. Internally that decision uses the
+decision is **Approve completed use case**. Internally that decision uses the
 existing `revise` action, preserving review-file compatibility. Undecided edits
-can be saved or reset and never imply acceptance. The reviewer can also add a
+can be saved or reset and never imply approval. The reviewer can also add a
 use case the assessment missed.
 
 A surface or workflow is mapped to one or more use cases, excluded with its
@@ -149,7 +191,7 @@ unresolved.
 
 Rejecting or splitting a proposal leaves anything mapped to it unresolved
 until it is remapped. A merge contributes the proposal's entry points,
-legacy requirement text, and gaps to an accepted target. Stable scoped
+legacy requirement text, and gaps to an approved target. Stable scoped
 requirements live in the separate interface-intent artifact. A mapped navigation surface
 becomes a `starts` binding on its use cases, including use cases already in the
 active catalog. A manual `{ entry: "route", route: "/path" }` binding represents
@@ -167,11 +209,12 @@ or separator. This narrow form is deterministic and consumer-neutral.
 A use case enters the generated catalog when it has an id and title, persona,
 goal, success outcome, tier, and effect. Tier and effect remain required
 because existing generic policy uses them to classify reviewed scope. `starts`
-is optional: missing entry points produce a nonblocking unknown implementation
-coverage warning, never omission. `owner` is not required and is not shown in
+is optional: missing entry points produce a concrete not-delivered or unbound
+audit finding, never omission. `owner` is not required and is not shown in
 the form. Legacy owner metadata is accepted and preserved in existing
-catalogs and candidates so opening or adopting a review does not perform a
-destructive migration. Approval provenance is recorded by `review adopt`.
+catalogs and candidates so opening or activating a review does not perform a
+destructive migration. Approval provenance is the saved per-definition review
+decision.
 Generated entries pass the same catalog validation as `ux-guard check`.
 
 Completeness is computed from those same definition requirements for every
@@ -186,18 +229,18 @@ incomplete. Discovery similarly records direct routes only when repository
 routes, workflow entry evidence, or tests establish a true user start. Action
 labels and incidental URLs are not starts; unknown bindings stay absent.
 
-An incomplete source cannot use direct approval. Accepting a completed draft
+An incomplete source cannot use direct approval. Approving a completed draft
 or storing an edited complete-proposal approval requires at least one changed
 field and a complete effective definition. The server rejects stale clients
 or hand-authored review payloads that attempt either invalid action. For a
 complete proposal, editing approved content changes stored `approve` to
 `revise`; restoring every field changes it back to `approve`. For an incomplete
-draft, editing an accepted completion still returns it to undecided until the
-reviewer explicitly accepts it again.
+draft, editing an approved completion still returns it to undecided until the
+reviewer explicitly approves it again.
 
 Merge selection is intentionally two-phase. Opening merge changes no decision.
 A searchable picker shows existing entries and complete proposals, but only
-accepted targets can complete the merge. Self, rejected, merged, split, and
+approved targets can complete the merge. Self, rejected, merged, split, and
 incomplete targets are excluded. The preview states which surface/workflow
 mappings, manual and derived entry points, requirements, and gaps move, which
 duplicates collapse, and whether navigation bindings conflict. The engine's
@@ -221,22 +264,21 @@ different candidate are refused rather than applied to a new assessment.
 
 If an assessed file changes, disappears, or the repository's root commits
 differ, the candidate is stale. The app still opens and can save, and
-adoption is blocked until a fresh candidate is prepared. New commits that
+activation is blocked until a fresh candidate is prepared. New commits that
 leave every assessed file unchanged are reported and do not block. Without
 Git history, identity is unverified; assessed file hashes are still checked.
 
 Navigation surfaces found in source but missing from the draft are listed at
 prepare time and appear as unresolved subjects.
 
-## Adoption guards
+## Activation guards
 
-`review adopt` writes the catalog only when all of these hold:
+`review activate` writes the catalog only when all of these hold:
 
 - the review has been saved;
 - the saved preview matches the catalog the saved decisions generate;
 - the candidate is not stale;
 - no blocking issue remains;
-- reviewer, UTC time, and rationale are single-line values;
 - an existing catalog is replaced only when `--replace-catalog-sha256` equals
   the hash of the file about to be replaced.
 
@@ -253,11 +295,19 @@ lost. A preview that ux-guard did not generate is not overwritten.
 
 ## Local app
 
-The server binds to `127.0.0.1` on a free port and serves only its bundled
-page, script, and stylesheet. The session token is in the printed URL
-fragment. The page stores it for the tab and removes it from the address
-bar. API requests must carry that token, a loopback `Host` header, and a
-same-origin JSON body within the size limit. Responses set a restrictive
+The server binds to `127.0.0.1` and serves only its bundled page, script, and
+stylesheet. By default, the port and cryptographically random session token
+are ephemeral. `--session-file <path>` instead creates a private mode-`0600`
+versioned JSON file that owns the 256-bit token and assigned port. The file is
+reused across controlled restarts, rejects traversal, symbolic links, invalid
+schema, foreign ownership, and group/other permissions, and is never read from
+checked-in configuration. Deleting it rotates the link.
+
+The session token is in the printed URL fragment. The page stores it for the
+origin and removes it from the address bar; that cleanup does not mutate or
+invalidate the original private link. API requests must carry that token, a
+loopback `Host` header, and a same-origin JSON body within the size limit.
+Responses set a restrictive
 content security policy and forbid framing, caching, and content sniffing.
 There is no telemetry and no external asset.
 
@@ -265,9 +315,11 @@ The page is a view. Decision rules, validation, coverage totals, and the diff
 run in the ux-guard process. Evaluation writes nothing. Save writes the
 review and the preview. Dirty state is prominent, browser unload and Close
 warn before discarding edits, and a successful save shows the revision, UTC
-timestamp, path, and unapproved status while briefly changing the button to
-`Saved ✓`. Close, or Ctrl+C, stops the server. The browser is not opened when
-`--no-open` is set or `CI` is set.
+timestamp, path, authoritative approved-definition count, and inactive-catalog
+status while briefly changing the button to
+`Saved ✓`. Close, or Ctrl+C, stops the server but leaves an explicitly named
+persistent session file in place so the same link works after restart. The
+browser is not opened when `--no-open` is set or `CI` is set.
 
 Without a candidate, `review` explains what is missing, prints the agent
 prompt, and writes nothing. An explicit `--candidate` path that does not
@@ -280,16 +332,16 @@ the system dark-mode and reduced-motion preferences.
 
 ## Accepted limits
 
-- **Catalog rewrite.** Adoption emits the whole catalog. Comments are not
+- **Catalog rewrite.** Activation emits the whole catalog. Comments are not
   kept, and quoting or wrapping can change. The preview diff shows every
   changed line, and the app warns that comments are dropped.
 - **Existing entries.** A use case already in the catalog can gain `starts`
   from a mapped surface. Its other fields, including legacy `owner` metadata,
   are preserved and are not edited in the app.
-- **Approval receipt.** The adopt receipt is printed, not stored as a file.
+- **Activation receipt.** The activation receipt is printed, not stored as a file.
 - **Working files.** The draft, candidate, review, and preview are ordinary
   repository files. They are written only by prepare or save. Leaving them
-  untracked is safe. The catalog is the file adoption changes.
+  untracked is safe. The catalog is the file activation changes.
 - **Diff details.** A line-ending-only change is not shown. The exact-hash
   replacement has a small window between the hash check and the write.
 - **Browser checks in CI.** The package tests keyboard and labelling behavior

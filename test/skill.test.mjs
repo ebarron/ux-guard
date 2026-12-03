@@ -17,6 +17,8 @@ test('ux-guard skill metadata is concise, valid, and trigger-rich', () => {
   for (const trigger of [
     'set up ux-guard',
     'audit UX',
+    'update or rerun a post-approval audit',
+    'UX_GUARD_AUDIT_RERUN_CONTEXT_V1',
     'explain ux-guard results',
     'regression from main',
     'recommend UX improvements',
@@ -34,7 +36,7 @@ test('ux-guard skill metadata is concise, valid, and trigger-rich', () => {
 test('ux-guard skill preserves approval, evidence, and production-UI guardrails', () => {
   const normalized = source.replace(/\s+/g, ' ');
   for (const guardrail of [
-    'must stop before adoption or promotion',
+    'must stop before activation or promotion',
     'explicit human approval',
     'Never add a waiver or baseline entry merely to make results green',
     'Never describe baseline equality',
@@ -54,11 +56,39 @@ test('ux-guard skill preserves approval, evidence, and production-UI guardrails'
     '`"definitionStatus": "draft"`',
     'focused question',
     'never invent a goal or success',
+    'rationale only for durable product intent',
+    '`assessmentNotes`',
+    '`review refresh` to update undecided proposals',
     'If every definition is incomplete',
     'Never write repository identity or hashes yourself',
     'Do not edit `ux-guard/use-case-review.json`',
-    'Never run `review adopt`',
-    'Saving in the app is not approval',
+    'Never run `review activate`',
+    'Saving an Approve decision is authoritative definition approval',
+    'owner-added use case begins Undecided',
+    'Copy audit rerun prompt',
+    'Audit refresh required',
+    'compact actions remain on',
+    'raw prompt is collapsed by default',
+    'never run `ux-guard update`',
+    'latest authoritative saved owner review',
+    'preserves every saved owner decision and owner-authored edit exactly',
+    'Never choose by file modification time',
+    'unresolved/new',
+    'Global source and UI-pattern discovery remains separate',
+    'executed approved Browser journey',
+    'Never invent a missing journey',
+    'every approved use case has independent Browser UI, Agentic, and API rows',
+    'missing mappings, missing bindings',
+    'unobserved evidence',
+    'unscored interfaces',
+    'idempotent and safe after partial progress',
+    'review rerun-start',
+    'review rerun-complete',
+    'never hand-author the marker JSON',
+    'completed-with-gaps',
+    'must leave the marker `in-progress`',
+    'do not infer freshness from timestamps',
+    'policy, baselines, waivers, targets, release state, product code, and enforcement stayed advisory and inactive',
   ]) {
     assert.match(normalized, new RegExp(guardrail, 'i'));
   }
@@ -80,6 +110,8 @@ test('ux-guard skill preserves approval, evidence, and production-UI guardrails'
     'Check my current work with ux-guard',
     "Compare this change with origin/main using ux-guard's trusted-base mode",
     'fix the actionable UI issues without weakening policy',
+    '/ux-guard update',
+    'Update/rerun the ux-guard audit from the latest authoritative saved owner review',
   ]) {
     assert.match(source, new RegExp(prompt.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   }

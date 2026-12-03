@@ -23,16 +23,31 @@ baselines from the resolved `origin/main` commit while evaluating candidate
 source and evidence. A candidate cannot replace those reviewed inputs with
 more favorable policy or baselines.
 
+The review-audit interface lanes may additionally use the configured
+working-tree owner-target artifact after its canonical hash, reviewed approval,
+and trusted-policy digest validate. That artifact is identified in each score
+breakdown and can produce only a provisional local score. Target attainment,
+regression comparison, trusted operational floors, and enforcement eligibility
+continue to use immutable trusted-base inputs.
+
 ## How scores are created
 
-Numerical scores require explicit, reviewed, product-owned metric targets.
-Historical baselines do not produce scores. Only an `at-most` target has an
-approved numerical formula:
+Numerical metric scores require explicit, reviewed, product-owned metric
+targets and compatible successful measurements. A compatible executed journey
+that proves a required outcome failed is independently scored 0 even when no
+metric target applies; missing, incompatible, unexecuted, and genuinely
+not-applicable evidence remains unscored. Evidence provenance is independent:
+`candidate-untrusted` local evidence can produce a provisional score, while a
+pinned CI run and reviewed floor are required only to establish or advance an
+enforceable ratchet. Historical baselines do not produce scores. Only an
+`at-most` target has an approved numerical formula:
 
 - If `actual <= target`, the metric score is 100.
 - If `actual > target`, the score is
   `round(100 * target / actual)`.
 - If a zero target is breached, the score is 0.
+- If compatible executed evidence proves a required journey outcome failed,
+  the journey and its use-case × interface lane score 0.
 
 For example, if a workflow should edit at most 3 fields and actually edits 4,
 its metric score is `round(100 * 3 / 4)`, or 75. That score means the reviewed
@@ -44,12 +59,27 @@ The aggregation is deliberately non-compensating:
 - A journey score is the minimum of its scoreable configured metric scores.
 - A use-case × delivery-interface score is the minimum of its scored required
   journey target scores.
-- A missing, unexecutable, unsuccessful, or unmeasured journey is not scored.
+- A failed executed journey scores 0 and cannot be compensated by successful
+  metrics or sibling journeys.
+- A missing, incompatible, unexecutable, skipped, infrastructure-error,
+  unmeasured, or genuinely not-applicable journey is not scored.
 - An `at-least` or `exactly` target is evaluated for attainment but is not
   numerically scored.
 - Partial score coverage stays `partially-scored`; absent coverage stays
   `not-scored`.
 - There is no product-wide scalar score.
+
+The scoring unit is one approved use case × one delivery interface. Browser UI,
+Agentic, and API are never blended and cannot compensate for one another.
+Whenever a number is rendered, the UI's adjacent disclosure opens by hover,
+keyboard focus, or click/tap and shows only canonical fields that exist:
+scoring contract/version, minimum aggregation, formula, target basis/hash,
+journey evidence references, measured values, targets, metric scores, and
+reasons. Canonical Markdown prints the same breakdown. If those fields cannot
+support a number, the result gives an explicit no-score reason and next action.
+When the formula exists but no applicable threshold does, score readiness shows
+the exact `journeyRef`, metric, `at-most` operator, blank `value`, and observed
+value that require a user choice. Observations are never adopted as targets.
 
 Optional supporting requirements are not numerical targets. Their independent
 `compliant`, `noncompliant`, `unknown`, `unbound`, or `not-specified` result
@@ -96,8 +126,8 @@ wrapper with an explicit reviewed failure policy.
 
 ## Prepared trusted check-in guard
 
-`review audit` exposes a non-activating `guard.recommendedExit` for the saved
-unapproved preview. A check-in guard should use the same meanings only after a
+`review audit` exposes a non-activating `guard.recommendedExit` for approved
+definitions in the saved inactive preview. A check-in guard should use the same meanings only after a
 separate enforcement review:
 
 - exit 0: trusted execution completed and no confirmed regression applies;

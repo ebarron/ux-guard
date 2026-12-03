@@ -1,9 +1,15 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { main } from '../lib/cli.mjs';
+import {
+  createUiPatternVisualManifest,
+  finalizeUiPatternReview,
+  serializeUiPatternArtifact,
+} from '../lib/ui-patterns.mjs';
 import { createJourneyPolicy } from '../lib/journey-policy.mjs';
 import { createJourneyRecorder, createJourneyReport } from '../lib/journeys.mjs';
 import {
@@ -109,6 +115,198 @@ test('growth fails the scan and update refuses it without explicit acceptance', 
   assert.equal((await run(root, 'patterns', 'update')).code, 1);
   assert.equal((await run(root, 'patterns', 'update', '--accept-growth')).code, 0);
   assert.equal((await run(root, 'patterns', 'scan')).code, 0);
+});
+
+test('patterns prepare-review creates finite inactive artifacts and never overwrites', async () => {
+  const root = repo();
+  await run(root, 'patterns', 'init');
+  const prepared = await run(
+    root,
+    'patterns',
+    'prepare-review',
+    '--format',
+    'json',
+  );
+  assert.equal(prepared.code, 0);
+  const summary = JSON.parse(prepared.out).uiPatterns;
+  assert.ok(summary.files > 0);
+  assert.ok(summary.patterns >= summary.debtPatterns);
+  assert.equal(summary.paths.review, 'ux-guard/ui-pattern-review.json');
+  const candidatePath = join(root, summary.paths.candidate);
+  const reviewPath = join(root, summary.paths.review);
+  const previewPath = join(root, summary.paths.preview);
+  const before = [candidatePath, reviewPath, previewPath].map((path) =>
+    readFileSync(path, 'utf8'),
+  );
+  const candidate = JSON.parse(before[0]);
+  const review = JSON.parse(before[1]);
+  const preview = JSON.parse(before[2]);
+  assert.equal(candidate.approval.activatesPolicy, false);
+  assert.equal(review.revision, 0);
+  assert.deepEqual(review.decisions, {});
+  assert.equal(preview.approval.activatesEnforcement, false);
+  assert.equal((await run(root, 'patterns', 'prepare-review')).code, 2);
+  assert.deepEqual(
+    [candidatePath, reviewPath, previewPath].map((path) =>
+      readFileSync(path, 'utf8'),
+    ),
+    before,
+  );
+});
+
+test('patterns migrate-semantic-review preserves stable raw decisions and unrelated review bytes', async () => {
+  const rawConfig = config();
+  rawConfig.patterns.components = {
+    module: '@example/ui',
+    names: ['Button', 'ActionIcon'],
+    props: ['size', 'variant'],
+  };
+  const root = repo({
+    '.uxguard.json': rawConfig,
+    'src/Page.tsx':
+      `import { Button, ActionIcon } from '@example/ui';\n` +
+      `export function Page() { return <><Button variant="filled">Create</Button>` +
+      `<ActionIcon size="sm" variant="outline" aria-label="Edit" /></>; }\n`,
+    'ux/review/use-case-review.json': '{"revision":4,"preserve":"exact"}\n',
+  });
+  await run(root, 'patterns', 'init');
+  await run(root, 'patterns', 'prepare-review');
+  const candidatePath = join(root, 'ux-guard/ui-pattern-candidate.json');
+  const reviewPath = join(root, 'ux-guard/ui-pattern-review.json');
+  const candidate = JSON.parse(readFileSync(candidatePath, 'utf8'));
+  const review = JSON.parse(readFileSync(reviewPath, 'utf8'));
+  const rawPattern = candidate.patterns.find(
+    ({ matcher }) => matcher.kind === 'component-props',
+  );
+  review.decisions[rawPattern.id] = {
+    status: 'approved',
+    rationale: 'Preserve this raw decision.',
+    allowedContexts: ['Legacy context'],
+  };
+  writeFileSync(
+    reviewPath,
+    serializeUiPatternArtifact(
+      finalizeUiPatternReview(review, candidate),
+    ),
+  );
+  const unrelatedPath = join(root, 'ux/review/use-case-review.json');
+  const unrelatedBefore = readFileSync(unrelatedPath, 'utf8');
+
+  rawConfig.patterns.components.evidenceProps = ['color', 'component'];
+  rawConfig.patterns.semantic = { profile: 'action-buttons-v1' };
+  writeFileSync(
+    join(root, '.uxguard.json'),
+    `${JSON.stringify(rawConfig, null, 2)}\n`,
+  );
+  const migrated = await run(
+    root,
+    'patterns',
+    'migrate-semantic-review',
+  );
+  assert.equal(migrated.code, 0, migrated.err);
+  assert.match(migrated.out, /10 semantic candidates/);
+  assert.match(migrated.out, /policy and enforcement remain inactive/);
+  const nextCandidate = JSON.parse(readFileSync(candidatePath, 'utf8'));
+  const nextReview = JSON.parse(readFileSync(reviewPath, 'utf8'));
+  assert.equal(
+    nextCandidate.source.configuration.sha256,
+    createHash('sha256')
+      .update(readFileSync(join(root, '.uxguard.json')))
+      .digest('hex'),
+  );
+  assert.equal(nextCandidate.implementationVariants.length, 2);
+  assert.equal(
+    nextCandidate.patterns.filter(
+      ({ patternType }) => patternType === 'semantic-pattern',
+    ).length,
+    10,
+  );
+  assert.deepEqual(
+    nextReview.legacyImplementationDecisions[rawPattern.id],
+    review.decisions[rawPattern.id],
+  );
+  assert.deepEqual(nextReview.decisions, {});
+  assert.equal(nextReview.revision, 0);
+  assert.equal(readFileSync(unrelatedPath, 'utf8'), unrelatedBefore);
+  assert.equal(
+    JSON.parse(
+      readFileSync(
+        join(root, 'ux-guard/ui-pattern-catalog.preview.json'),
+        'utf8',
+      ),
+    ).approval.activatesEnforcement,
+    false,
+  );
+});
+
+test('patterns attach-visuals preserves review intent and rejects modified image bytes', async () => {
+  const root = repo();
+  await run(root, 'patterns', 'init');
+  await run(root, 'patterns', 'prepare-review');
+  const candidatePath = join(root, 'ux-guard/ui-pattern-candidate.json');
+  const reviewPath = join(root, 'ux-guard/ui-pattern-review.json');
+  const candidateBefore = JSON.parse(readFileSync(candidatePath, 'utf8'));
+  const reviewBefore = readFileSync(reviewPath, 'utf8');
+  const pattern = candidateBefore.patterns.find(
+    ({ category }) => category === 'controls-components',
+  );
+  const bytes = Buffer.from('assessment image');
+  const assetPath =
+    'ux-guard/evidence/ui-patterns/assets/button.png';
+  mkdirSync(join(root, 'ux-guard/evidence/ui-patterns/assets'), {
+    recursive: true,
+  });
+  writeFileSync(join(root, assetPath), bytes);
+  const manifest = createUiPatternVisualManifest({
+    source: { producer: 'test' },
+    patterns: [
+      {
+        patternId: pattern.id,
+        status: 'available',
+        reason: null,
+        contextReason: null,
+        assets: [
+          {
+            id: 'button-normal',
+            kind: 'specimen',
+            path: assetPath,
+            sha256:
+              `sha256:${createHash('sha256').update(bytes).digest('hex')}`,
+            mediaType: 'image/png',
+            width: 10,
+            height: 10,
+            alt: 'Product-themed Button specimen.',
+            state: 'normal',
+            variantLabel: 'Button normal',
+            source: { type: 'test' },
+          },
+        ],
+      },
+    ],
+  });
+  writeFileSync(
+    join(root, 'ux-guard/evidence/ui-patterns/manifest.json'),
+    serializeUiPatternArtifact(manifest),
+  );
+  const attached = await run(root, 'patterns', 'attach-visuals');
+  assert.equal(attached.code, 0);
+  assert.equal(readFileSync(reviewPath, 'utf8'), reviewBefore);
+  const candidateAfter = JSON.parse(readFileSync(candidatePath, 'utf8'));
+  assert.equal(
+    candidateAfter.canonicalHash,
+    candidateBefore.canonicalHash,
+  );
+  assert.equal(
+    candidateAfter.patterns.find(({ id }) => id === pattern.id)
+      .visualEvidence.assets[0].id,
+    'button-normal',
+  );
+
+  writeFileSync(join(root, assetPath), 'modified');
+  const rejected = await run(root, 'patterns', 'attach-visuals');
+  assert.equal(rejected.code, 2);
+  assert.match(rejected.err, /does not match its manifest SHA-256/);
+  assert.equal(readFileSync(reviewPath, 'utf8'), reviewBefore);
 });
 
 test('check JSON is one deterministic document with explicit result and exit semantics', async () => {

@@ -4,6 +4,7 @@ import {
   TARGET_ATTAINMENT_SCHEMA,
   compareTargetAttainment,
   evaluateTargetAttainment,
+  validateOwnerTargets,
   validateTargetAttainment,
 } from '../lib/targets.mjs';
 import {
@@ -186,6 +187,22 @@ test('unexecutable and unmeasured target journeys are not scored', () => {
   );
   assert.equal(score.status, 'not-scored');
   assert.equal(score.score, null);
+});
+
+test('interface journeys may target producer-specific observed metrics', () => {
+  const targets = ownerTargets(policy(), {
+    metrics: [
+      {
+        journeyRef:
+          'journey.create-record.agentic.console-mcp-tools',
+        metric: 'toolCalls',
+        operator: 'at-most',
+        value: 5,
+      },
+    ],
+  });
+  assert.doesNotThrow(() => validateOwnerTargets(targets));
+  assert.equal(targets.metrics[0].metric, 'toolCalls');
 });
 
 test('target ratchet compares direction from the immutable operational floor', () => {

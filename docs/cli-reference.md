@@ -67,25 +67,81 @@ safety model.
 
 - `review` starts the app on `127.0.0.1`. Without a candidate, it explains
   what is missing, prints an agent prompt, and writes nothing.
+- `review --session-file <path>` creates or reuses a private mode-`0600`
+  session file containing the random token and assigned loopback port, so the
+  exact private URL survives controlled process restarts. Relative paths stay
+  inside the repository; absolute private temporary paths are supported.
+  Delete the file to rotate the link. Without this option, token and port
+  behavior remains ephemeral.
+- `review --watch --session-file <path>` is source-development mode. A
+  supervisor fingerprints all review UI and model modules and restarts one
+  child process when that source changes, preserving the fixed token and port.
+  Startup cleanup closes only a prior server that accepts the same private
+  token. **Close review** intentionally ends the child and supervisor without
+  a restart loop. Packaged/default mode keeps its immutable startup snapshot.
+  The collapsed **Build details** disclosure identifies the served
+  fingerprint, mode, and process.
+- `npm run verify:review-source -- --session-file <path>` compares current
+  source with the authenticated build from that exact port before opening a
+  cold Chrome profile. Add `--require-patterns`, `--require-audit`, and
+  repeatable `--expect-text <text>` for handoff-specific DOM checks.
+  `--route <hash-parameters>` opens a specific review item; pair it with
+  `--expect-rationale <text>` and repeatable
+  `--expect-assessment-note <text>` to verify definition intent and
+  non-authoritative evidence independently.
 - `review --format json` reports review status without starting the app.
 - `review prepare` validates `ux-guard/use-case-draft.json` and writes an
   unapproved, identity-stamped candidate without overwriting.
+- `review refresh` refreshes assessment proposals from the draft while
+  preserving saved owner decisions, owner-authored definition intent, and the
+  review revision. It updates only the inactive candidate reference and
+  preview; it refuses to remove a reviewed proposal.
 - `review audit --base <ref> --format json|markdown` evaluates the exact saved
-  preview against trusted policy without adopting it. `--journey-report
+  preview against trusted policy without activating it. Saved Approve decisions
+  are authoritative shared use-case intent. `--journey-report
   <path>` selects versioned current evidence while leaving configuration
-  unchanged. `--visual-candidate <path>` opts into an explicitly current visual
+  unchanged. Repeatable `--interface-evidence <path>` inputs select canonical
+  Browser UI, Agentic, and API producer evidence. The CLI and loopback app read
+  these repository-local artifacts but do not execute producer commands.
+  Successful local runs produce audit outcomes, failed local runs remain
+  findings, and reviewed targets can produce provisional local scores.
+  Producer-declared bindings are observed implementation evidence rather than
+  another intent approval. Canonical `candidate-untrusted` provenance means the
+  run cannot establish an enforceable ratchet floor until reproduced by pinned
+  CI; it does not suppress outcomes or scores. `--visual-candidate <path>` opts into an explicitly current visual
   manifest; historical configured visual candidates are not reused implicitly.
-  The output separates active and preview state, readiness,
-  source/control findings, evidence compatibility, quality, targets,
-  regression, and per-use-case score-or-not-scored.
-- `review adopt` writes the active catalog after explicit owner approval. It
-  requires `--reviewer`, `--reviewed-at`, `--rationale`, a saved, current,
-  conflict-free review, and `--replace-catalog-sha256` when a catalog exists.
+  The output separates active and approved-not-active state, delivery, binding,
+  evidence compatibility, quality, targets, regression, and independent
+  per-use-case × interface score-or-explicit-no-score status.
+- `review rerun-start --base <ref> --format json` writes the validated
+  advisory rerun marker as `in-progress` before prompt-driven collectors run.
+  The default path is derived from the review path as
+  `<review-name>.audit-rerun.json`; `--rerun-marker <path>` overrides it.
+- `review rerun-complete --base <ref> --format json` requires the existing
+  in-progress marker, verifies the saved review still has the exact starting
+  revision and SHA-256, verifies unchanged owner intent and exact current
+  candidate/preview/trusted-base/evidence/audit identities, and writes
+  `completed` or `completed-with-gaps`. Pass the same `--journey-report`,
+  repeatable `--interface-evidence`, and `--visual-candidate` inputs used for
+  the final audit. Infrastructure failure or changed owner intent refuses
+  completion. The marker is canonical, advisory-only, idempotent for the same
+  run, and has no catalog, policy, baseline, target, waiver, or enforcement
+  effect.
+- `review activate` writes the active catalog from a saved, current,
+  conflict-free review and exact preview. It does not collect a second
+  approval. `--replace-catalog-sha256` is required when a catalog exists.
 
 Saving in the app writes only `ux-guard/use-case-review.json` and
-`ux-guard/use-case-catalog.preview.yml`, both unapproved. No review command
+`ux-guard/use-case-catalog.preview.yml`. The legacy inactive envelope remains
+for compatibility; saved per-definition approvals are authoritative. No review command
 changes configuration, baselines, targets, waivers, inventory, or
 enforcement.
+
+When a UI-pattern candidate exists, the app also has a separate **UI patterns**
+tab. Its dedicated save action writes only
+`ux-guard/ui-pattern-review.json` and the inactive
+`ux-guard/ui-pattern-catalog.preview.json`; it never rewrites the use-case
+review. See [UI-pattern declaration and review](ui-pattern-review.md).
 
 ### `interfaces`
 
@@ -106,9 +162,11 @@ as 1, 2, or 3; applying
 that recommendation in CI requires a separate reviewed enforcement decision.
 Malformed trusted policy, unsafe inputs, a missing base, or a stale preview
 match exit 2.
-Compatible local journey evidence remains candidate-untrusted: it can render
-diagnostic quality and scores, but its check-in recommendation stays at exit 2
-until pinned-base authoritative regeneration establishes trusted execution.
+Compatible local journey evidence remains `candidate-untrusted` in canonical
+details and appears as **Local audit run** in primary UI. It can render quality
+and target-backed provisional scores, while its enforcement recommendation
+stays at exit 2 until pinned-base authoritative regeneration establishes
+trusted execution.
 
 ### Trusted-base comparisons
 
@@ -135,9 +193,11 @@ target of at most 3 edited fields with an actual value of 4 scores 75. Score 75
 describes target performance, not the independent quality verdict.
 
 A journey uses its weakest scoreable configured metric. A use case uses the
-minimum across its scored required journeys. Missing, unexecutable, or
-unmeasured evidence is not scored and stays partial or not-scored. ux-guard
-does not emit a product-wide scalar.
+minimum across its scored required journeys. Compatible executed evidence that
+proves a required journey outcome failed scores 0 and cannot be compensated.
+Missing, incompatible, unexecutable, skipped, infrastructure-error,
+unmeasured, or genuinely not-applicable evidence is not scored and stays
+partial or not-scored. ux-guard does not emit a product-wide scalar.
 
 ### How backslide is detected and enforced
 
@@ -167,6 +227,18 @@ reviewed policy. They are not required for first results.
   or the supporting review file written by `setup`. It requires recorded human
   review and creates policy plus a freshly generated pattern baseline without
   overwriting either.
+- `patterns prepare-review` scans configured UI source and creates a finite
+  no-overwrite candidate, separate pattern review, and inactive catalog
+  preview. Existing historical baseline debt is inherited only to its exact
+  per-file limits; newly discovered patterns remain candidates.
+- `patterns migrate-semantic-review` upgrades a raw matcher review or refreshes
+  an existing semantic review. It refuses raw matcher loss without a
+  provenance-linked alias, preserves semantic stable-ID and prior raw
+  decisions, retains compatible visual evidence, and leaves policy and
+  enforcement inactive.
+- `patterns attach-visuals` validates the consumer-owned UI-pattern visual
+  manifest and hash-bound images, then refreshes generated candidate/preview
+  evidence without changing the authoritative pattern review or its decisions.
 - `patterns init`, `patterns scan`, and `patterns update` manage the pattern
   snapshot. Growth requires `--accept-growth`.
 - `baseline propose`, `baseline inspect`, `baseline diff`, and `baseline
