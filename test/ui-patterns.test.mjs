@@ -322,7 +322,7 @@ test('approved-use-case relevance requires qualified runtime Browser context', (
       useCaseId: 'review-dashboard',
       journeyId: 'review-dashboard-default',
       variantId: 'default',
-      executionStatus: 'observed',
+      executionStatus: 'successful',
       route: '/dashboard',
       runtime: { component: 'Button', text: 'Review' },
     },
@@ -385,6 +385,122 @@ test('approved-use-case relevance requires qualified runtime Browser context', (
   });
   assert.equal(notApproved.byPattern[target.id].status, 'not-seen');
   assert.equal(notApproved.counts.seen, 0);
+});
+
+test('semantic relevance aggregates every classified supporting variant and enforces row ancestry', () => {
+  const usage = (component, props, line, text = []) => ({
+    component,
+    props,
+    evidence: { props: {}, text },
+    occurrence: {
+      id: `component:${component}:src/Runtime.tsx:${line}:1`,
+      conditionalMemberships: 1,
+    },
+    file: 'src/Runtime.tsx',
+    line,
+    column: 1,
+  });
+  const candidate = createUiPatternCandidate({
+    scan: {
+      files: ['src/Runtime.tsx'],
+      componentUsages: [
+        usage('Button', { variant: 'filled' }, 1, ['Create']),
+        usage('Button', { size: 'sm', variant: 'filled' }, 2, ['Save']),
+        usage('ActionIcon', { size: 'sm', variant: 'outline' }, 3),
+      ],
+      occurrences: [],
+    },
+    config: {
+      patterns: {
+        components: { module: '@generic/ui' },
+        semantic: { profile: 'action-buttons-v1' },
+      },
+    },
+    baseline: { debt: {} },
+    source: {},
+  });
+  const mergePrimary = candidate.implementationVariants.find(
+    ({ matcher }) =>
+      matcher.component === 'Button' && matcher.props.size === 'sm',
+  );
+  const rowVariant = candidate.implementationVariants.find(
+    ({ matcher }) => matcher.component === 'ActionIcon',
+  );
+  const context = ({
+    id,
+    semanticPatternId,
+    ancestry,
+  }) => ({
+    id,
+    kind: 'context',
+    path: `evidence/${id}.png`,
+    sha256:
+      `sha256:${(id === 'merge-primary' ? 'a' : 'b').repeat(64)}`,
+    mediaType: 'image/png',
+    width: 100,
+    height: 40,
+    alt: id,
+    state: 'journey-visible',
+    variantLabel: id,
+    source: {
+      type: 'executed-browser-journey-context',
+      interfaceId: 'browser-ui',
+      useCaseId: 'create-record',
+      journeyId: 'default',
+      variantId: 'default',
+      executionStatus: 'successful',
+      semanticPatternId,
+      semanticClassification: 'classified',
+      runtime: { ancestry },
+    },
+  });
+  const manifest = createUiPatternVisualManifest({
+    source: {},
+    patterns: [
+      {
+        patternId: mergePrimary.id,
+        status: 'available',
+        reason: null,
+        contextReason: null,
+        assets: [
+          context({
+            id: 'merge-primary',
+            semanticPatternId: semanticPatternId('primary-action'),
+            ancestry: {},
+          }),
+        ],
+      },
+      {
+        patternId: rowVariant.id,
+        status: 'available',
+        reason: null,
+        contextReason: null,
+        assets: [
+          context({
+            id: 'row-without-ancestry',
+            semanticPatternId: semanticPatternId('dense-row-icon-action'),
+            ancestry: { row: false, list: false, table: false },
+          }),
+        ],
+      },
+    ],
+  });
+  const withVisuals = applyUiPatternVisualManifest(candidate, manifest, {
+    path: 'evidence/manifest.json',
+    sha256: `sha256:${'c'.repeat(64)}`,
+  });
+  const relevance = uiPatternUseCaseRelevance(withVisuals, {
+    approvedUseCases: [{ id: 'create-record', title: 'Create a record' }],
+  });
+  assert.equal(
+    relevance.byPattern[semanticPatternId('primary-action')].status,
+    'seen',
+  );
+  assert.equal(
+    relevance.byPattern[semanticPatternId('dense-row-icon-action')].status,
+    'not-seen',
+  );
+  assert.equal(relevance.byPattern[rowVariant.id].status, 'seen');
 });
 
 test('visual manifests reject unsafe paths, malformed hashes, crops, and duplicate assets', () => {
@@ -786,12 +902,79 @@ test('design-system profile emits source-backed typography and table candidates 
     ({ id }) => id === 'typography',
   );
   assert.equal(navigation.status, 'evidence-gap');
-  assert.match(navigation.gap, /native element\/CSS navigation/);
+  assert.match(navigation.gap, /component, adapter, or native navigation/);
   assert.equal(typography.candidateCount, 2);
-  assert.match(typography.limitation, /font-family assets are not scanned/);
+  assert.match(typography.limitation, /explicitly discovered theme\/CSS font-family token/);
   assert.equal(candidate.membershipAccounting.complete, true);
   assert.equal(candidate.membershipAccounting.rawMatcherMemberships, 5);
   assert.equal(candidate.membershipAccounting.classifiedSemanticMemberships, 5);
+});
+
+test('expanded design-system families classify deterministic source-backed fixtures without treating frequency as canonical', () => {
+  const components = [
+    'ThemeFontToken', 'Menu', 'EmptyState', 'NativeLink', 'Tabs',
+    'Pagination', 'Stepper', 'TextInput', 'NumberInput', 'PasswordInput',
+    'Select', 'MultiSelect', 'Checkbox', 'Modal', 'Notification', 'Loader',
+    'Badge', 'Tooltip', 'Stack', 'Group', 'Grid', 'Paper', 'Center',
+    'AppShell', 'Divider',
+  ];
+  const candidate = createUiPatternCandidate({
+    scan: {
+      files: ['src/Expanded.tsx'],
+      componentUsages: components.map((component, index) => ({
+        component,
+        props: {},
+        evidence: {
+          props: {},
+          text:
+            component === 'Menu'
+              ? ['Download report', 'Download CSV']
+              : [],
+        },
+        occurrence: {
+          id: `component:${component}:src/Expanded.tsx:${index + 1}:1`,
+          conditionalMemberships: 1,
+        },
+        file: 'src/Expanded.tsx',
+        line: index + 1,
+        column: 1,
+      })),
+      occurrences: [],
+    },
+    config: {
+      patterns: {
+        components: { module: '@generic/ui' },
+        semantic: { profile: 'design-system-v1' },
+      },
+    },
+    baseline: { debt: {} },
+    source: {},
+  });
+  const familyCounts = Object.fromEntries(
+    candidate.semanticCoverage.families.map(({ id, candidateCount }) => [
+      id,
+      candidateCount,
+    ]),
+  );
+  assert.deepEqual(familyCounts, {
+    actions: 10,
+    navigation: 4,
+    typography: 1,
+    'data-display': 2,
+    'inputs-forms': 6,
+    'feedback-overlays': 5,
+    'layout-spacing': 7,
+  });
+  const reportMenu = candidate.patterns.find(
+    ({ id }) => id === semanticPatternId('report-data-menu'),
+  );
+  assert.equal(reportMenu.usages.count, 1);
+  assert.ok(
+    reportMenu.implementationVariants.every(
+      ({ relationship }) => relationship !== 'canonical',
+    ),
+  );
+  assert.equal(candidate.membershipAccounting.complete, true);
 });
 
 test('literal red risk navigation remains unresolved instead of silently destructive', () => {

@@ -186,6 +186,76 @@ test('infrastructure failure cannot finalize and leaves the marker in progress',
   );
 });
 
+test('pattern context coverage and manifest provenance bind completion and unsupported collection blocks it', (t) => {
+  const { ctx, markerPath, audit } = setup(t);
+  const withPatterns = structuredClone(audit);
+  withPatterns.controls.audit.reviewedCatalog = {
+    candidate: {
+      canonicalHash: `sha256:${'a'.repeat(64)}`,
+      visualManifest: {
+        path: 'evidence/patterns.json',
+        sha256: `sha256:${'b'.repeat(64)}`,
+      },
+      contextCoverage: {
+        version: 1,
+        journeys: [
+          {
+            useCaseId: 'review-dashboard',
+            journeyId: 'default',
+            variantId: 'default',
+            status: 'observed-empty',
+          },
+        ],
+      },
+    },
+  };
+  startReviewRerun({
+    root: ctx.root,
+    markerPath,
+    audit: withPatterns,
+    review: ctx.review,
+  });
+  completeReviewRerun({
+    root: ctx.root,
+    markerPath,
+    audit: withPatterns,
+    review: ctx.review,
+  });
+
+  const staleManifest = structuredClone(withPatterns);
+  staleManifest.controls.audit.reviewedCatalog.candidate.visualManifest.sha256 =
+    `sha256:${'c'.repeat(64)}`;
+  assert.match(
+    evaluateReviewRerunMarker({
+      root: ctx.root,
+      markerPath,
+      audit: staleManifest,
+    }).reason,
+    /inputs binding does not match/,
+  );
+
+  const unsupported = structuredClone(withPatterns);
+  unsupported.controls.audit.reviewedCatalog.candidate.contextCoverage
+    .journeys[0].status = 'collector-unsupported';
+  const secondPath = 'ux/review/unsupported.audit-rerun.json';
+  startReviewRerun({
+    root: ctx.root,
+    markerPath: secondPath,
+    audit: unsupported,
+    review: ctx.review,
+  });
+  assert.throws(
+    () =>
+      completeReviewRerun({
+        root: ctx.root,
+        markerPath: secondPath,
+        audit: unsupported,
+        review: ctx.review,
+      }),
+    /pattern collector was unsupported/,
+  );
+});
+
 test('clean completion becomes current and any new save invalidates it immediately', (t) => {
   const { ctx, markerPath, audit } = setup(t);
   const clean = structuredClone(audit);

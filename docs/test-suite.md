@@ -118,10 +118,11 @@ application.
 - `aggregates metrics and compares data without manufacturing a regression verdict` — Proves numerical aggregation remains separate from regression classification.
 - `report tampering cannot change completion counts or measured aggregates` — Proves derived completion and metric summaries are recalculated rather than trusted from input.
 
-## `test/patterns.test.mjs` (7 tests)
+## `test/patterns.test.mjs` (8 tests)
 
 - `records control values only for configured components from the configured module` — Proves pattern inventory ignores lookalike controls outside the reviewed component source.
 - `records configured review props, semantic text, and conditional provenance honestly` — Proves review-only color joins raw review identity while visible text, navigation, and accessibility evidence retain conditional provenance.
+- `discovers configured reexports, native semantics, and notification call adapters` — Proves configured wrappers, native elements, notification calls, and theme font tokens become distinct source occurrences without guessed runtime context.
 - `review props preserve literal branches and honest dynamic color states` — Proves literal red and unknown dynamic color branches remain separately visible without changing operational baseline inventory.
 - `counts each debt rule` — Proves inline styles, hard-coded colors, pixel literals, native controls, and icon-library use are counted independently.
 - `compare blocks new control values and per-file debt growth, and reports stale entries` — Proves policy comparison catches new variation and debt while identifying removable baseline entries.
@@ -160,7 +161,7 @@ application.
 - `existing catalog definitions are searchable and owner overlap reconciles through the stable-ID revision flow` — Proves Sites and Platform Blueprints appear in the searchable existing-catalog group and an overlapping owner addition transfers through an explicit stable-ID revision, traceable reconciliation, single preview entry, and revision-bound rerun handoff.
 - `one approval follows the current definition and reset preserves approval intent` — Proves one approval choice stores edited content compatibly, remains selected through later edits, and changes back to original approval data when reset restores the assessment proposal.
 - `merge requires a searchable explicit target and previews what will move` — Proves merge remains incomplete until a searchable eligible target is chosen and exposes target status, mapping counts, movement details, duplicate handling, keyboard focus, and labels.
-- `decisions keep focus and Ctrl+S announces authoritative saved approval` — Proves focus survives server re-evaluation, save announces authoritative definition approval, the success banner provides the revision-safe rerun action, and Summary keeps its compact next step while catalog activation remains unchanged.
+- `decisions keep focus and save leaves one lifecycle-aware rerun action` — Proves focus survives server re-evaluation, the success banner confirms the authoritative save without repeating rerun instructions, and the global lifecycle banner remains the only visible rerun action across Summary and Audit while catalog activation remains unchanged.
 - `dirty reviews warn on browser unload and require confirmation before close` — Proves unsaved state triggers browser protection, Close requires an explicit discard confirmation, cancellation focuses Save, and confirmation closes without saving.
 - `a clean stale client reloads when the stable server fingerprint changes` — Proves a clean long-lived tab cannot keep rendering an obsolete review bundle after the stable watch process begins serving a newer source fingerprint.
 - `closing cancels queued and in-flight evaluation before a new review session` — Proves closing or tearing down a review invalidates delayed evaluation work so an old session cannot send its token to or update a later session.
@@ -187,11 +188,12 @@ application.
 - `review options are rejected outside review and incompatible options are rejected inside it` — Proves review-only flags cannot leak into other commands and each review subcommand rejects options it does not use.
 - `review help and documentation describe authoritative approval and activation with the exact agent prompts` — Proves help states the loopback and activation boundary and that the README and review guide carry the exact agent prompts the CLI prints.
 
-## `test/review-rerun.test.mjs` (4 tests)
+## `test/review-rerun.test.mjs` (5 tests)
 
 - `rerun marker finalizes an exact completed-with-gaps audit and validates every bound input` — Proves completion records the saved review, owner-intent digest, candidate, preview, trusted base, evidence, audit identity, explicit gaps, and inactive safety envelope.
 - `rerun marker rejects stale revision, same-revision hash drift, and evidence drift` — Proves revision, review-content, and collector-input changes each invalidate a previously completed marker.
 - `infrastructure failure cannot finalize and leaves the marker in progress` — Proves a partial or failed collector run cannot become current and retains the required-refresh state.
+- `pattern context coverage and manifest provenance bind completion and unsupported collection blocks it` — Proves rerun completion requires fresh candidate, manifest, and one attempted context envelope per successful journey while explicit empty observation remains valid.
 - `clean completion becomes current and any new save invalidates it immediately` — Proves a gap-free rerun produces current status while the next authoritative save invalidates it by exact revision binding.
 
 ## `test/review-server.test.mjs` (12 tests)
@@ -209,8 +211,9 @@ application.
 - `one persistent CLI link cold-loads before and after a controlled restart` — Proves the CLI persists an automatically assigned port, Close stops the first server, and the exact original private URL serves bundled assets and authorized API state after restart.
 - `review sessions remain ephemeral by default` — Proves omitting `--session-file` continues to generate a fresh random token for every server.
 
-## `test/review-store.test.mjs` (9 tests)
+## `test/review-store.test.mjs` (10 tests)
 
+- `large runtime-backed UI-pattern artifacts retain a bounded dedicated read limit` — Proves comprehensive runtime pattern evidence can exceed the generic artifact ceiling while remaining subject to a finite UI-pattern-specific limit.
 - `prepare stamps repository identity and input hashes without overwriting` — Proves prepare records root commits, the current commit, and hashes of every assessed file, and never overwrites a candidate.
 - `prepare rejects forged identity, missing or escaping inputs, and policy destinations` — Proves agent-authored identity, missing or escaping source paths, and candidate paths that name active policy are refused.
 - `stale candidates are detected from changed inputs and from a different repository` — Proves edited or deleted assessed files and a foreign repository mark the candidate stale while unrelated commits do not.
@@ -221,12 +224,13 @@ application.
 - `activation requires a saved, current, conflict-free review with an exact preview` — Proves activation refuses unsaved or stale reviews, blocking issues, and a preview that differs from the saved decisions.
 - `activation replaces an existing catalog only with its exact current hash and changes nothing else` — Proves catalog replacement requires the current hash, an unconfigured repository needs an explicit catalog path, and nothing outside the catalog changes.
 
-## `test/review-verification.test.mjs` (4 tests)
+## `test/review-verification.test.mjs` (5 tests)
 
 - `handoff verification binds fingerprint and rendered DOM to the exact persistent process` — Proves authenticated process identity and cold-browser DOM checks use the same fixed token and port, and visible existing-definition cards/search/detail assertions cannot be satisfied by hidden or unrelated page text.
 - `handoff verification distinguishes rationale from assessment evidence` — Proves a cold-browser deep link can assert the exact authoritative rationale and assessment notes independently and cannot override the private session token.
 - `handoff verification fails stale source before opening Chrome` — Proves a served/current fingerprint mismatch stops handoff before browser validation can mask stale assets.
 - `handoff verification rejects a different browser-rendered snapshot` — Proves the cold browser must render the same fingerprint returned by the authenticated process.
+- `handoff verification rejects a duplicate visible rerun action` — Proves cold-browser handoff rejects any page that exposes more than the single primary rerun action in the global lifecycle banner.
 
 ## `test/review-watch.test.mjs` (3 tests)
 
@@ -300,17 +304,19 @@ application.
 - `target ratchet compares direction from the immutable operational floor` — Proves an improvement advances the target floor and later movement toward old debt is a regression.
 - `target breaches render independently with actionable recommendations` — Proves target failures remain separate from quality findings and receive specific remediation text.
 
-## `test/ui-patterns.test.mjs` (12 tests)
+## `test/ui-patterns.test.mjs` (14 tests)
 
 - `UI-pattern discovery groups matchers with stable IDs and exact locations` — Proves finite discovery groups meaningful matchers deterministically while retaining exact source locations and inherited baseline provenance.
 - `catalog compliance distinguishes approved, prohibited, tolerated growth, and candidates` — Proves catalog intent yields compliant, violation, known-debt, and pending states without treating candidates as compliant.
 - `pattern review save is isolated from use-case review and reloads decisions` — Proves authoritative pattern intent and its inactive preview persist independently without rewriting the use-case review.
 - `hash-bound visuals preserve authoritative pattern identity and review decisions` — Proves generated visual evidence and compliance references remain non-authoritative while stable IDs and saved decisions survive regeneration.
 - `approved-use-case relevance requires qualified runtime Browser context` — Proves only explicit runtime Browser observations joined to approved use-case intent count as seen, while static source-derived evidence and unapproved associations do not.
+- `semantic relevance aggregates every classified supporting variant and enforces row ancestry` — Proves any qualified supporting variant can establish semantic relevance while row actions require observed row, list, or table ancestry.
 - `visual manifests reject unsafe paths, malformed hashes, crops, and duplicate assets` — Proves the visual contract fails closed for traversal, invalid content hashes, impossible crop geometry, and ambiguous asset identities.
 - `semantic visual manifest keeps distinct canonical Primary and Destructive specimens` — Proves direct semantic visuals preserve blue Primary and labelled trigger/final Destructive evidence instead of inheriting one generic raw specimen.
 - `semantic action candidates group raw matchers without losing ambiguous memberships` — Proves ten stable friendly action candidates account for every raw membership while red navigation, destructive icons, and conditional duplicates remain explicit.
 - `design-system profile emits source-backed typography and table candidates and discloses navigation and font gaps` — Proves broader semantic families are emitted only from discovered components while unsupported native navigation and font-system claims remain explicit evidence gaps.
+- `expanded design-system families classify deterministic source-backed fixtures without treating frequency as canonical` — Proves navigation, inputs, feedback, data-display, typography, and layout source evidence classify deterministically without making frequency a canonical-pattern claim.
 - `literal red risk navigation remains unresolved instead of silently destructive` — Proves color alone cannot classify a risk-navigation control as Destructive.
 - `review-prop matcher expansion preserves semantic IDs and raw decisions through aliases` — Proves a color-aware raw matcher split retains semantic stable IDs and exact prior raw decisions with explicit alias provenance.
 - `semantic migration preserves raw decisions separately and semantic candidates stay pending` — Proves legacy raw intent remains auditable by raw ID without silently approving the new semantic candidate or reporting it compliant.

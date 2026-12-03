@@ -96,6 +96,57 @@ test('records configured review props, semantic text, and conditional provenance
   );
 });
 
+test('discovers configured reexports, native semantics, and notification call adapters', () => {
+  const expanded = structuredClone(cfg);
+  expanded.patterns.components.adapters = [
+    {
+      module: './InventoryTable',
+      names: { InventoryTable: 'InventoryTable' },
+    },
+  ];
+  expanded.patterns.components.native = {
+    a: 'NativeLink',
+    input: 'NativeInput',
+    table: 'NativeTable',
+  };
+  expanded.patterns.components.callAdapters = [
+    {
+      module: '@example/notifications',
+      imported: 'notifications',
+      member: 'show',
+      component: 'Notification',
+    },
+  ];
+  expanded.patterns.components.themeTokens = { fontFamily: true };
+  const { componentUsages } = scanSource(
+    ts,
+    'expanded.tsx',
+    `import { InventoryTable as Results } from './InventoryTable';
+     import { notifications as notices } from '@example/notifications';
+     export const A = () => {
+       notices.show({ title: 'Export failed' });
+       return <><Results /><a href="/reports">Reports</a><input aria-label="Name" /><table /></>;
+     };
+     export const theme = { fontFamily: 'Inter, sans-serif' };`,
+    expanded,
+  );
+  assert.deepEqual(
+    componentUsages.map(({ component }) => component).sort(),
+    [
+      'InventoryTable',
+      'NativeInput',
+      'NativeLink',
+      'NativeTable',
+      'Notification',
+      'ThemeFontToken',
+    ],
+  );
+  assert.equal(
+    new Set(componentUsages.map(({ occurrence }) => occurrence.id)).size,
+    6,
+  );
+});
+
 test('review props preserve literal branches and honest dynamic color states', () => {
   const semanticConfig = structuredClone(cfg);
   semanticConfig.patterns.components.reviewProps = ['color'];
