@@ -36,6 +36,49 @@ async function run(root, ...args) {
   return { code, out: output.out, err: output.err };
 }
 
+test('collector doctor reports capability and fails closed on unattested proof', async () => {
+  const root = tempRepo({
+    'candidate.json': {
+      kind: 'ux-guard-ui-pattern-candidate',
+      version: 2,
+      patterns: [],
+    },
+    'context.json': {
+      kind: 'ux-guard-ui-pattern-context-envelope',
+      version: 1,
+      checkpoints: [
+        {
+          screenshot: { sha256: 'a'.repeat(64) },
+          dom: { sha256: 'b'.repeat(64) },
+        },
+      ],
+      observations: [
+        {
+          id: 'legacy-proof',
+          visualEvidenceMode: 'element-observation',
+        },
+      ],
+    },
+  });
+  const result = await run(
+    root,
+    'collector',
+    'doctor',
+    '--candidate',
+    'candidate.json',
+    '--context-envelope',
+    'context.json',
+    '--format',
+    'json',
+  );
+  assert.equal(result.code, 1);
+  const report = JSON.parse(result.out);
+  assert.equal(report.status, 'failed-closed');
+  assert.equal(report.level, 'checkpoint-context');
+  assert.equal(report.capabilities.elementProof, false);
+  assert.equal(report.counts.rejectedElementProof, 1);
+});
+
 function journeyPolicy({ rules = [] } = {}) {
   return createJourneyPolicy(
     [
@@ -237,6 +280,88 @@ test('patterns migrate-semantic-review preserves stable raw decisions and unrela
     ).approval.activatesEnforcement,
     false,
   );
+});
+
+test('patterns migrate-semantic-review can write a shadow review without changing saved owner intent', async () => {
+  const rawConfig = config();
+  rawConfig.patterns.components = {
+    module: '@example/ui',
+    names: [
+      'Button',
+      'ActionIcon',
+      'Text',
+      'Alert',
+      'Notification',
+    ],
+    props: ['variant'],
+  };
+  const root = repo({
+    '.uxguard.json': rawConfig,
+    'src/Page.tsx':
+      `import { Alert } from '@example/ui';\n` +
+      `export function Page() { return <Alert>Guidance</Alert>; }\n`,
+  });
+  await run(root, 'patterns', 'init');
+  await run(root, 'patterns', 'prepare-review');
+  const savedReviewPath = join(root, 'ux-guard/ui-pattern-review.json');
+  const savedReviewBefore = readFileSync(savedReviewPath, 'utf8');
+  rawConfig.patterns.semantic = { profile: 'design-system-v1' };
+  writeFileSync(
+    join(root, '.uxguard.json'),
+    `${JSON.stringify(rawConfig, null, 2)}\n`,
+  );
+  const shadowPath = 'ux-guard/ui-pattern-review.shadow.json';
+  const migrated = await run(
+    root,
+    'patterns',
+    'migrate-semantic-review',
+    '--ui-pattern-review-output',
+    shadowPath,
+  );
+  assert.equal(migrated.code, 0, migrated.err);
+  assert.equal(readFileSync(savedReviewPath, 'utf8'), savedReviewBefore);
+  const candidate = JSON.parse(
+    readFileSync(
+      join(root, 'ux-guard/ui-pattern-candidate.json'),
+      'utf8',
+    ),
+  );
+  const shadow = JSON.parse(
+    readFileSync(join(root, shadowPath), 'utf8'),
+  );
+  assert.equal(shadow.candidate.canonicalHash, candidate.canonicalHash);
+  assert.equal(shadow.revision, 0);
+  assert.ok(
+    candidate.patterns.some(
+      ({ id }) =>
+        id === 'ui-pattern.semantic.contextual-guidance-alert',
+    ),
+  );
+  assert.match(migrated.out, new RegExp(shadowPath));
+
+  const refreshed = await run(
+    root,
+    'patterns',
+    'migrate-semantic-review',
+    '--ui-pattern-review-output',
+    shadowPath,
+  );
+  assert.equal(refreshed.code, 0, refreshed.err);
+  assert.equal(readFileSync(savedReviewPath, 'utf8'), savedReviewBefore);
+  const refreshedCandidate = JSON.parse(
+    readFileSync(
+      join(root, 'ux-guard/ui-pattern-candidate.json'),
+      'utf8',
+    ),
+  );
+  const refreshedShadow = JSON.parse(
+    readFileSync(join(root, shadowPath), 'utf8'),
+  );
+  assert.equal(
+    refreshedShadow.candidate.canonicalHash,
+    refreshedCandidate.canonicalHash,
+  );
+  assert.equal(refreshedShadow.revision, 0);
 });
 
 test('patterns attach-visuals preserves review intent and rejects modified image bytes', async () => {

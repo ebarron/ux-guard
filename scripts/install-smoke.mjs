@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PACKAGE_NAME = '@edjbarron/ux-guard';
-const PACKAGE_VERSION = '0.9.2';
+const PACKAGE_VERSION = '0.9.3';
 const EXPORTS = [
   'authoritative',
   'baselines',
@@ -28,7 +28,9 @@ const EXPORTS = [
   'playwright',
   'run-contract',
   'shards',
+  'table-evidence',
   'targets',
+  'ui-pattern-collector',
   'ui-patterns',
   'visuals',
   'verdicts',
@@ -191,11 +193,13 @@ try {
     'README.md',
     'docs/cli-reference.md',
     'docs/scoring-and-backslide.md',
+    'docs/ui-pattern-collector.md',
     'docs/use-case-review.md',
     'lib/review-app/index.html',
     'lib/review-app/app.js',
     'lib/review-app/app.css',
     'skills/ux-guard/SKILL.md',
+    'templates/ui-pattern-collector-adapter.mjs',
   ]) {
     assert.ok(
       existsSync(join(installedRoot, packagedPath)),
@@ -217,6 +221,13 @@ try {
   assert.match(
     readFileSync(join(installedRoot, 'skills/ux-guard/SKILL.md'), 'utf8'),
     /focused unresolved\s+question/,
+  );
+  assert.match(
+    readFileSync(
+      join(installedRoot, 'templates/ui-pattern-collector-adapter.mjs'),
+      'utf8',
+    ),
+    /capturePlaywrightPaintAttestations/,
   );
   assert.match(
     readFileSync(join(installedRoot, 'lib/review-app/index.html'), 'utf8'),

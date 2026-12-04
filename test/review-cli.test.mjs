@@ -123,7 +123,7 @@ test('review audit assesses the exact saved preview against an explicit trusted 
   assert.equal(audit.kind, 'ux-guard-review-audit');
   assert.equal(audit.version, 4);
   assert.equal(audit.canonicalHash, reviewAuditHash(audit));
-  assert.equal(audit.provenance.tool.version, '0.9.2');
+  assert.equal(audit.provenance.tool.version, '0.9.3');
   assert.equal(audit.approval.state, 'reviewed-intent');
   assert.equal(audit.provenance.preview.matchesSavedReview, true);
   assert.equal(audit.review.proposals.decided, 1);

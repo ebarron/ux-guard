@@ -5,6 +5,53 @@ not guaranteed before 1.0.
 
 ## [Unreleased]
 
+## [0.9.3] - 2026-12-04
+
+### Added
+
+- Add backward-compatible UI-pattern review v3 evidence dispositions with
+  semantic-family and implementation-variant defaults, stable per-observation
+  overrides, rationale, corrected semantic targets, and rerun reconciliation.
+- Add accessible runtime-evidence filters, scoped expand/collapse controls,
+  bounded checkpoint rendering, and explicit family/variant/observation scope
+  and evidence-status summaries.
+- Split broad alert/notification feedback into independent contextual guidance,
+  inline validation/error, and toast-notification owner-review families.
+- Split broad Boolean-choice feedback into independent checkbox-selection,
+  immediate switch/toggle, and radio single-choice owner-review families.
+- Preserve superseded semantic decisions as read-only reconciliation records
+  without transferring them to replacement IDs.
+- Add explicit shadow-review paths for advisory semantic migration and local
+  review sessions that must preserve the saved owner review byte-for-byte.
+- Add versioned fail-closed paint attestation, control focus geometry, reusable
+  Playwright capture helpers, collector conformance diagnostics, and a shipped
+  thin-adapter template.
+- Collapse repetitive same-checkpoint evidence to representative tiles while
+  preserving every stable observation and explicit expansion path.
+- Classify nested and parent Tables independently, distinguish runtime-proven
+  row disclosure structures, and retain separate nested-control diagnostics.
+
+### Fixed
+
+- Distinguish validated element observations from checkpoint-only context and
+  render runtime element crops without presenting full checkpoints as proof.
+- Preserve every observation and provenance record when checkpoint image bytes
+  are shared, including explicit static-variant conflict and unmatched
+  diagnostics during semantic hydration.
+- Exclude confirmed misclassifications, insufficient evidence, and identity
+  conflicts from effective semantic evidence while preserving legacy approvals
+  until the owner edits that pattern under the granular model.
+- Reconcile canonicalized observation snapshots by stable field values, surface
+  new/missing/changed evidence without silent decision transfer, and keep direct
+  semantic observations reviewable when no static variant is mapped.
+- Fail closed when a Table crop is only a clipped or structurally insufficient
+  composite fragment, retaining it as no-action checkpoint context.
+- Classify legacy feedback observations through explicit versioned runtime
+  subtypes, while downgrading unknown lifecycle/placement intent to unresolved
+  evidence instead of inferring semantics from icons or component names.
+- Downgrade missing, hidden, offscreen, stale, or fully occluded element claims
+  to explicit checkpoint context instead of rendering unverified crops as proof.
+
 ## [0.9.2] - 2026-12-03
 
 ### Fixed
@@ -203,6 +250,7 @@ not guaranteed before 1.0.
   a CycloneDX SBOM, package manifest, and GitHub/Sigstore attestations.
 
 [Unreleased]: https://github.com/ebarron/ux-guard/commits/main
+[0.9.3]: https://github.com/ebarron/ux-guard/releases/tag/v0.9.3
 [0.9.2]: https://github.com/ebarron/ux-guard/releases/tag/v0.9.2
 [0.9.1]: https://github.com/ebarron/ux-guard/releases/tag/v0.9.1
 [0.9.0]: https://github.com/ebarron/ux-guard/releases/tag/v0.9.0

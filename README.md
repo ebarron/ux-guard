@@ -515,6 +515,7 @@ gives the next safe action instead of reporting success.
 ## Reference
 
 - [CLI reference and advanced maintainer commands](docs/cli-reference.md)
+- [Portable runtime pattern collector and paint-attestation contract](docs/ui-pattern-collector.md)
 - [Use-case review](docs/use-case-review.md)
 - [Use-case review design](docs/use-case-review-design.md)
 - [UI-pattern declaration and review](docs/ui-pattern-review.md)
@@ -526,7 +527,7 @@ gives the next safe action instead of reporting success.
 - [Source provenance](PROVENANCE.md)
 - [Changelog](CHANGELOG.md)
 
-The package exposes fifteen explicit module subpaths:
+The package exposes seventeen explicit module subpaths:
 
 - `@edjbarron/ux-guard/authoritative`
 - `@edjbarron/ux-guard/baselines`
@@ -539,13 +540,15 @@ The package exposes fifteen explicit module subpaths:
 - `@edjbarron/ux-guard/ratchet`
 - `@edjbarron/ux-guard/run-contract`
 - `@edjbarron/ux-guard/shards`
+- `@edjbarron/ux-guard/table-evidence`
 - `@edjbarron/ux-guard/targets`
+- `@edjbarron/ux-guard/ui-pattern-collector`
 - `@edjbarron/ux-guard/ui-patterns`
 - `@edjbarron/ux-guard/visuals`
 - `@edjbarron/ux-guard/verdicts`
 
 TypeScript `5.9.3` is an exact runtime dependency. The ux-guard tool version
-metadata is `0.9.2`; interface intent v2, owner targets v3, and pattern-context
+metadata is `0.9.3`; interface intent v2, owner targets v3, and pattern-context
 envelope v1 remain additive contracts in this release.
 
 ## Development

@@ -41,7 +41,9 @@ import {
   createUiPatternCatalog,
   createUiPatternVisualManifest,
   emptyUiPatternReview,
+  finalizeUiPatternReview,
   serializeUiPatternArtifact,
+  uiPatternObservationSnapshot,
 } from '../lib/ui-patterns.mjs';
 import {
   DEFAULT_UI_PATTERN_PATHS,
@@ -179,6 +181,7 @@ async function startedWithPatternVisual() {
           {
             id: 'button-dashboard-context',
             kind: 'context',
+            evidenceMode: 'element-observation',
             path: visualPath,
             sha256: `sha256:${digest}`,
             mediaType: 'image/png',
@@ -198,8 +201,11 @@ async function startedWithPatternVisual() {
               checkpoint: 'dashboard-ready',
               semanticPatternId: 'ui-pattern.semantic.primary-action',
               semanticClassification: 'classified',
+              elementFingerprint: 'a'.repeat(24),
+              semanticReason: 'The runtime Button is the primary action.',
               runtime: { component: 'Button' },
             },
+            crop: { x: 0, y: 0, width: 1, height: 1 },
           },
         ],
       },
@@ -408,6 +414,69 @@ test('pattern visual endpoint serves only token-authorized declared hash-verifie
     (await call(server, { path })).status,
     400,
     'manifest-bound assets cannot traverse through a symbolic link',
+  );
+});
+
+test('pattern review API preserves legacy approvals and rejects unresolved granular approval', async (t) => {
+  const { ctx, server } = await startedWithPatternVisual();
+  t.after(() => server.close());
+  const pattern = ctx.uiPatterns.candidate.patterns.find(
+    ({ id }) => id === 'ui-pattern.semantic.primary-action',
+  );
+  const asset = pattern.visualEvidence.assets.find(
+    ({ id }) => id === 'button-dashboard-context',
+  );
+  const legacy = structuredClone(ctx.uiPatterns.review);
+  legacy.version = 2;
+  delete legacy.evidenceReviews;
+  legacy.decisions[pattern.id] = {
+    status: 'approved',
+    rationale: 'Previously approved owner intent.',
+    allowedContexts: ['Forms'],
+  };
+  const finalizedLegacy = finalizeUiPatternReview(
+    legacy,
+    ctx.uiPatterns.candidate,
+  );
+  const legacyResponse = await api(
+    server,
+    '/api/patterns/evaluate',
+    { review: finalizedLegacy },
+  );
+  assert.equal(legacyResponse.status, 200);
+  assert.equal(legacyResponse.json.patterns.review.version, 2);
+  assert.equal(
+    legacyResponse.json.patterns.review.decisions[pattern.id].status,
+    'approved',
+  );
+  assert.equal(
+    legacyResponse.json.patterns.review.evidenceReviews,
+    undefined,
+  );
+
+  const granular = structuredClone(ctx.uiPatterns.review);
+  granular.decisions[pattern.id] = {
+    status: 'approved',
+    rationale: 'Approve reconciled runtime evidence.',
+    allowedContexts: ['Forms'],
+  };
+  granular.evidenceReviews[pattern.id] = {
+    snapshot: {
+      [asset.id]: uiPatternObservationSnapshot(asset),
+    },
+    familyDefault: null,
+    variantDefaults: {},
+    observationOverrides: {},
+  };
+  const unresolvedResponse = await api(
+    server,
+    '/api/patterns/evaluate',
+    { review: granular },
+  );
+  assert.equal(unresolvedResponse.status, 400);
+  assert.match(
+    unresolvedResponse.json.error,
+    /approval has 1 unresolved.*evidence item/,
   );
 });
 

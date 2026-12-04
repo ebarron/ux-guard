@@ -42,7 +42,7 @@ import {
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PACKAGE_NAME = '@edjbarron/ux-guard';
-const PACKAGE_VERSION = '0.9.2';
+const PACKAGE_VERSION = '0.9.3';
 const TYPESCRIPT_VERSION = '5.9.3';
 const RELEASE_WORKFLOW_PATH = '.github/workflows/release.yml';
 const EXPORTS = {
@@ -57,7 +57,9 @@ const EXPORTS = {
   './ratchet': './lib/ratchet.mjs',
   './run-contract': './lib/run-contract.mjs',
   './shards': './lib/shards.mjs',
+  './table-evidence': './lib/table-evidence.mjs',
   './targets': './lib/targets.mjs',
+  './ui-pattern-collector': './lib/ui-pattern-collector.mjs',
   './ui-patterns': './lib/ui-patterns.mjs',
   './visuals': './lib/visuals.mjs',
   './verdicts': './lib/verdicts.mjs',
@@ -91,7 +93,9 @@ const LIBRARY_FILES = [
   'run-contract.mjs',
   'semantic-ui-patterns.mjs',
   'shards.mjs',
+  'table-evidence.mjs',
   'targets.mjs',
+  'ui-pattern-collector.mjs',
   'ui-pattern-store.mjs',
   'ui-patterns.mjs',
   'verdicts.mjs',
@@ -104,6 +108,7 @@ const PACKED_FILES = [
   'docs/ratchet-model.md',
   'docs/scoring-and-backslide.md',
   'docs/test-suite.md',
+  'docs/ui-pattern-collector.md',
   'docs/ui-pattern-review.md',
   'docs/use-case-review-design.md',
   'docs/use-case-review.md',
@@ -116,6 +121,7 @@ const PACKED_FILES = [
   'package.json',
   'scripts/verify-review-source.mjs',
   'skills/ux-guard/SKILL.md',
+  'templates/ui-pattern-collector-adapter.mjs',
 ].sort();
 const ROOT_FILES = new Set([
   '.github',
@@ -136,6 +142,7 @@ const ROOT_FILES = new Set([
   'package.json',
   'scripts',
   'skills',
+  'templates',
   'test',
 ]);
 
@@ -157,6 +164,7 @@ function verifyMetadata() {
     'lib',
     'scripts/verify-review-source.mjs',
     'skills',
+    'templates',
     'README.md',
     'LICENSE',
     'NOTICE',
@@ -264,7 +272,7 @@ function verifyRepositoryBoundary() {
     const source = readFileSync(join(ROOT, 'test', name), 'utf8');
     return count + [...source.matchAll(/^test\(/gm)].length;
   }, 0);
-  assert.equal(testCount, 245);
+  assert.equal(testCount, 277);
 }
 
 function verifyPackedBoundary() {
@@ -289,6 +297,8 @@ function verifyDocumentation() {
   const cli = read('docs/cli-reference.md');
   const scoring = read('docs/scoring-and-backslide.md');
   const skill = read('skills/ux-guard/SKILL.md');
+  const collector = read('docs/ui-pattern-collector.md');
+  const template = read('templates/ui-pattern-collector-adapter.mjs');
   const normalizedReadme = readme.replace(/^>\s?/gm, '').replace(/\s+/g, ' ');
   const normalizedScoring = scoring.replace(/\s+/g, ' ');
   const normalizedSkill = skill.replace(/\s+/g, ' ');
@@ -326,6 +336,17 @@ function verifyDocumentation() {
     assert.ok(
       normalizedSkill.includes(prompt),
       `skill is missing Agent Skill prompt: ${prompt}`,
+    );
+  }
+  for (const truth of [
+    'capturePlaywrightPaintAttestations',
+    'checkpoint-context',
+    'element-proof',
+    'never element proof',
+  ]) {
+    assert.ok(
+      `${collector}\n${template}`.includes(truth),
+      `collector documentation is missing: ${truth}`,
     );
   }
 }
