@@ -90,13 +90,19 @@ adapters, native semantics, or notification-call adapters are discovered:
 
 - `Text` supports **Text treatment**;
 - `Title` supports **Heading hierarchy**;
-- `Table` supports **Data table**;
+- `Table` source identity exposes a superseded broad **Data table** record,
+  while hash-bound runtime DOM evidence independently classifies standard
+  tables, grouped column headers, sectioned bodies, expandable detail, and
+  proven compound structures. Nested tables are classified separately, and
+  clipped container fragments without enough visible header/body structure
+  remain no-action context instead of element proof;
 - navigation includes application links/navigation, Tabs, Pagination, and
   Stepper;
 - inputs/forms include text, number, password, select, multi-select,
   checkbox, radio, and switch families;
-- feedback/overlays include Modal, Drawer, Alert, notifications, Loader,
-  Skeleton, Badge, Tooltip, Popover, and Menu;
+- feedback/overlays include Modal, Drawer, contextual guidance alerts, inline
+  validation/error feedback, toast notifications, Loader, Skeleton, Badge,
+  Tooltip, Popover, and Menu;
 - layout/spacing includes Stack, Group, Grid, Flex, Box, Paper, Card, Center,
   AppShell, and Divider.
 
@@ -106,6 +112,39 @@ adapters qualify. Text and Title usage supports component-level typography
 patterns, but does not prove a font family or complete token system; an
 explicit theme/font token must be discovered separately. Component frequency
 never makes a family canonical.
+
+Feedback semantics are classified by behavior rather than iconography or
+component name:
+
+- `ui-pattern.semantic.contextual-guidance-alert` is persistent guidance or
+  warning embedded in a page, panel, or dialog;
+- `ui-pattern.semantic.inline-validation-feedback` is persistent local
+  validation/error feedback tied to a field, form, table, or bounded region;
+- `ui-pattern.semantic.toast-notification` is a transient event-result overlay
+  or status notification, commonly dismissible or timed.
+
+An information/severity icon communicates severity, not lifecycle. A `×`
+communicates dismissal, not a semantic family. Placement, lifecycle,
+interaction, and accessibility behavior establish the classification. Static
+`Alert` or `Notification` identity therefore remains unresolved; an explicit
+runtime subtype may establish a relationship for the observed element without
+transferring that intent to every source occurrence of the component.
+
+Boolean controls are likewise reviewed by behavior rather than shape:
+
+- `ui-pattern.semantic.checkbox-selection` stages an independent checked value,
+  commonly for later form or task commit;
+- `ui-pattern.semantic.switch-toggle` changes an immediate binary on/off state;
+- `ui-pattern.semantic.radio-choice-group` selects exactly one option from a
+  mutually exclusive labelled group.
+
+The old `ui-pattern.semantic.boolean-choice-field` remains only as a read-only
+compatibility record. Exact normalized Checkbox, Switch, and Radio component
+identity, native input type, or accessibility role may reconcile existing
+runtime evidence to one replacement. Conflicting or custom identities remain
+unresolved; square, pill, or circular appearance never establishes behavior.
+Static source identity is source-backed implementation evidence and is not
+presented as proof that the control was observed at runtime.
 
 ## Discovery and inherited debt
 
@@ -152,6 +191,20 @@ audit compatibility, but they do not silently decide the semantic candidates.
 The migration refuses raw matcher loss without a provenance-linked alias and
 does not increment a human review revision or activate policy.
 
+For an advisory working-tree verification that must not rewrite the saved owner
+review, pass `--ui-pattern-review-output <path>` to write the migrated binding
+to a clearly separate shadow artifact. Open that candidate with
+`review --ui-pattern-review <path>`. Saving from that session writes only the
+named shadow review; the default owner review remains untouched.
+
+When a broad semantic family is superseded, its stable compatibility record
+and any exact saved decision remain read-only and visible for reconciliation.
+The decision is never copied to replacement IDs. Each replacement begins as
+independent owner-review work. Granular evidence dispositions also remain on
+their original semantic ID; only stable, semantically valid observation
+identity may be reconciled, and changed targets surface as new, missing, or
+conflicting evidence rather than inheriting silently.
+
 The five inherited debt categories remain separate reviewed debt patterns
 with their exact per-file limits. They are never merged into the semantic
 catalog.
@@ -169,6 +222,41 @@ repository-relative path, media type, dimensions, accessible description,
 state, source provenance, and SHA-256. The review server serves only assets
 declared by the current candidate, contained by the repository root, and
 matching that hash. Every request still requires the session token.
+
+Visual-manifest v2 distinguishes `element-observation` from
+`checkpoint-context`. Element observations require a runtime component
+identity, semantic association reason, stable element fingerprint, and a
+positive integer crop fully inside the hash-bound checkpoint image. They also
+require versioned paint attestation proving effective ancestor visibility and
+opacity, viewport intersection, stable before/after-capture identity and
+geometry, and an unobscured target or target-descendant hit. The review renders
+that crop as the proof tile and may magnify an attested `focusRect` only when
+its identity and purpose belong to the observed atomic control. Table,
+navigation, dialog, layout, and other container/composite evidence suppresses
+nested-control detail with a diagnostic; nested controls require their own
+observations. Runtime row disclosures may establish an expandable-detail Table
+structure, but the Table tile explicitly does not prove that atomic disclosure
+control. Legacy
+assets and assets with missing, invalid, hidden, offscreen, stale, or occluded
+attestation remain readable as checkpoint context, but are explicitly labelled
+as not proving the named element. See `docs/ui-pattern-collector.md`.
+Checkpoint context is a journey screenshot and DOM snapshot where no visible
+element proof was established. It is a diagnostic only: it never inherits an
+owner evidence disposition, enters accepted/effective evidence counts, or
+blocks approval by itself. A family or implementation variant with only
+checkpoint context still reports `Not enough element evidence`, because an
+owner default cannot convert context into proof.
+
+The review header exposes one context-aware save action for use-case or
+UI-pattern intent. Choosing Approved for a semantic family accepts current
+paint-attested element evidence through a family default while preserving
+variant and observation exceptions. New, changed, flagged, insufficient, or
+missing element evidence remains explicit and reopens review; legacy Approved
+decisions load without fabricated granular evidence decisions until the owner
+edits them.
+Observations are grouped
+by checkpoint without discarding their individual captions or provenance;
+identical checkpoint bytes may still share one hash-bound server asset.
 
 `patterns attach-visuals` validates
 `ux-guard/evidence/ui-patterns/manifest.json`, reconciles entries
@@ -215,6 +303,42 @@ source-derived aids do not qualify.
 **Not seen** means only that supplied approved-use-case journeys did not
 observe the pattern; it never claims that the pattern is absent. Semantic
 patterns and supporting implementation variants are counted separately.
+
+## Granular runtime-evidence review
+
+UI-pattern review v3 adds evidence dispositions without changing candidate or
+catalog version 2. Versions 1 and 2 remain readable and retain their saved
+pattern decisions exactly; no granular decisions are fabricated during load.
+Legacy approved patterns remain valid until an owner edits that pattern's
+evidence review.
+
+An owner may set a semantic-family default for current evidence, a more
+specific stable implementation-variant default, and a per-runtime-observation
+override. The most specific decision wins. Dispositions are `correct`,
+`misclassified`, and `not-enough-evidence`; excluded or insufficient evidence
+requires rationale, and a misclassification may name a corrected semantic
+target. The family policy decision `prohibited` remains separate and must not
+be used to report bad evidence.
+
+Each runtime observation is reconciled by its asset ID plus a snapshot of its
+semantic and implementation IDs, element fingerprint, journey/checkpoint,
+component/adapter, route, and evidence mode. A future rerun preserves exact
+matches, marks unseen IDs as missing, marks new IDs as new, and creates a
+conflict when an existing ID changes identity. New or changed evidence never
+inherits a prior correction silently. Confirmed misclassifications,
+insufficient evidence, and conflicts are excluded from effective semantic
+evidence. Missing, new, conflicting, insufficient, and unresolved diagnostic
+records block a newly edited aggregate approval until the owner resolves them;
+confirmed misclassifications instead become actionable correction items.
+
+The review UI explains semantic-family, implementation-variant, and individual
+observation scope. It exposes component/adapter, variant, use-case/journey,
+checkpoint, and evidence-status filters, plus expand/collapse controls for the
+visible checkpoint groups. Groups are collapsed by default for large evidence
+sets, repetitive same-checkpoint observations show representative tiles until
+explicitly expanded, only expanded groups create crop canvases, and checkpoint
+pagination is bounded. Missing observations and variants require explicit acknowledgement.
+This keeps bulk acceptance practical while preserving stable exceptions.
 
 ## Compliance semantics
 

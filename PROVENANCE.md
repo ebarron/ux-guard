@@ -59,6 +59,10 @@ Version `0.9.2` makes manifest-bound runtime images reliably reviewable when
 semantic and implementation records share one observation, serves repeated
 checkpoint content by hash, and preserves metadata-only evidence when image
 bytes are unavailable or invalid.
+Version `0.9.3` adds fail-closed paint and composite evidence attestation,
+portable collector helpers and conformance guidance, granular evidence review
+and reconciliation, and independently reviewable feedback, Boolean-control,
+and Table semantics without transferring superseded owner decisions.
 
 ## Original Git blob manifest
 

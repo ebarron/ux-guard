@@ -94,6 +94,10 @@ test('ux-guard skill preserves approval, evidence, and production-UI guardrails'
     'must leave the marker `in-progress`',
     'do not infer freshness from timestamps',
     'policy, baselines, waivers, targets, release state, product code, and enforcement stayed advisory and inactive',
+    'ui-pattern-collector',
+    'never copy the generic geometry',
+    'Missing or legacy attestation is checkpoint context',
+    'never silently change product code',
   ]) {
     assert.match(normalized, new RegExp(guardrail, 'i'));
   }

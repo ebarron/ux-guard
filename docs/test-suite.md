@@ -1,6 +1,6 @@
 # Test suite catalog
 
-ux-guard has exactly 239 generic tests. This catalog was built from the test
+ux-guard has exactly 277 generic tests. This catalog was built from the test
 names discovered by Node's test runner, not from a feature checklist. Run
 `npm test` to execute them and `npm run check:test-catalog` to verify that this
 page still matches the test files and names.
@@ -34,12 +34,14 @@ application.
 - `accepts use cases without owner or entry points and reports their binding as unknown` — Proves definition validity does not depend on governance metadata or implementation bindings, while legacy owner metadata remains readable and unbound coverage stays explicit.
 - `rejects malformed use cases` — Proves invalid catalog records fail validation instead of being partially accepted.
 
-## `test/cli.test.mjs` (20 tests)
+## `test/cli.test.mjs` (22 tests)
 
+- `collector doctor reports capability and fails closed on unattested proof` — Proves repository collector conformance reports checkpoint capability while rejecting legacy element-proof claims without paint attestation.
 - `init, clean scan, canary, and check pass on a fresh repository` — Proves the pattern lifecycle initializes cleanly and the primary check works on a minimal configured repository.
 - `growth fails the scan and update refuses it without explicit acceptance` — Proves new pattern values fail policy checks and cannot enter the baseline accidentally.
 - `patterns prepare-review creates finite inactive artifacts and never overwrites` — Proves pattern discovery creates separate candidate, authoritative review, and inactive preview artifacts without replacing existing decisions.
 - `patterns migrate-semantic-review preserves stable raw decisions and unrelated review bytes` — Proves semantic migration retains raw matcher IDs and decisions, leaves use-case review bytes untouched, and cannot activate policy or enforcement.
+- `patterns migrate-semantic-review can write a shadow review without changing saved owner intent` — Proves advisory candidate refresh can bind a separate migrated review for local verification while preserving the authoritative saved review byte-for-byte.
 - `patterns attach-visuals preserves review intent and rejects modified image bytes` — Proves generated hash-bound images can refresh candidate evidence without changing authoritative pattern decisions and that modified bytes fail closed.
 - `check JSON is one deterministic document with explicit result and exit semantics` — Proves machine output is stable and states both its finding status and process exit meaning.
 - `check reports configured journey lifecycle and advisory verdicts in one JSON document` — Proves policy checks include journey coverage and advisory quality results without conflating them with enforcement.
@@ -147,12 +149,16 @@ application.
 - `visual changes await review unless a directional rule proves regression` — Proves exact-pixel change is a review candidate rather than an invented directional regression.
 - `candidate-controlled evidence producer fails closed` — Proves unattested or candidate-owned measurement production can never return a clean recommendation.
 
-## `test/review-app.test.mjs` (18 tests)
+## `test/review-app.test.mjs` (22 tests)
 
+- `review app bounds repeated checkpoint rendering while preserving expansion` — Proves repeated same-checkpoint evidence uses a bounded representative set with an explicit accessible expansion path rather than eagerly rendering every crop.
 - `the review page has landmarks, a skip link, live regions, and a labelled tab pattern` — Proves the review page exposes a skip link, header, navigation, and main landmarks, polite status and alert regions, and tabs that control labelled panels.
 - `every rendered control is labelled and every reference resolves across views` — Proves every input, select, and textarea in every use-case and coverage view has a label, every ARIA or label reference names an element that exists, and no empty placeholder renders as visible text.
 - `UI patterns support deep-link detail, decision save feedback, and isolated persistence` — Proves pattern review deep links, source detail, decision editing, save confirmation, reload, and separation from use-case decisions.
-- `semantic pattern catalog nests supporting variants and separates unmatched evidence` — Proves the default catalog contains semantic approvable patterns, linked variants remain nested evidence, unmatched matchers use a separate read-only view, and Save behavior remains stable.
+- `semantic pattern catalog reviews variants and observations with accessible lazy evidence controls` — Proves semantic families expose implementation and observation decisions, accessible filters and expansion controls, explicit missing-evidence reconciliation, and bounded crop rendering while unmatched matchers remain read-only.
+- `context-only diagnostics stay outside approval while mixed element proof saves cleanly` — Proves high-volume checkpoint context remains collapsed, bounded, disposition-free, and excluded from approval while valid mixed element proof can save and context-only families fail with a focused actionable issue.
+- `feedback taxonomy renders independent families and a read-only superseded reconciliation record` — Proves contextual guidance, inline validation, and toast evidence have independent controls and corrected targets while the broad legacy family preserves its decision without remaining approvable.
+- `Boolean taxonomy renders independent behavior families and a read-only superseded reconciliation record` — Proves Checkbox, Switch/toggle, and Radio-group evidence have independent family, variant, and observation controls while the broad legacy family remains read-only and cannot receive transferred decisions.
 - `direct-route entry points edit, persist, and reject malformed paths accessibly` — Proves reviewers can enter and save a canonical direct route while malformed paths receive linked inline errors, preserve focus, and cannot be accepted or saved.
 - `tabs and lists follow the arrow, Home, and End keyboard pattern` — Proves keyboard users can move between tabs and through inbox items across outcome groups without a pointer.
 - `the Audit tab shows the saved advisory result and excludes unsaved edits` — Proves the integrated read-only use-case area uses the exact saved revision, keeps unsaved edits out, exposes the prominent refresh-required banner, keeps the fallback prompt collapsed while copy works, opens/focuses it after clipboard denial, and exposes independent interface scores without repository writes.
@@ -196,11 +202,12 @@ application.
 - `pattern context coverage and manifest provenance bind completion and unsupported collection blocks it` — Proves rerun completion requires fresh candidate, manifest, and one attempted context envelope per successful journey while explicit empty observation remains valid.
 - `clean completion becomes current and any new save invalidates it immediately` — Proves a gap-free rerun produces current status while the next authoritative save invalidates it by exact revision binding.
 
-## `test/review-server.test.mjs` (12 tests)
+## `test/review-server.test.mjs` (13 tests)
 
 - `the review server binds only to loopback and serves self-contained assets with strict headers` — Proves the app is bound to 127.0.0.1, never answers on other interfaces, and serves assets with a restrictive content security policy and no external URLs.
 - `the review API requires the session token and a loopback Host header` — Proves API calls without the session token or with a rebinding Host header are refused.
 - `pattern visual endpoint serves only token-authorized declared hash-verified assets` — Proves visual serving requires the exact token and candidate declaration, rejects traversal, and rechecks image hashes before returning safe media.
+- `pattern review API preserves legacy approvals and rejects unresolved granular approval` — Proves version-2 approvals evaluate unchanged while the server rejects a newly edited version-3 aggregate approval with unresolved evidence.
 - `the review API rejects cross-origin, cross-site, non-JSON, and oversized requests` — Proves cross-origin and cross-site requests, wrong content types, oversized or malformed bodies, unknown methods and paths, and approval claims are rejected.
 - `the review API preserves undecided drafts and rejects stale incomplete approval choices` — Proves server evaluation accepts draft fields without approval while refusing incomplete original or revised approval payloads without writing.
 - `evaluate never writes files and save writes only the review and its preview` — Proves evaluation is read-only, saving writes exactly the authoritative decisions and inactive preview, returns/reloads a handoff bound to the just-saved revision/hash, and refuses a replayed stale revision.
@@ -304,7 +311,18 @@ application.
 - `target ratchet compares direction from the immutable operational floor` — Proves an improvement advances the target floor and later movement toward old debt is a regression.
 - `target breaches render independently with actionable recommendations` — Proves target failures remain separate from quality findings and receive specific remediation text.
 
-## `test/ui-patterns.test.mjs` (14 tests)
+## `test/ui-pattern-collector.test.mjs` (8 tests)
+
+- `paint attestation accepts stable visible paint and retains a focus rectangle` — Proves capture-stable visible geometry produces eligible element proof and preserves optional control-detail geometry.
+- `focus detail is retained only for an attested atomic control identity` — Proves composite or unrelated descendant controls cannot become a misleading magnified proof inset.
+- `paint attestation rejects geometry or identity changes around capture` — Proves stale elements and moving rectangles fail closed across the screenshot boundary.
+- `missing and malformed attestation fail closed without throwing in consumers` — Proves legacy and invalid proof data downgrades safely with actionable diagnostics.
+- `painted outcome requires stable viewport-intersecting hit-test proof` — Proves a painted claim cannot validate without an unobscured target hit.
+- `collector conformance reports complete element-proof capability` — Proves versioned envelopes with valid attestation reach the highest supported capability.
+- `collector conformance downgrades legacy envelopes to checkpoint context` — Proves legacy proof claims remain readable but cannot qualify as element evidence.
+- `collector conformance reports unchanged repositories at supported lower levels` — Proves repositories without runtime integration degrade to static or checkpoint capability rather than requiring product changes.
+
+## `test/ui-patterns.test.mjs` (31 tests)
 
 - `UI-pattern discovery groups matchers with stable IDs and exact locations` — Proves finite discovery groups meaningful matchers deterministically while retaining exact source locations and inherited baseline provenance.
 - `catalog compliance distinguishes approved, prohibited, tolerated growth, and candidates` — Proves catalog intent yields compliant, violation, known-debt, and pending states without treating candidates as compliant.
@@ -312,14 +330,31 @@ application.
 - `hash-bound visuals preserve authoritative pattern identity and review decisions` — Proves generated visual evidence and compliance references remain non-authoritative while stable IDs and saved decisions survive regeneration.
 - `approved-use-case relevance requires qualified runtime Browser context` — Proves only explicit runtime Browser observations joined to approved use-case intent count as seen, while static source-derived evidence and unapproved associations do not.
 - `semantic relevance aggregates every classified supporting variant and enforces row ancestry` — Proves any qualified supporting variant can establish semantic relevance while row actions require observed row, list, or table ancestry.
+- `review v3 preserves legacy decisions and adds no fabricated granular evidence decisions` — Proves legacy review roundtrips preserve version, approval, and decisions without invented evidence dispositions.
+- `checkpoint context never inherits evidence decisions or supports aggregate approval` — Proves context-only diagnostics remain ineffective and disposition-free, cannot support approval alone, and do not block a family when valid element proof is also present.
+- `variant defaults and observation overrides exclude misclassification, retain corrections, and block insufficient approval` — Proves stable variant defaults and observation overrides reconcile by identity, emit corrected targets, exclude non-proving evidence, and enforce aggregate approval blockers.
+- `family defaults resolve direct semantic evidence while stable overrides retain precedence` — Proves family defaults cover current direct semantic evidence while stable implementation-variant and observation decisions retain precedence.
+- `rerun reconciliation surfaces changed, new, and missing observations without transferring decisions` — Proves changed identities conflict, new and missing evidence remain unresolved, and prior defaults never transfer silently.
 - `visual manifests reject unsafe paths, malformed hashes, crops, and duplicate assets` — Proves the visual contract fails closed for traversal, invalid content hashes, impossible crop geometry, and ambiguous asset identities.
+- `visual manifest v2 validates element identity and geometry while v1 remains context-only compatible` — Proves element claims require hash-bound in-image geometry, semantic provenance, and stable identity while legacy evidence remains readable only as checkpoint context.
+- `semantic hydration keeps exact runtime classifications despite static-variant conflicts or no variant` — Proves exact runtime semantic observations survive conflicting or absent static matcher relationships with explicit association diagnostics.
 - `semantic visual manifest keeps distinct canonical Primary and Destructive specimens` — Proves direct semantic visuals preserve blue Primary and labelled trigger/final Destructive evidence instead of inheriting one generic raw specimen.
 - `semantic action candidates group raw matchers without losing ambiguous memberships` — Proves ten stable friendly action candidates account for every raw membership while red navigation, destructive icons, and conditional duplicates remain explicit.
-- `design-system profile emits source-backed typography and table candidates and discloses navigation and font gaps` — Proves broader semantic families are emitted only from discovered components while unsupported native navigation and font-system claims remain explicit evidence gaps.
+- `design-system profile emits source-backed typography and runtime-gated Table candidates` — Proves static Table identity remains unresolved while hash-bound runtime structure gates independently reviewable families.
 - `expanded design-system families classify deterministic source-backed fixtures without treating frequency as canonical` — Proves navigation, inputs, feedback, data-display, typography, and layout source evidence classify deterministically without making frequency a canonical-pattern claim.
+- `feedback taxonomy splits persistent guidance, local validation, and transient notifications without source-name inference` — Proves explicit runtime subtype evidence assigns each observation exactly once, ambiguous legacy feedback fails unresolved, and icons or dismissal affordances never determine lifecycle.
+- `Boolean taxonomy independently classifies checkbox, switch, and radio behavior while ambiguous custom controls remain unresolved` — Proves normalized component, role, and native-input evidence assigns each runtime observation exactly once while conflicting or custom control identities fail unresolved rather than being guessed from shape.
+- `Boolean taxonomy migration preserves the broad decision without inheritance and keeps replacement approvals independent` — Proves the broad compatibility decision remains on its stable ID, new Checkbox, Switch/toggle, and Radio-group families receive no fabricated decisions, and each replacement can be reviewed independently.
+- `semantic review migration preserves a superseded decision without inheriting it into replacements` — Proves an exact broad-family decision remains on its stable compatibility ID while every replacement begins with independent unresolved intent and evidence.
 - `literal red risk navigation remains unresolved instead of silently destructive` — Proves color alone cannot classify a risk-navigation control as Destructive.
 - `review-prop matcher expansion preserves semantic IDs and raw decisions through aliases` — Proves a color-aware raw matcher split retains semantic stable IDs and exact prior raw decisions with explicit alias provenance.
 - `semantic migration preserves raw decisions separately and semantic candidates stay pending` — Proves legacy raw intent remains auditable by raw ID without silently approving the new semantic candidate or reporting it compliant.
+- `runtime DOM table classifier distinguishes structural families and traits` — Proves flat, grouped-header, sectioned-body, expandable-detail, sorting, row-action, and compound structures derive from generic DOM semantics.
+- `nested tables classify independently without leaking structure into their parent` — Proves a parent expandable Table and its nested detail Table retain independent identities, rows, and semantic families.
+- `runtime table classification fails closed on ambiguous or unavailable DOM identity` — Proves duplicate matches and missing hash-bound DOM snapshots remain unresolved rather than guessed.
+- `Table composite proof rejects clipped fragments and keeps visible structural descendants` — Proves normalized DOM rows plus full/clipped paint geometry reject viewport slivers and empty composites while retaining meaningful visible Table proof.
+- `Table runtime evidence splits with zero loss and suppresses nested focus detail` — Proves every Table observation attaches exactly once while nested icon or action focus rectangles cannot masquerade as Table proof.
+- `superseded broad Table decisions do not transfer to structural replacements` — Proves the broad compatibility decision remains read-only while structural families and their accessibility requirements stay independently reviewable.
 
 ## `test/verdicts.test.mjs` (9 tests)
 

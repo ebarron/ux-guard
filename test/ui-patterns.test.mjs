@@ -11,18 +11,56 @@ import {
   emptyUiPatternReview,
   finalizeUiPatternReview,
   migrateUiPatternReview,
+  parseUiPatternReview,
   parseUiPatternVisualManifest,
   serializeUiPatternArtifact,
   uiPatternCompliance,
+  uiPatternEvidenceReconciliation,
+  uiPatternObservationSnapshot,
   uiPatternUseCaseRelevance,
+  uiPatternVisualProof,
 } from '../lib/ui-patterns.mjs';
 import { semanticPatternId } from '../lib/semantic-ui-patterns.mjs';
+import { sha256 } from '../lib/run-contract.mjs';
+import {
+  assessRuntimeTableCompositeProof,
+  classifyRuntimeTableAsset,
+  classifyTableDomSnapshot,
+} from '../lib/table-evidence.mjs';
 import {
   DEFAULT_UI_PATTERN_PATHS,
   evaluateUiPatternContext,
   loadUiPatternReviewContext,
   saveUiPatternReview,
 } from '../lib/ui-pattern-store.mjs';
+
+function validPaintAttestation(rect) {
+  return {
+    kind: 'ux-guard-element-paint-attestation',
+    version: 1,
+    outcome: 'painted',
+    reasonCodes: ['capture-stable', 'painted'],
+    identityHash: 'a'.repeat(24),
+    identityStable: true,
+    geometryStable: true,
+    geometry: {
+      before: { ...rect },
+      after: { ...rect },
+      visible: { ...rect },
+      viewport: { width: 1440, height: 900 },
+      intersectionRatio: 1,
+    },
+    visibility: {
+      checkVisibilitySupported: true,
+      checkVisibilityResult: true,
+      effectiveOpacity: 1,
+      display: 'block',
+      visibility: 'visible',
+      contentVisibility: 'visible',
+    },
+    hitTest: { samples: 9, targetHits: 9 },
+  };
+}
 
 const config = {
   patterns: {
@@ -79,6 +117,110 @@ function scan({ extraDebt = false } = {}) {
           ]
         : []),
     ],
+  };
+}
+
+function booleanEvidenceFixture({ suffix = '' } = {}) {
+  const usage = (size, line) => ({
+    component: 'Switch',
+    props: { size },
+    evidence: { props: { size: [size] }, text: [`Switch ${size}`] },
+    file: 'src/Fields.tsx',
+    line,
+    column: 1,
+  });
+  const candidate = createUiPatternCandidate({
+    scan: {
+      files: ['src/Fields.tsx'],
+      componentUsages: [
+        usage('sm', 1),
+        usage('md', 2),
+        usage('lg', 3),
+      ],
+      occurrences: [],
+    },
+    config: {
+      patterns: {
+        components: {
+          module: '@generic/ui',
+          props: ['size'],
+        },
+        semantic: { profile: 'design-system-v1' },
+      },
+    },
+    baseline: { debt: {} },
+    source: {},
+  });
+  const semanticId = semanticPatternId('switch-toggle');
+  const assets = candidate.implementationVariants
+    .filter(({ matcher }) => matcher.component === 'Switch')
+    .map((variant, index) => {
+      const size = variant.matcher.props.size;
+      const identity = `switch-${size}${suffix}`;
+      return {
+        variant,
+        asset: {
+          id: `boolean-${identity}`,
+          kind: 'context',
+          evidenceMode: 'element-observation',
+          path: `evidence/${identity}.png`,
+          sha256: `sha256:${String(index + 1).repeat(64)}`,
+          mediaType: 'image/png',
+          width: 100,
+          height: 40,
+          alt: `Switch ${size} runtime evidence.`,
+          state: 'journey-visible',
+          variantLabel: `Switch ${size}`,
+          crop: { x: 2, y: 3, width: 30, height: 18 },
+          paintAttestation: validPaintAttestation({
+            x: 2,
+            y: 3,
+            width: 30,
+            height: 18,
+          }),
+          source: {
+            type: 'executed-browser-journey-context',
+            interfaceId: 'browser-ui',
+            useCaseId: 'edit-settings',
+            journeyId: 'default',
+            variantId: 'default',
+            executionStatus: 'successful',
+            route: '/settings',
+            checkpoint: 'fields-ready',
+            semanticPatternId: semanticId,
+            semanticClassification: 'classified',
+            patternVariantId: variant.id,
+            elementFingerprint: String(index + 1).repeat(24),
+            semanticReason: `Switch ${size} adapter is observed.`,
+            runtime: {
+              component: 'Switch',
+              adapter: `switch-${size}-v1`,
+              ancestry: { form: true },
+            },
+          },
+        },
+      };
+    });
+  const manifest = createUiPatternVisualManifest({
+    source: {},
+    patterns: assets.map(({ variant, asset }) => ({
+      patternId: variant.id,
+      status: 'available',
+      reason: null,
+      contextReason: null,
+      assets: [asset],
+    })),
+  });
+  const withVisuals = applyUiPatternVisualManifest(candidate, manifest, {
+    path: `evidence/boolean${suffix || '-base'}.json`,
+    sha256: `sha256:${(suffix ? 'b' : 'a').repeat(64)}`,
+  });
+  return {
+    candidate: withVisuals,
+    pattern: withVisuals.patterns.find(({ id }) => id === semanticId),
+    assets: withVisuals.patterns
+      .find(({ id }) => id === semanticId)
+      .visualEvidence.assets.filter(({ kind }) => kind === 'context'),
   };
 }
 
@@ -308,6 +450,7 @@ test('approved-use-case relevance requires qualified runtime Browser context', (
   const contextAsset = {
     id: 'review-dashboard-context',
     kind: 'context',
+    evidenceMode: 'element-observation',
     path: 'evidence/review-dashboard.png',
     sha256: `sha256:${'d'.repeat(64)}`,
     mediaType: 'image/png',
@@ -316,6 +459,13 @@ test('approved-use-case relevance requires qualified runtime Browser context', (
     alt: 'Button observed while reviewing the dashboard.',
     state: 'journey-visible',
     variantLabel: 'Dashboard button',
+    crop: { x: 2, y: 3, width: 30, height: 18 },
+    paintAttestation: validPaintAttestation({
+      x: 2,
+      y: 3,
+      width: 30,
+      height: 18,
+    }),
     source: {
       type: 'executed-browser-journey-context',
       interfaceId: 'browser-ui',
@@ -324,6 +474,8 @@ test('approved-use-case relevance requires qualified runtime Browser context', (
       variantId: 'default',
       executionStatus: 'successful',
       route: '/dashboard',
+      elementFingerprint: 'd'.repeat(24),
+      semanticReason: 'The dashboard Button is visibly observed.',
       runtime: { component: 'Button', text: 'Review' },
     },
   };
@@ -345,10 +497,16 @@ test('approved-use-case relevance requires qualified runtime Browser context', (
           'A source-derived aid is not runtime Browser context.',
         assets: [
           {
-            ...contextAsset,
             id: 'static-source-aid',
             kind: 'aid',
             path: 'evidence/static-aid.png',
+            sha256: contextAsset.sha256,
+            mediaType: contextAsset.mediaType,
+            width: contextAsset.width,
+            height: contextAsset.height,
+            alt: 'Source-derived dashboard Button aid.',
+            state: contextAsset.state,
+            variantLabel: contextAsset.variantLabel,
             source: { type: 'source-derived-assessment-aid' },
           },
         ],
@@ -433,6 +591,7 @@ test('semantic relevance aggregates every classified supporting variant and enfo
   }) => ({
     id,
     kind: 'context',
+    evidenceMode: 'element-observation',
     path: `evidence/${id}.png`,
     sha256:
       `sha256:${(id === 'merge-primary' ? 'a' : 'b').repeat(64)}`,
@@ -442,6 +601,13 @@ test('semantic relevance aggregates every classified supporting variant and enfo
     alt: id,
     state: 'journey-visible',
     variantLabel: id,
+    crop: { x: 2, y: 3, width: 30, height: 18 },
+    paintAttestation: validPaintAttestation({
+      x: 2,
+      y: 3,
+      width: 30,
+      height: 18,
+    }),
     source: {
       type: 'executed-browser-journey-context',
       interfaceId: 'browser-ui',
@@ -451,7 +617,14 @@ test('semantic relevance aggregates every classified supporting variant and enfo
       executionStatus: 'successful',
       semanticPatternId,
       semanticClassification: 'classified',
-      runtime: { ancestry },
+      elementFingerprint:
+        (id === 'merge-primary' ? 'a' : 'b').repeat(24),
+      semanticReason: 'The runtime element is visibly paint-attested.',
+      runtime: {
+        component:
+          id === 'merge-primary' ? 'Button' : 'ActionIcon',
+        ancestry,
+      },
     },
   });
   const manifest = createUiPatternVisualManifest({
@@ -501,6 +674,430 @@ test('semantic relevance aggregates every classified supporting variant and enfo
     'not-seen',
   );
   assert.equal(relevance.byPattern[rowVariant.id].status, 'seen');
+});
+
+test('review v3 preserves legacy decisions and adds no fabricated granular evidence decisions', () => {
+  const { candidate, pattern } = booleanEvidenceFixture();
+  const legacy = emptyUiPatternReview(
+    DEFAULT_UI_PATTERN_PATHS.candidate,
+    candidate.canonicalHash,
+  );
+  legacy.version = 2;
+  delete legacy.evidenceReviews;
+  legacy.decisions[pattern.id] = {
+    status: 'approved',
+    rationale: 'Previously approved owner intent.',
+    allowedContexts: ['Forms'],
+  };
+  const finalized = finalizeUiPatternReview(legacy, candidate);
+  const parsed = parseUiPatternReview(
+    serializeUiPatternArtifact(finalized),
+    candidate,
+  );
+  assert.equal(parsed.version, 2);
+  assert.equal(parsed.decisions[pattern.id].status, 'approved');
+  assert.equal(parsed.evidenceReviews, undefined);
+  assert.deepEqual(parsed.decisions, finalized.decisions);
+});
+
+test('checkpoint context never inherits evidence decisions or supports aggregate approval', () => {
+  const { candidate, pattern, assets } = booleanEvidenceFixture();
+  const contextOnly = structuredClone(assets[0]);
+  contextOnly.id = 'boolean-context-only';
+  contextOnly.path = 'evidence/boolean-context-only.png';
+  contextOnly.sha256 = `sha256:${'d'.repeat(64)}`;
+  contextOnly.source.elementFingerprint = 'd'.repeat(24);
+  delete contextOnly.paintAttestation;
+  const nextCandidate = applyUiPatternVisualManifest(
+    candidate,
+    createUiPatternVisualManifest({
+      source: {},
+      patterns: [
+        {
+          patternId: contextOnly.source.patternVariantId,
+          status: 'available',
+          reason: null,
+          contextReason: null,
+          assets: [contextOnly],
+        },
+      ],
+    }),
+    {
+      path: 'evidence/context-only.json',
+      sha256: `sha256:${'d'.repeat(64)}`,
+    },
+  );
+  const nextPattern = nextCandidate.patterns.find(
+    ({ id }) => id === pattern.id,
+  );
+  const review = emptyUiPatternReview(
+    DEFAULT_UI_PATTERN_PATHS.candidate,
+    nextCandidate.canonicalHash,
+  );
+  review.evidenceReviews[nextPattern.id] = {
+    snapshot: {},
+    familyDefault: { disposition: 'correct', rationale: null },
+    variantDefaults: {},
+    observationOverrides: {},
+  };
+  let reconciliation = uiPatternEvidenceReconciliation(
+    nextCandidate,
+    finalizeUiPatternReview(review, nextCandidate),
+    nextPattern.id,
+  );
+  assert.equal(reconciliation.counts.contextOnly, 1);
+  assert.equal(reconciliation.counts.effective, 0);
+  assert.equal(reconciliation.counts.unreviewed, 0);
+  assert.equal(reconciliation.observations[0].evidenceStatus, 'context-only');
+  assert.equal(reconciliation.observations[0].dispositionSource, null);
+  assert.equal(reconciliation.blocking, 1);
+  review.decisions[nextPattern.id] = {
+    status: 'approved',
+    rationale: 'Attempted context-only approval.',
+    allowedContexts: [],
+  };
+  assert.throws(
+    () => finalizeUiPatternReview(review, nextCandidate),
+    /approval has 1 unresolved/,
+  );
+
+  const mixedCandidate = applyUiPatternVisualManifest(
+    candidate,
+    createUiPatternVisualManifest({
+      source: {},
+      patterns: [
+        {
+          patternId: assets[0].source.patternVariantId,
+          status: 'available',
+          reason: null,
+          contextReason: null,
+          assets: [assets[0], contextOnly],
+        },
+      ],
+    }),
+    {
+      path: 'evidence/mixed-proof-context.json',
+      sha256: `sha256:${'e'.repeat(64)}`,
+    },
+  );
+  const mixedPattern = mixedCandidate.patterns.find(
+    ({ id }) => id === pattern.id,
+  );
+  const mixedReview = emptyUiPatternReview(
+    DEFAULT_UI_PATTERN_PATHS.candidate,
+    mixedCandidate.canonicalHash,
+  );
+  mixedReview.evidenceReviews[mixedPattern.id] = {
+    snapshot: {
+      [assets[0].id]: uiPatternObservationSnapshot(assets[0]),
+    },
+    familyDefault: { disposition: 'correct', rationale: null },
+    variantDefaults: {},
+    observationOverrides: {},
+  };
+  mixedReview.decisions[mixedPattern.id] = {
+    status: 'approved',
+    rationale: 'Visible element proof supports this family.',
+    allowedContexts: [],
+  };
+  const mixedFinal = finalizeUiPatternReview(
+    mixedReview,
+    mixedCandidate,
+  );
+  reconciliation = uiPatternEvidenceReconciliation(
+    mixedCandidate,
+    mixedFinal,
+    mixedPattern.id,
+  );
+  assert.equal(reconciliation.counts.correct, 1);
+  assert.equal(reconciliation.counts.contextOnly, 1);
+  assert.equal(reconciliation.counts.effective, 1);
+  assert.equal(reconciliation.blocking, 0);
+});
+
+test('variant defaults and observation overrides exclude misclassification, retain corrections, and block insufficient approval', () => {
+  const { candidate, pattern, assets } = booleanEvidenceFixture();
+  const review = emptyUiPatternReview(
+    DEFAULT_UI_PATTERN_PATHS.candidate,
+    candidate.canonicalHash,
+  );
+  const snapshots = Object.fromEntries(
+    assets.map((asset) => [
+      asset.id,
+      uiPatternObservationSnapshot(asset),
+    ]),
+  );
+  const variantByAdapter = Object.fromEntries(
+    assets.map((asset) => [
+      asset.source.runtime.adapter,
+      asset.source.patternVariantId,
+    ]),
+  );
+  review.evidenceReviews[pattern.id] = {
+    snapshot: snapshots,
+    variantDefaults: Object.fromEntries(
+      Object.values(variantByAdapter).map((id) => [
+        id,
+        { disposition: 'correct', rationale: null },
+      ]),
+    ),
+    observationOverrides: {},
+  };
+  const [, checkbox, radio] = assets;
+  review.evidenceReviews[pattern.id].observationOverrides[checkbox.id] = {
+    disposition: 'misclassified',
+    rationale: 'This runtime element belongs to status feedback.',
+    correctedSemanticPatternId: semanticPatternId('status-badge'),
+    expected: snapshots[checkbox.id],
+  };
+  review.evidenceReviews[pattern.id].observationOverrides[radio.id] = {
+    disposition: 'not-enough-evidence',
+    rationale: 'The crop omits the option label.',
+    expected: snapshots[radio.id],
+  };
+  const reviewed = finalizeUiPatternReview(review, candidate);
+  let reconciliation = uiPatternEvidenceReconciliation(
+    candidate,
+    reviewed,
+    pattern.id,
+  );
+  assert.deepEqual(reconciliation.counts, {
+    total: 3,
+    effective: 1,
+    inherited: 0,
+    unreviewed: 0,
+    correct: 1,
+    misclassified: 1,
+    insufficient: 1,
+    new: 0,
+    conflict: 0,
+    contextOnly: 0,
+    missing: 0,
+    flagged: 0,
+  });
+  assert.deepEqual(reconciliation.correctionItems, [
+    {
+      patternId: pattern.id,
+      observationId: checkbox.id,
+      implementationVariantId: checkbox.source.patternVariantId,
+      correctedSemanticPatternId: semanticPatternId('status-badge'),
+      rationale: 'This runtime element belongs to status feedback.',
+    },
+  ]);
+  reviewed.decisions[pattern.id] = {
+    status: 'approved',
+    rationale: 'Approve only reconciled evidence.',
+    allowedContexts: ['Forms'],
+  };
+  assert.throws(
+    () => finalizeUiPatternReview(reviewed, candidate),
+    /approval has 1 unresolved/,
+  );
+  reviewed.decisions[pattern.id] = {
+    status: 'prohibited',
+    rationale:
+      'This semantic family is prohibited as a policy decision.',
+    allowedContexts: [],
+  };
+  assert.equal(
+    finalizeUiPatternReview(reviewed, candidate).decisions[pattern.id]
+      .status,
+    'prohibited',
+    'evidence quality does not redefine the family policy decision',
+  );
+  reviewed.decisions[pattern.id] = {
+    status: 'approved',
+    rationale: 'Approve only reconciled evidence.',
+    allowedContexts: ['Forms'],
+  };
+  delete reviewed.evidenceReviews[pattern.id].observationOverrides[radio.id];
+  const resolved = finalizeUiPatternReview(reviewed, candidate);
+  reconciliation = uiPatternEvidenceReconciliation(
+    candidate,
+    resolved,
+    pattern.id,
+  );
+  assert.equal(reconciliation.blocking, 0);
+  assert.equal(
+    resolved.decisions[pattern.id]
+      .status,
+    'approved',
+  );
+  const relevance = uiPatternUseCaseRelevance(candidate, {
+    approvedUseCases: [
+      { id: 'edit-settings', title: 'Edit settings' },
+    ],
+    review: resolved,
+  });
+  assert.equal(relevance.byPattern[pattern.id].observations.length, 2);
+  assert.equal(
+    relevance.byPattern[pattern.id].allObservations.find(
+      ({ assetId }) => assetId === checkbox.id,
+    ).evidenceStatus,
+    'misclassified',
+  );
+  assert.equal(relevance.correctionItems.length, 1);
+});
+
+test('family defaults resolve direct semantic evidence while stable overrides retain precedence', () => {
+  const { candidate, pattern, assets } = booleanEvidenceFixture();
+  assert.equal(pattern.implementationVariants.length, 3);
+  assert.ok(
+    pattern.implementationVariants.every(({ rawName }) =>
+      rawName.startsWith('Switch:'),
+    ),
+  );
+  const review = emptyUiPatternReview(
+    DEFAULT_UI_PATTERN_PATHS.candidate,
+    candidate.canonicalHash,
+  );
+  const snapshots = Object.fromEntries(
+    assets.map((asset) => [
+      asset.id,
+      uiPatternObservationSnapshot(asset),
+    ]),
+  );
+  const [switchAsset, checkbox, radio] = assets;
+  review.evidenceReviews[pattern.id] = {
+    snapshot: snapshots,
+    familyDefault: { disposition: 'correct', rationale: null },
+    variantDefaults: {
+      [checkbox.source.patternVariantId]: {
+        disposition: 'misclassified',
+        rationale: 'This implementation does not represent a boolean choice.',
+      },
+    },
+    observationOverrides: {
+      [radio.id]: {
+        disposition: 'not-enough-evidence',
+        rationale: 'The current crop omits the option label.',
+        expected: snapshots[radio.id],
+      },
+    },
+  };
+  const finalized = finalizeUiPatternReview(review, candidate);
+  const reconciliation = uiPatternEvidenceReconciliation(
+    candidate,
+    finalized,
+    pattern.id,
+  );
+  assert.deepEqual(reconciliation.counts, {
+    total: 3,
+    effective: 1,
+    inherited: 0,
+    unreviewed: 0,
+    correct: 1,
+    misclassified: 1,
+    insufficient: 1,
+    new: 0,
+    conflict: 0,
+    contextOnly: 0,
+    missing: 0,
+    flagged: 0,
+  });
+  assert.equal(
+    reconciliation.observations.find(
+      ({ assetId }) => assetId === switchAsset.id,
+    ).dispositionSource,
+    'semantic-family',
+  );
+  assert.equal(
+    reconciliation.observations.find(
+      ({ assetId }) => assetId === checkbox.id,
+    ).dispositionSource,
+    'implementation-variant',
+  );
+  assert.equal(
+    reconciliation.observations.find(
+      ({ assetId }) => assetId === radio.id,
+    ).dispositionSource,
+    'observation',
+  );
+});
+
+test('rerun reconciliation surfaces changed, new, and missing observations without transferring decisions', () => {
+  const { candidate, pattern, assets } = booleanEvidenceFixture();
+  const review = emptyUiPatternReview(
+    DEFAULT_UI_PATTERN_PATHS.candidate,
+    candidate.canonicalHash,
+  );
+  review.evidenceReviews[pattern.id] = {
+    snapshot: Object.fromEntries(
+      assets.map((asset) => [
+        asset.id,
+        uiPatternObservationSnapshot(asset),
+      ]),
+    ),
+    variantDefaults: Object.fromEntries(
+      assets.map((asset) => [
+        asset.source.patternVariantId,
+        { disposition: 'correct', rationale: null },
+      ]),
+    ),
+    observationOverrides: {},
+  };
+  const finalized = finalizeUiPatternReview(review, candidate);
+  const byAdapter = new Map(
+    assets.map((asset) => [asset.source.runtime.adapter, asset]),
+  );
+  const changedSwitch = structuredClone(
+    byAdapter.get('switch-sm-v1'),
+  );
+  changedSwitch.source.elementFingerprint = '9'.repeat(24);
+  const checkbox = structuredClone(byAdapter.get('switch-md-v1'));
+  const addedCheckbox = structuredClone(checkbox);
+  addedCheckbox.id = 'boolean-checkbox-new';
+  addedCheckbox.source.elementFingerprint = '8'.repeat(24);
+  addedCheckbox.sha256 = `sha256:${'8'.repeat(64)}`;
+  addedCheckbox.path = 'evidence/checkbox-new.png';
+  const rerunManifest = createUiPatternVisualManifest({
+    source: {},
+    patterns: [
+      {
+        patternId: changedSwitch.source.patternVariantId,
+        status: 'available',
+        reason: null,
+        contextReason: null,
+        assets: [changedSwitch],
+      },
+      {
+        patternId: checkbox.source.patternVariantId,
+        status: 'available',
+        reason: null,
+        contextReason: null,
+        assets: [checkbox, addedCheckbox],
+      },
+    ],
+  });
+  const nextCandidate = applyUiPatternVisualManifest(
+    candidate,
+    rerunManifest,
+    {
+      path: 'evidence/rerun.json',
+      sha256: `sha256:${'9'.repeat(64)}`,
+    },
+  );
+  const migrated = migrateUiPatternReview(
+    finalized,
+    candidate,
+    nextCandidate,
+  );
+  const reconciliation = uiPatternEvidenceReconciliation(
+    nextCandidate,
+    migrated,
+    pattern.id,
+  );
+  assert.equal(reconciliation.counts.conflict, 1);
+  assert.equal(reconciliation.counts.new, 1);
+  assert.equal(reconciliation.counts.missing, 1);
+  assert.equal(reconciliation.blocking, 3);
+  assert.equal(
+    reconciliation.observations.find(
+      ({ assetId }) => assetId === addedCheckbox.id,
+    ).evidenceStatus,
+    'new',
+    'a stable variant default cannot silently approve a new observation',
+  );
 });
 
 test('visual manifests reject unsafe paths, malformed hashes, crops, and duplicate assets', () => {
@@ -559,6 +1156,353 @@ test('visual manifests reject unsafe paths, malformed hashes, crops, and duplica
         ],
       }),
     /repeats asset safe-asset/,
+  );
+});
+
+test('visual manifest v2 validates element identity and geometry while v1 remains context-only compatible', () => {
+  const candidate = createUiPatternCandidate({
+    scan: scan(),
+    config,
+    baseline,
+    source: {},
+  });
+  const patternId = candidate.patterns[0].id;
+  const elementAsset = {
+    id: 'runtime-element',
+    kind: 'context',
+    evidenceMode: 'element-observation',
+    path: 'evidence/runtime.png',
+    sha256: `sha256:${'4'.repeat(64)}`,
+    mediaType: 'image/png',
+    width: 100,
+    height: 60,
+    alt: 'Runtime Button element.',
+    state: 'journey-visible',
+    variantLabel: 'Button element',
+    crop: { x: 10, y: 8, width: 40, height: 20 },
+    paintAttestation: validPaintAttestation({
+      x: 10,
+      y: 8,
+      width: 40,
+      height: 20,
+    }),
+    source: {
+      type: 'executed-browser-journey-context',
+      interfaceId: 'browser-ui',
+      useCaseId: 'review-dashboard',
+      journeyId: 'default',
+      variantId: 'default',
+      executionStatus: 'successful',
+      elementFingerprint: 'a'.repeat(24),
+      semanticReason: 'The runtime Button has primary action semantics.',
+      runtime: { component: 'Button' },
+    },
+  };
+  const entry = (asset) => ({
+    patternId,
+    status: 'available',
+    reason: null,
+    contextReason: null,
+    assets: [asset],
+  });
+  const manifest = createUiPatternVisualManifest({
+    source: {},
+    patterns: [entry(elementAsset)],
+  });
+  assert.equal(manifest.version, 2);
+  assert.equal(uiPatternVisualProof(elementAsset).mode, 'element-observation');
+  const legacyUnattested = structuredClone(elementAsset);
+  delete legacyUnattested.paintAttestation;
+  assert.equal(
+    uiPatternVisualProof(legacyUnattested).mode,
+    'checkpoint-context',
+  );
+  assert.equal(
+    uiPatternObservationSnapshot(elementAsset).evidenceMode,
+    'element-observation',
+  );
+  assert.equal(
+    uiPatternObservationSnapshot(legacyUnattested).evidenceMode,
+    'checkpoint-context',
+    'proof downgrade changes the reconciliation snapshot visibly',
+  );
+  assert.match(
+    uiPatternVisualProof(legacyUnattested).diagnostics.join(' '),
+    /legacy evidence is context only/i,
+  );
+  const focused = {
+    ...elementAsset,
+    focusRect: { x: 10, y: 8, width: 16, height: 16 },
+    paintAttestation: {
+      ...elementAsset.paintAttestation,
+      focusRect: { x: 10, y: 8, width: 16, height: 16 },
+    },
+  };
+  assert.doesNotThrow(() =>
+    createUiPatternVisualManifest({
+      source: {},
+      patterns: [entry(focused)],
+    }),
+  );
+  assert.throws(
+    () =>
+      createUiPatternVisualManifest({
+        source: {},
+        patterns: [
+          entry({
+            ...focused,
+            focusRect: { x: 70, y: 8, width: 16, height: 16 },
+          }),
+        ],
+      }),
+    /inside the element crop/,
+  );
+  for (const [asset, message] of [
+    [
+      { ...elementAsset, crop: { x: 90, y: 8, width: 40, height: 20 } },
+      /inside the declared image/,
+    ],
+    [
+      {
+        ...elementAsset,
+        source: { ...elementAsset.source, elementFingerprint: null },
+      },
+      /must identify the runtime element/,
+    ],
+    [
+      {
+        ...elementAsset,
+        source: { ...elementAsset.source, semanticReason: '' },
+      },
+      /must explain the association/,
+    ],
+  ]) {
+    assert.throws(
+      () =>
+        createUiPatternVisualManifest({
+          source: {},
+          patterns: [entry(asset)],
+        }),
+      message,
+    );
+  }
+
+  const legacy = structuredClone(manifest);
+  legacy.version = 1;
+  delete legacy.patterns[0].assets[0].evidenceMode;
+  legacy.patterns[0].assets[0].crop = {
+    x: 90,
+    y: 8,
+    width: 40,
+    height: 20,
+  };
+  delete legacy.patterns[0].assets[0].source.elementFingerprint;
+  delete legacy.patterns[0].assets[0].source.semanticReason;
+  legacy.canonicalHash = '';
+  legacy.canonicalHash = `sha256:${sha256(legacy)}`;
+  assert.equal(
+    parseUiPatternVisualManifest(JSON.stringify(legacy)).version,
+    1,
+  );
+});
+
+test('semantic hydration keeps exact runtime classifications despite static-variant conflicts or no variant', () => {
+  const candidate = createUiPatternCandidate({
+    scan: {
+      files: ['src/Runtime.tsx'],
+      componentUsages: [
+        {
+          component: 'Button',
+          props: { variant: 'filled' },
+          file: 'src/Runtime.tsx',
+          line: 1,
+          column: 1,
+        },
+        {
+          component: 'Badge',
+          props: { variant: 'outline' },
+          file: 'src/Runtime.tsx',
+          line: 2,
+          column: 1,
+        },
+      ],
+      occurrences: [],
+    },
+    config: {
+      patterns: {
+        components: { module: '@generic/ui' },
+        semantic: { profile: 'design-system-v1' },
+      },
+    },
+    baseline: { debt: {} },
+    source: {},
+  });
+  const buttonVariant = candidate.implementationVariants.find(
+    ({ matcher }) => matcher.component === 'Button',
+  );
+  const runtimeAsset = ({
+    id,
+    component,
+    semanticId,
+    patternVariantId,
+    fingerprint,
+  }) => ({
+    id,
+    kind: 'context',
+    evidenceMode: 'element-observation',
+    path: `evidence/${id}.png`,
+    sha256: `sha256:${fingerprint[0].repeat(64)}`,
+    mediaType: 'image/png',
+    width: 100,
+    height: 60,
+    alt: `${component} runtime element.`,
+    state: 'journey-visible',
+    variantLabel: component,
+    crop: { x: 2, y: 3, width: 30, height: 18 },
+    paintAttestation: validPaintAttestation({
+      x: 2,
+      y: 3,
+      width: 30,
+      height: 18,
+    }),
+    source: {
+      type: 'executed-browser-journey-context',
+      interfaceId: 'browser-ui',
+      useCaseId: 'review-dashboard',
+      journeyId: 'default',
+      variantId: 'default',
+      executionStatus: 'successful',
+      semanticPatternId: semanticId,
+      semanticClassification: 'classified',
+      patternVariantId,
+      elementFingerprint: fingerprint.repeat(24),
+      semanticReason: `${component} runtime semantics were observed.`,
+      runtime: { component },
+    },
+  });
+  const quietId = semanticPatternId('quiet-action');
+  const statusId = semanticPatternId('status-badge');
+  const manifest = createUiPatternVisualManifest({
+    source: {},
+    patterns: [
+      {
+        patternId: buttonVariant.id,
+        status: 'available',
+        reason: null,
+        contextReason: null,
+        assets: [
+          runtimeAsset({
+            id: 'quiet-static-conflict',
+            component: 'Button',
+            semanticId: quietId,
+            patternVariantId: buttonVariant.id,
+            fingerprint: '5',
+          }),
+        ],
+      },
+      {
+        patternId: statusId,
+        status: 'available',
+        reason: null,
+        contextReason: null,
+        assets: [
+          runtimeAsset({
+            id: 'badge-direct-semantic',
+            component: 'Badge',
+            semanticId: statusId,
+            patternVariantId: null,
+            fingerprint: '6',
+          }),
+        ],
+      },
+    ],
+  });
+  const hydrated = applyUiPatternVisualManifest(candidate, manifest, {
+    path: 'evidence/manifest.json',
+    sha256: `sha256:${'7'.repeat(64)}`,
+  });
+  const quiet = hydrated.patterns.find(({ id }) => id === quietId);
+  const status = hydrated.patterns.find(({ id }) => id === statusId);
+  assert.match(
+    quiet.visualEvidence.assets.find(
+      ({ id }) => id === 'quiet-static-conflict',
+    ).source.associationDiagnostic,
+    /conflicts with the static implementation-variant relationship/,
+  );
+  assert.match(
+    status.visualEvidence.assets.find(
+      ({ id }) => id === 'badge-direct-semantic',
+    ).source.associationDiagnostic,
+    /no matching static implementation variant/,
+  );
+  const directAsset = status.visualEvidence.assets.find(
+    ({ id }) => id === 'badge-direct-semantic',
+  );
+  const directReview = emptyUiPatternReview(
+    DEFAULT_UI_PATTERN_PATHS.candidate,
+    hydrated.canonicalHash,
+  );
+  directReview.evidenceReviews[statusId] = {
+    snapshot: {
+      [directAsset.id]: uiPatternObservationSnapshot(directAsset),
+    },
+    familyDefault: { disposition: 'correct', rationale: null },
+    variantDefaults: {},
+    observationOverrides: {},
+  };
+  let directReconciliation = uiPatternEvidenceReconciliation(
+    hydrated,
+    finalizeUiPatternReview(directReview, hydrated),
+    statusId,
+  );
+  assert.equal(
+    directReconciliation.blocking,
+    1,
+    'a family default does not silently clear a flagged semantic association',
+  );
+  assert.equal(
+    directReconciliation.observations[0].dispositionSource,
+    'semantic-family',
+    'direct semantic observations can be reviewed without a static variant default',
+  );
+  directReview.evidenceReviews[statusId].observationOverrides[
+    directAsset.id
+  ] = {
+    disposition: 'correct',
+    rationale: 'The owner confirmed this direct semantic association.',
+    expected: uiPatternObservationSnapshot(directAsset),
+  };
+  directReconciliation = uiPatternEvidenceReconciliation(
+    hydrated,
+    finalizeUiPatternReview(directReview, hydrated),
+    statusId,
+  );
+  assert.equal(directReconciliation.blocking, 0);
+  assert.equal(
+    directReconciliation.observations[0].dispositionSource,
+    'observation',
+    'an explicit observation decision can resolve a flagged association',
+  );
+  const refreshedManifest = createUiPatternVisualManifest({
+    source: {},
+    patterns: [manifest.patterns[0]],
+  });
+  const refreshed = applyUiPatternVisualManifest(
+    hydrated,
+    refreshedManifest,
+    {
+      path: 'evidence/refreshed-manifest.json',
+      sha256: `sha256:${'8'.repeat(64)}`,
+    },
+  );
+  assert.equal(
+    refreshed.patterns
+      .find(({ id }) => id === statusId)
+      .visualEvidence.assets.some(
+        ({ id }) => id === 'badge-direct-semantic',
+      ),
+    false,
+    'a refreshed manifest cannot retain stale direct semantic evidence',
   );
 });
 
@@ -821,7 +1765,7 @@ test('semantic action candidates group raw matchers without losing ambiguous mem
   );
 });
 
-test('design-system profile emits source-backed typography and table candidates and discloses navigation and font gaps', () => {
+test('design-system profile emits source-backed typography and runtime-gated Table candidates', () => {
   const usage = (component, props, line) => ({
     component,
     props,
@@ -858,7 +1802,7 @@ test('design-system profile emits source-backed typography and table candidates 
   const semantic = candidate.patterns.filter(
     ({ matcher }) => matcher.kind === 'semantic-pattern',
   );
-  assert.equal(semantic.length, 13);
+  assert.equal(semantic.length, 21);
   assert.deepEqual(
     Object.fromEntries(
       ['actions', 'typography', 'data-display', 'navigation'].map(
@@ -872,7 +1816,7 @@ test('design-system profile emits source-backed typography and table candidates 
     {
       actions: 10,
       typography: 2,
-      'data-display': 1,
+      'data-display': 9,
       navigation: 0,
     },
   );
@@ -891,8 +1835,16 @@ test('design-system profile emits source-backed typography and table candidates 
   );
   assert.ok(
     semantic.some(
-      ({ id, usages }) =>
-        id === semanticPatternId('data-table') && usages.count === 1,
+      ({ id, usages, supersededBy }) =>
+        id === semanticPatternId('data-table') &&
+        usages.count === 0 &&
+        supersededBy.length === 8,
+    ),
+  );
+  assert.ok(
+    candidate.unresolvedOccurrenceGroups.some(
+      ({ reason }) =>
+        /only hash-bound runtime DOM structure can classify/.test(reason),
     ),
   );
   const navigation = candidate.semanticCoverage.families.find(
@@ -907,7 +1859,8 @@ test('design-system profile emits source-backed typography and table candidates 
   assert.match(typography.limitation, /explicitly discovered theme\/CSS font-family token/);
   assert.equal(candidate.membershipAccounting.complete, true);
   assert.equal(candidate.membershipAccounting.rawMatcherMemberships, 5);
-  assert.equal(candidate.membershipAccounting.classifiedSemanticMemberships, 5);
+  assert.equal(candidate.membershipAccounting.classifiedSemanticMemberships, 4);
+  assert.equal(candidate.membershipAccounting.unresolvedMemberships, 1);
 });
 
 test('expanded design-system families classify deterministic source-backed fixtures without treating frequency as canonical', () => {
@@ -961,8 +1914,8 @@ test('expanded design-system families classify deterministic source-backed fixtu
     navigation: 4,
     typography: 1,
     'data-display': 2,
-    'inputs-forms': 6,
-    'feedback-overlays': 5,
+    'inputs-forms': 8,
+    'feedback-overlays': 7,
     'layout-spacing': 7,
   });
   const reportMenu = candidate.patterns.find(
@@ -975,6 +1928,632 @@ test('expanded design-system families classify deterministic source-backed fixtu
     ),
   );
   assert.equal(candidate.membershipAccounting.complete, true);
+});
+
+test('feedback taxonomy splits persistent guidance, local validation, and transient notifications without source-name inference', () => {
+  const usage = (component, line) => ({
+    component,
+    props: {},
+    evidence: { props: {}, text: [`${component} source`] },
+    occurrence: {
+      id: `component:${component}:src/Feedback.tsx:${line}:1`,
+      conditionalMemberships: 1,
+    },
+    file: 'src/Feedback.tsx',
+    line,
+    column: 1,
+  });
+  const candidate = createUiPatternCandidate({
+    scan: {
+      files: ['src/Feedback.tsx'],
+      componentUsages: [
+        usage('Alert', 1),
+        usage('Notification', 2),
+      ],
+      occurrences: [],
+    },
+    config: {
+      patterns: {
+        components: { module: '@generic/ui' },
+        semantic: { profile: 'design-system-v1' },
+      },
+    },
+    baseline: { debt: {} },
+    source: {},
+  });
+  const ids = {
+    legacy: semanticPatternId('alert-feedback'),
+    guidance: semanticPatternId('contextual-guidance-alert'),
+    validation: semanticPatternId('inline-validation-feedback'),
+    toast: semanticPatternId('toast-notification'),
+  };
+  const legacy = candidate.patterns.find(({ id }) => id === ids.legacy);
+  assert.deepEqual(legacy.supersededBy, [
+    ids.guidance,
+    ids.validation,
+    ids.toast,
+  ]);
+  assert.equal(legacy.reviewState, 'superseded-reconciliation-required');
+  for (const id of [ids.guidance, ids.validation, ids.toast]) {
+    const pattern = candidate.patterns.find((entry) => entry.id === id);
+    assert.equal(pattern.runtimeContextOnly, true);
+    assert.equal(pattern.usages.count, 0);
+    assert.equal(pattern.implementationVariants.length, 0);
+  }
+  assert.equal(candidate.membershipAccounting.classifiedSemanticMemberships, 0);
+  assert.equal(candidate.membershipAccounting.unresolvedMemberships, 2);
+
+  const variantByComponent = Object.fromEntries(
+    candidate.implementationVariants.map((variant) => [
+      variant.matcher.component,
+      variant,
+    ]),
+  );
+  const runtimeAsset = ({
+    id,
+    component,
+    subtype,
+    checkpoint,
+    accessibleText,
+  }) => ({
+    id,
+    kind: 'context',
+    evidenceMode: 'element-observation',
+    path: `evidence/${id}.png`,
+    sha256: `sha256:${id.at(-1).repeat(64)}`,
+    mediaType: 'image/png',
+    width: 120,
+    height: 80,
+    alt: `${component} runtime element.`,
+    state: 'journey-visible',
+    variantLabel: `${component} · ${subtype}`,
+    crop: { x: 4, y: 5, width: 40, height: 24 },
+    paintAttestation: validPaintAttestation({
+      x: 4,
+      y: 5,
+      width: 40,
+      height: 24,
+    }),
+    source: {
+      type: 'executed-browser-journey-context',
+      interfaceId: 'browser-ui',
+      useCaseId: 'generic-feedback-review',
+      journeyId: 'default',
+      variantId: 'default',
+      executionStatus: 'successful',
+      route: '/feedback',
+      checkpoint,
+      semanticPatternId: ids.legacy,
+      semanticClassification: 'classified',
+      semanticSubtype: subtype,
+      semanticReason:
+        'Runtime lifecycle and placement establish the feedback behavior.',
+      patternVariantId: variantByComponent[component].id,
+      elementFingerprint: id.at(-1).repeat(24),
+      runtime: {
+        component,
+        accessibleText,
+        ancestry: {
+          dialog: subtype === 'dialog-guidance',
+          notification: subtype === 'notification-toast',
+        },
+      },
+    },
+  });
+  const assets = [
+    runtimeAsset({
+      id: 'feedback1',
+      component: 'Alert',
+      subtype: 'dialog-guidance',
+      checkpoint: 'dialog-open',
+      accessibleText: '(i) Keep this dialog open ×',
+    }),
+    runtimeAsset({
+      id: 'feedback2',
+      component: 'Alert',
+      subtype: 'inline-alert',
+      checkpoint: 'validation-failed',
+      accessibleText: 'Name is required',
+    }),
+    runtimeAsset({
+      id: 'feedback3',
+      component: 'Notification',
+      subtype: 'notification-toast',
+      checkpoint: 'save-complete',
+      accessibleText: 'Saved successfully',
+    }),
+    runtimeAsset({
+      id: 'feedback4',
+      component: 'Notification',
+      subtype: 'unknown-feedback',
+      checkpoint: 'unknown-state',
+      accessibleText: '(i) Ambiguous feedback ×',
+    }),
+  ];
+  const manifest = createUiPatternVisualManifest({
+    source: {},
+    patterns: Object.values(variantByComponent).map((variant) => ({
+      patternId: variant.id,
+      status: 'available',
+      reason: null,
+      contextReason: null,
+      assets: assets.filter(
+        ({ source }) => source.patternVariantId === variant.id,
+      ),
+    })),
+  });
+  const hydrated = applyUiPatternVisualManifest(candidate, manifest, {
+    path: 'evidence/feedback-manifest.json',
+    sha256: `sha256:${'f'.repeat(64)}`,
+  });
+  const contextIds = (id) =>
+    hydrated.patterns
+      .find((pattern) => pattern.id === id)
+      .visualEvidence.assets
+      .filter(({ kind }) => kind === 'context')
+      .map(({ id: assetId }) => assetId);
+  assert.deepEqual(contextIds(ids.guidance), ['feedback1']);
+  assert.deepEqual(contextIds(ids.validation), ['feedback2']);
+  assert.deepEqual(contextIds(ids.toast), ['feedback3']);
+  assert.deepEqual(contextIds(ids.legacy), []);
+  assert.equal(
+    new Set([
+      ...contextIds(ids.guidance),
+      ...contextIds(ids.validation),
+      ...contextIds(ids.toast),
+    ]).size,
+    3,
+  );
+  for (const id of [ids.guidance, ids.validation, ids.toast]) {
+    const pattern = hydrated.patterns.find((entry) => entry.id === id);
+    assert.equal(pattern.implementationVariants.length, 1);
+    assert.equal(
+      pattern.implementationVariants[0].relationship,
+      'runtime-context',
+    );
+    assert.equal(
+      pattern.visualEvidence.assets.find(
+        ({ kind }) => kind === 'context',
+      ).source.associationDiagnostic,
+      undefined,
+    );
+  }
+  const ambiguous = hydrated.implementationVariants
+    .find(({ matcher }) => matcher.component === 'Notification')
+    .visualEvidence.assets.find(({ id }) => id === 'feedback4');
+  assert.equal(ambiguous.source.semanticClassification, 'unresolved');
+  assert.equal(ambiguous.source.semanticPatternId, null);
+  assert.match(
+    ambiguous.source.associationDiagnostic,
+    /lacks a recognized replacement subtype/,
+  );
+  assert.equal(
+    hydrated.patterns.some((pattern) =>
+      pattern.visualEvidence?.assets.some(({ id }) => id === ambiguous.id),
+    ),
+    false,
+  );
+});
+
+test('Boolean taxonomy independently classifies checkbox, switch, and radio behavior while ambiguous custom controls remain unresolved', () => {
+  const usage = (component, line) => ({
+    component,
+    props: {},
+    evidence: { props: {}, text: [`${component} source`] },
+    occurrence: {
+      id: `component:${component}:src/Choices.tsx:${line}:1`,
+      conditionalMemberships: 1,
+    },
+    file: 'src/Choices.tsx',
+    line,
+    column: 1,
+  });
+  const candidate = createUiPatternCandidate({
+    scan: {
+      files: ['src/Choices.tsx'],
+      componentUsages: [
+        usage('Checkbox', 1),
+        usage('Switch', 2),
+        usage('Radio', 3),
+        usage('CustomToggle', 4),
+      ],
+      occurrences: [],
+    },
+    config: {
+      patterns: {
+        components: { module: '@generic/ui' },
+        semantic: { profile: 'design-system-v1' },
+      },
+    },
+    baseline: { debt: {} },
+    source: {},
+  });
+  const ids = {
+    legacy: semanticPatternId('boolean-choice-field'),
+    checkbox: semanticPatternId('checkbox-selection'),
+    switch: semanticPatternId('switch-toggle'),
+    radio: semanticPatternId('radio-choice-group'),
+  };
+  const legacy = candidate.patterns.find(
+    ({ id }) => id === ids.legacy,
+  );
+  assert.deepEqual(legacy.supersededBy, [
+    ids.checkbox,
+    ids.switch,
+    ids.radio,
+  ]);
+  assert.equal(legacy.reviewState, 'superseded-reconciliation-required');
+  const expectedComponents = new Map([
+    [ids.checkbox, 'Checkbox'],
+    [ids.switch, 'Switch'],
+    [ids.radio, 'Radio'],
+  ]);
+  for (const [id, component] of expectedComponents) {
+    const pattern = candidate.patterns.find((entry) => entry.id === id);
+    assert.equal(pattern.usages.count, 1);
+    assert.equal(pattern.implementationVariants.length, 1);
+    assert.match(
+      pattern.implementationVariants[0].rawName,
+      new RegExp(`^${component}(?::|$)`),
+    );
+  }
+  assert.equal(candidate.membershipAccounting.classifiedSemanticMemberships, 3);
+  assert.equal(candidate.membershipAccounting.unresolvedMemberships, 1);
+
+  const variantByComponent = Object.fromEntries(
+    candidate.implementationVariants.map((variant) => [
+      variant.matcher.component,
+      variant,
+    ]),
+  );
+  const runtimeAsset = ({
+    id,
+    component,
+    checkpoint,
+    role = null,
+    nativeType = null,
+    variantComponent = component,
+  }) => ({
+    id,
+    kind: 'context',
+    evidenceMode: 'element-observation',
+    path: `evidence/${id}.png`,
+    sha256: `sha256:${id.at(-1).repeat(64)}`,
+    mediaType: 'image/png',
+    width: 120,
+    height: 80,
+    alt: `${component} runtime element.`,
+    state: 'journey-visible',
+    variantLabel: `${component} · ${checkpoint}`,
+    crop: { x: 4, y: 5, width: 40, height: 24 },
+    paintAttestation: validPaintAttestation({
+      x: 4,
+      y: 5,
+      width: 40,
+      height: 24,
+    }),
+    source: {
+      type: 'executed-browser-journey-context',
+      interfaceId: 'browser-ui',
+      useCaseId: 'generic-choice-review',
+      journeyId: 'default',
+      variantId: 'default',
+      executionStatus: 'successful',
+      route: '/choices',
+      checkpoint,
+      semanticPatternId: ids.legacy,
+      semanticClassification: 'classified',
+      semanticSubtype: null,
+      semanticReason:
+        'Normalized runtime control identity establishes the interaction behavior.',
+      patternVariantId: variantByComponent[variantComponent].id,
+      elementFingerprint: id.at(-1).repeat(24),
+      runtime: {
+        component,
+        adapter: 'generic-v1',
+        role,
+        nativeSemantics: {
+          tag: nativeType ? 'input' : 'div',
+          type: nativeType,
+        },
+        ancestry: { form: true },
+      },
+    },
+  });
+  const assets = [
+    runtimeAsset({
+      id: 'choice1',
+      component: 'Checkbox',
+      checkpoint: 'checkbox-visible',
+      role: 'checkbox',
+    }),
+    runtimeAsset({
+      id: 'choice2',
+      component: 'Switch',
+      checkpoint: 'switch-visible',
+      role: 'switch',
+    }),
+    runtimeAsset({
+      id: 'choice3',
+      component: 'Radio',
+      checkpoint: 'radio-visible',
+      nativeType: 'radio',
+    }),
+    runtimeAsset({
+      id: 'choice4',
+      component: 'CustomToggle',
+      checkpoint: 'custom-visible',
+    }),
+    runtimeAsset({
+      id: 'choice5',
+      component: 'Switch',
+      checkpoint: 'conflicting-visible',
+      role: 'checkbox',
+    }),
+  ];
+  const manifest = createUiPatternVisualManifest({
+    source: {},
+    patterns: Object.values(variantByComponent).map((variant) => ({
+      patternId: variant.id,
+      status: 'available',
+      reason: null,
+      contextReason: null,
+      assets: assets.filter(
+        ({ source }) => source.patternVariantId === variant.id,
+      ),
+    })),
+  });
+  const hydrated = applyUiPatternVisualManifest(candidate, manifest, {
+    path: 'evidence/boolean-taxonomy.json',
+    sha256: `sha256:${'6'.repeat(64)}`,
+  });
+  const contextIds = (id) =>
+    hydrated.patterns
+      .find((pattern) => pattern.id === id)
+      .visualEvidence.assets
+      .filter(({ kind }) => kind === 'context')
+      .map(({ id: assetId }) => assetId);
+  assert.deepEqual(contextIds(ids.checkbox), ['choice1']);
+  assert.deepEqual(contextIds(ids.switch), ['choice2']);
+  assert.deepEqual(contextIds(ids.radio), ['choice3']);
+  assert.deepEqual(contextIds(ids.legacy), []);
+  assert.equal(
+    new Set([
+      ...contextIds(ids.checkbox),
+      ...contextIds(ids.switch),
+      ...contextIds(ids.radio),
+    ]).size,
+    3,
+    'runtime observations have zero overlap or loss across replacements',
+  );
+  const unresolved = hydrated.implementationVariants
+    .flatMap((variant) => variant.visualEvidence?.assets ?? [])
+    .filter(({ id }) => ['choice4', 'choice5'].includes(id));
+  assert.equal(unresolved.length, 2);
+  assert.ok(
+    unresolved.every(
+      ({ source }) =>
+        source.semanticClassification === 'unresolved' &&
+        source.semanticPatternId === null,
+    ),
+  );
+  assert.match(
+    unresolved.find(({ id }) => id === 'choice4')
+      .source.associationDiagnostic,
+    /lacks a consistent normalized Checkbox, Switch, or Radio identity/,
+  );
+  assert.match(
+    unresolved.find(({ id }) => id === 'choice5')
+      .source.associationDiagnostic,
+    /Conflicting normalized runtime identities/,
+  );
+});
+
+test('Boolean taxonomy migration preserves the broad decision without inheritance and keeps replacement approvals independent', () => {
+  const nextCandidate = createUiPatternCandidate({
+    scan: {
+      files: ['src/Choices.tsx'],
+      componentUsages: [
+        {
+          component: 'Checkbox',
+          props: {},
+          file: 'src/Choices.tsx',
+          line: 1,
+          column: 1,
+        },
+        {
+          component: 'Switch',
+          props: {},
+          file: 'src/Choices.tsx',
+          line: 2,
+          column: 1,
+        },
+        {
+          component: 'Radio',
+          props: {},
+          file: 'src/Choices.tsx',
+          line: 3,
+          column: 1,
+        },
+      ],
+      occurrences: [],
+    },
+    config: {
+      patterns: {
+        components: { module: '@generic/ui' },
+        semantic: { profile: 'design-system-v1' },
+      },
+    },
+    baseline: { debt: {} },
+    source: {},
+  });
+  const legacyId = semanticPatternId('boolean-choice-field');
+  const replacementIds = [
+    semanticPatternId('checkbox-selection'),
+    semanticPatternId('switch-toggle'),
+    semanticPatternId('radio-choice-group'),
+  ];
+  const previousCandidate = structuredClone(nextCandidate);
+  previousCandidate.patterns = previousCandidate.patterns.filter(
+    ({ id }) => !replacementIds.includes(id),
+  );
+  const previousLegacy = previousCandidate.patterns.find(
+    ({ id }) => id === legacyId,
+  );
+  delete previousLegacy.supersededBy;
+  delete previousLegacy.supersessionReason;
+  delete previousLegacy.reviewState;
+  previousCandidate.canonicalHash = '';
+  previousCandidate.canonicalHash =
+    `sha256:${sha256(previousCandidate)}`;
+
+  const candidateOnlyReview = emptyUiPatternReview(
+    DEFAULT_UI_PATTERN_PATHS.candidate,
+    previousCandidate.canonicalHash,
+  );
+  candidateOnlyReview.revision = 1;
+  candidateOnlyReview.canonicalHash = '';
+  candidateOnlyReview.canonicalHash =
+    `sha256:${sha256(candidateOnlyReview)}`;
+  const candidateOnlyMigration = migrateUiPatternReview(
+    candidateOnlyReview,
+    previousCandidate,
+    nextCandidate,
+  );
+  assert.equal(candidateOnlyMigration.decisions[legacyId], undefined);
+  for (const id of replacementIds) {
+    assert.equal(candidateOnlyMigration.decisions[id], undefined);
+    assert.equal(candidateOnlyMigration.evidenceReviews[id], undefined);
+  }
+
+  const previousReview = structuredClone(candidateOnlyReview);
+  previousReview.decisions[legacyId] = {
+    status: 'approved',
+    rationale: 'Legacy broad Boolean decision.',
+    allowedContexts: ['Legacy forms'],
+  };
+  previousReview.canonicalHash = '';
+  previousReview.canonicalHash = `sha256:${sha256(previousReview)}`;
+  const migrated = migrateUiPatternReview(
+    previousReview,
+    previousCandidate,
+    nextCandidate,
+  );
+  assert.deepEqual(
+    migrated.decisions[legacyId],
+    previousReview.decisions[legacyId],
+  );
+  for (const id of replacementIds) {
+    assert.equal(migrated.decisions[id], undefined);
+    assert.equal(migrated.evidenceReviews[id], undefined);
+  }
+  assert.deepEqual(
+    migrated.migration.supersededSemanticDecisions,
+    [legacyId],
+  );
+
+  migrated.decisions[replacementIds[0]] = {
+    status: 'approved',
+    rationale: 'Approve checkbox selection independently.',
+    allowedContexts: ['Forms'],
+  };
+  const independentlyApproved = finalizeUiPatternReview(
+    migrated,
+    nextCandidate,
+  );
+  assert.equal(
+    independentlyApproved.decisions[replacementIds[0]].status,
+    'approved',
+  );
+  assert.equal(
+    independentlyApproved.decisions[replacementIds[1]],
+    undefined,
+  );
+  assert.equal(
+    independentlyApproved.decisions[replacementIds[2]],
+    undefined,
+  );
+});
+
+test('semantic review migration preserves a superseded decision without inheriting it into replacements', () => {
+  const nextCandidate = createUiPatternCandidate({
+    scan: {
+      files: ['src/Feedback.tsx'],
+      componentUsages: [
+        {
+          component: 'Alert',
+          props: {},
+          file: 'src/Feedback.tsx',
+          line: 1,
+          column: 1,
+        },
+      ],
+      occurrences: [],
+    },
+    config: {
+      patterns: {
+        components: { module: '@generic/ui' },
+        semantic: { profile: 'design-system-v1' },
+      },
+    },
+    baseline: { debt: {} },
+    source: {},
+  });
+  const legacyId = semanticPatternId('alert-feedback');
+  const replacementIds = [
+    semanticPatternId('contextual-guidance-alert'),
+    semanticPatternId('inline-validation-feedback'),
+    semanticPatternId('toast-notification'),
+  ];
+  const previousCandidate = structuredClone(nextCandidate);
+  previousCandidate.patterns = previousCandidate.patterns.filter(
+    ({ id }) => !replacementIds.includes(id),
+  );
+  const previousLegacy = previousCandidate.patterns.find(
+    ({ id }) => id === legacyId,
+  );
+  delete previousLegacy.supersededBy;
+  delete previousLegacy.supersessionReason;
+  delete previousLegacy.reviewState;
+  previousCandidate.canonicalHash = '';
+  previousCandidate.canonicalHash = `sha256:${sha256(previousCandidate)}`;
+  const previousReview = emptyUiPatternReview(
+    DEFAULT_UI_PATTERN_PATHS.candidate,
+    previousCandidate.canonicalHash,
+  );
+  previousReview.revision = 1;
+  previousReview.decisions[legacyId] = {
+    status: 'approved',
+    rationale: 'Legacy broad-family decision.',
+    allowedContexts: ['Legacy context'],
+  };
+  previousReview.canonicalHash = '';
+  previousReview.canonicalHash = `sha256:${sha256(previousReview)}`;
+  const migrated = migrateUiPatternReview(
+    previousReview,
+    previousCandidate,
+    nextCandidate,
+  );
+  assert.equal(migrated.revision, 1);
+  assert.deepEqual(
+    migrated.decisions[legacyId],
+    previousReview.decisions[legacyId],
+  );
+  for (const id of replacementIds) {
+    assert.equal(migrated.decisions[id], undefined);
+    assert.equal(migrated.evidenceReviews[id], undefined);
+  }
+  assert.deepEqual(migrated.migration.supersededSemanticDecisions, [
+    legacyId,
+  ]);
+  assert.deepEqual(
+    migrated.migration.newSemanticPatterns,
+    replacementIds.sort(),
+  );
+  assert.match(
+    migrated.migration.semanticDecisionInheritance,
+    /stable-id-only/,
+  );
 });
 
 test('literal red risk navigation remains unresolved instead of silently destructive', () => {
@@ -1185,5 +2764,560 @@ test('semantic migration preserves raw decisions separately and semantic candida
     compliance.results.find(({ patternId }) => patternId === rawPattern.id)
       .legacyCompatibility,
     true,
+  );
+});
+
+test('runtime DOM table classifier distinguishes structural families and traits', () => {
+  const classify = (table) =>
+    classifyTableDomSnapshot(
+      `<main><table aria-label="Records">${table}</table></main>`,
+      { ariaLabel: 'Records' },
+    );
+  const flat = classify(
+    '<thead><tr><th>Name</th><th aria-sort="ascending">State</th></tr></thead>' +
+      '<tbody><tr><td>A</td><td><button>Edit</button></td></tr></tbody>',
+  );
+  assert.equal(flat.status, 'classified');
+  assert.equal(flat.semanticKey, 'flat-data-table');
+  assert.deepEqual(flat.structure.traits, {
+    groupedColumns: false,
+    sectionedBody: false,
+    expandable: false,
+    sortable: true,
+    rowActions: true,
+  });
+
+  const grouped = classify(
+    '<thead><tr><th rowspan="2">Name</th><th colspan="2">Capacity</th></tr>' +
+      '<tr><th>Used</th><th>Free</th></tr></thead>' +
+      '<tbody><tr><td>A</td><td>1</td><td>2</td></tr></tbody>',
+  );
+  assert.equal(grouped.semanticKey, 'grouped-column-header-table');
+
+  const sectioned = classify(
+    '<thead><tr><th>Name</th><th>State</th></tr></thead>' +
+      '<tbody><tr><th scope="rowgroup" colspan="2">Online</th></tr>' +
+      '<tr><td>A</td><td>Ready</td></tr></tbody>',
+  );
+  assert.equal(sectioned.semanticKey, 'sectioned-body-table');
+
+  const expandable = classify(
+    '<thead><tr><th>Name</th><th>Detail</th></tr></thead>' +
+      '<tbody><tr><td>A</td><td><button aria-expanded="false" aria-controls="detail-a">Show</button></td></tr>' +
+      '<tr><td colspan="2"><div id="detail-a">Detail</div></td></tr></tbody>',
+  );
+  assert.equal(expandable.semanticKey, 'expandable-detail-table');
+  assert.equal(expandable.structure.disclosureControls, 1);
+  assert.equal(expandable.structure.firstDisclosureBodyRow, 1);
+
+  const rowDisclosure = classify(
+    '<thead><tr><th>Name</th><th>State</th></tr></thead>' +
+      '<tbody><tr tabindex="0" aria-expanded="false" aria-label="Expand A">' +
+      '<td>A</td><td>Ready</td></tr></tbody>',
+  );
+  assert.equal(
+    rowDisclosure.semanticKey,
+    'expandable-detail-table',
+  );
+
+  const visualChevronOnly = classify(
+    '<thead><tr><th>Name</th><th>State</th></tr></thead>' +
+      '<tbody><tr><td>› A</td><td>Ready</td></tr></tbody>',
+  );
+  assert.equal(visualChevronOnly.semanticKey, 'flat-data-table');
+
+  const compound = classify(
+    '<thead><tr><th colspan="2">Group</th></tr><tr><th>Name</th><th>State</th></tr></thead>' +
+      '<tbody><tr><th scope="rowgroup" colspan="2">Online</th></tr></tbody>',
+  );
+  assert.equal(compound.status, 'classified');
+  assert.equal(
+    compound.semanticKey,
+    'grouped-column-header-sectioned-body-table',
+  );
+
+  const groupedExpandable = classify(
+    '<thead><tr><th colspan="2">Group</th></tr><tr><th>Name</th><th>State</th></tr></thead>' +
+      '<tbody><tr tabindex="0" aria-expanded="false" aria-label="Expand A"><td>A</td><td>Ready</td></tr></tbody>',
+  );
+  assert.equal(
+    groupedExpandable.semanticKey,
+    'grouped-column-header-expandable-detail-table',
+  );
+
+  const sectionedExpandable = classify(
+    '<thead><tr><th>Name</th><th>State</th></tr></thead>' +
+      '<tbody><tr><th scope="rowgroup" colspan="2">Online</th></tr>' +
+      '<tr tabindex="0" aria-expanded="true" aria-label="Collapse A"><td>A</td><td>Ready</td></tr></tbody>',
+  );
+  assert.equal(
+    sectionedExpandable.semanticKey,
+    'sectioned-body-expandable-detail-table',
+  );
+  assert.equal(
+    sectionedExpandable.structure.expandedDisclosureControls,
+    1,
+  );
+
+  const lexical = classify(
+    '<thead><tr><th>Name<script>ignored <th>Fake</th></script></th>' +
+      '<th>State<!-- ignored <th>Fake</th> --></th></tr></thead>' +
+      '<tbody><tr><td>A</td><td><span role="button">Edit</span></td></tr></tbody>',
+  );
+  assert.equal(lexical.semanticKey, 'flat-data-table');
+  assert.equal(lexical.structure.headerRows, 1);
+  assert.equal(lexical.structure.headerTextLength, 10);
+  assert.equal(lexical.structure.bodyTextLength, 6);
+  assert.equal(lexical.structure.traits.rowActions, true);
+});
+
+test('nested tables classify independently without leaking structure into their parent', () => {
+  const html =
+    '<table aria-label="Parent">' +
+      '<thead><tr><th>Name</th><th>Detail</th></tr></thead>' +
+      '<tbody><tr tabindex="0" aria-expanded="true" aria-label="Collapse A">' +
+      '<td>A</td><td>Open</td></tr><tr><td colspan="2">' +
+      '<table aria-label="Nested settings">' +
+      '<thead><tr><th>Setting</th><th>Value</th></tr></thead>' +
+      '<tbody><tr><td>Timezone</td><td>UTC</td></tr></tbody>' +
+      '</table></td></tr></tbody></table>';
+  const parent = classifyTableDomSnapshot(html, {
+    ariaLabel: 'Parent',
+  });
+  const nested = classifyTableDomSnapshot(html, {
+    ariaLabel: 'Nested settings',
+  });
+  assert.equal(parent.semanticKey, 'expandable-detail-table');
+  assert.equal(parent.structure.headerRows, 1);
+  assert.equal(parent.structure.bodyGroups, 1);
+  assert.equal(parent.structure.nestedTables, 1);
+  assert.equal(parent.structure.traits.groupedColumns, false);
+  assert.equal(parent.structure.traits.sectionedBody, false);
+  assert.equal(nested.semanticKey, 'flat-data-table');
+  assert.equal(nested.structure.nestedTables, 0);
+});
+
+test('runtime table classification fails closed on ambiguous or unavailable DOM identity', () => {
+  const repeated =
+    '<table aria-label="Records"><thead><tr><th>Name</th></tr></thead><tbody></tbody></table>';
+  const ambiguous = classifyTableDomSnapshot(
+    `<main>${repeated}${repeated}</main>`,
+    { ariaLabel: 'Records' },
+  );
+  assert.equal(ambiguous.status, 'unresolved');
+  assert.equal(ambiguous.reasonCode, 'table-element-match-ambiguous');
+  const unknown = classifyTableDomSnapshot(
+    '<table aria-label="Records"><tbody><tr><td>A</td></tr></tbody></table>',
+    { ariaLabel: 'Records' },
+  );
+  assert.equal(unknown.status, 'unresolved');
+  assert.equal(
+    unknown.structure.reasonCodes.includes(
+      'column-header-structure-missing',
+    ),
+    true,
+  );
+
+  const asset = {
+    source: {
+      semanticPatternId: semanticPatternId('data-table'),
+      runtime: {
+        component: 'Table',
+        nativeSemantics: { tag: 'table' },
+        accessibility: { ariaLabel: 'Records' },
+      },
+    },
+  };
+  assert.equal(
+    classifyRuntimeTableAsset(asset).reasonCode,
+    'table-dom-snapshot-missing',
+  );
+});
+
+test('Table composite proof rejects clipped fragments and keeps visible structural descendants', () => {
+  const html =
+    '<table aria-label="Records">' +
+    '<thead><tr><th>Name</th><th>State</th></tr></thead>' +
+    '<tbody><tr><td>A</td><td>Ready</td></tr></tbody></table>';
+  const asset = {
+    kind: 'context',
+    evidenceMode: 'element-observation',
+    crop: { x: 10, y: 20, width: 800, height: 120 },
+    paintAttestation: validPaintAttestation({
+      x: 10,
+      y: 20,
+      width: 800,
+      height: 120,
+    }),
+    source: {
+      domRef: {
+        path: 'evidence/records.html',
+        sha256: 'a'.repeat(64),
+      },
+      runtime: {
+        component: 'Table',
+        nativeSemantics: { tag: 'table' },
+        accessibility: {
+          ariaLabel: 'Records',
+          text: 'Name State A Ready',
+        },
+      },
+    },
+  };
+  const visible = assessRuntimeTableCompositeProof(asset, {
+    resolveDomSnapshot: () => html,
+  });
+  assert.equal(visible.status, 'qualified');
+  assert.equal(visible.eligible, true);
+
+  const clipped = structuredClone(asset);
+  clipped.crop = { x: 10, y: 20, width: 800, height: 15 };
+  clipped.paintAttestation.geometry.visible = {
+    x: 10,
+    y: 20,
+    width: 800,
+    height: 15,
+  };
+  clipped.paintAttestation.geometry.intersectionRatio = 0.125;
+  const rejected = assessRuntimeTableCompositeProof(clipped, {
+    resolveDomSnapshot: () => html,
+  });
+  assert.equal(rejected.status, 'rejected');
+  assert.equal(rejected.eligible, false);
+  assert.equal(rejected.reasonCode, 'composite-content-clipped');
+
+  const topClipped = structuredClone(asset);
+  topClipped.crop = { x: 10, y: 90, width: 800, height: 50 };
+  topClipped.paintAttestation.geometry.visible = {
+    x: 10,
+    y: 90,
+    width: 800,
+    height: 50,
+  };
+  topClipped.paintAttestation.geometry.intersectionRatio = 5 / 12;
+  assert.equal(
+    assessRuntimeTableCompositeProof(topClipped, {
+      resolveDomSnapshot: () => html,
+    }).reasonCode,
+    'composite-content-clipped',
+  );
+
+  const blank = structuredClone(asset);
+  const insufficient = assessRuntimeTableCompositeProof(blank, {
+    resolveDomSnapshot: () =>
+      '<table aria-label="Records"><thead><tr><th></th></tr></thead>' +
+      '<tbody><tr><td></td></tr></tbody></table>',
+  });
+  assert.equal(insufficient.eligible, false);
+  assert.equal(
+    insufficient.reasonCode,
+    'insufficient-visible-structure',
+  );
+});
+
+test('Table runtime evidence splits with zero loss and suppresses nested focus detail', () => {
+  const tableUsage = {
+    component: 'Table',
+    props: { striped: 'true' },
+    evidence: { props: { striped: ['true'] } },
+    file: 'src/Records.tsx',
+    line: 10,
+    column: 1,
+  };
+  const candidate = createUiPatternCandidate({
+    scan: {
+      files: ['src/Records.tsx'],
+      componentUsages: [tableUsage],
+      occurrences: [],
+    },
+    config: {
+      patterns: {
+        components: {
+          module: '@generic/ui',
+          props: ['striped'],
+        },
+        semantic: { profile: 'design-system-v1' },
+      },
+    },
+    baseline: { debt: {} },
+    source: {},
+  });
+  const variant = candidate.implementationVariants.find(
+    ({ matcher }) => matcher.component === 'Table',
+  );
+  const structures = [
+    [
+      'flat',
+      '<table aria-label="Flat"><thead><tr><th>Name</th></tr></thead><tbody><tr><td>A</td></tr></tbody></table>',
+    ],
+    [
+      'grouped',
+      '<table aria-label="Grouped"><thead><tr><th colspan="2">Capacity</th></tr><tr><th>Used</th><th>Free</th></tr></thead><tbody><tr><td>1</td><td>2</td></tr></tbody></table>',
+    ],
+    [
+      'sectioned',
+      '<table aria-label="Sectioned"><thead><tr><th>Name</th></tr></thead><tbody><tr><th scope="rowgroup">Online</th></tr><tr><td>A</td></tr></tbody></table>',
+    ],
+    [
+      'expandable',
+      '<table aria-label="Expandable"><thead><tr><th>Name</th></tr></thead><tbody><tr tabindex="0" aria-expanded="false" aria-label="Expand A"><td>A</td></tr></tbody></table>',
+    ],
+    [
+      'clipped',
+      '<table aria-label="Clipped"><thead><tr><th>Name</th></tr></thead><tbody><tr><td>A</td></tr></tbody></table>',
+    ],
+  ];
+  const dom = Object.fromEntries(
+    structures.map(([key, html]) => [`evidence/${key}.html`, html]),
+  );
+  const assets = structures.map(([key], index) => {
+    const clipped = key === 'clipped';
+    const rect = clipped
+      ? { x: 10, y: 480, width: 800, height: 20 }
+      : { x: 10, y: 20, width: 800, height: 240 };
+    const paintAttestation = validPaintAttestation(rect);
+    if (clipped) {
+      paintAttestation.geometry.before = {
+        x: 10,
+        y: 480,
+        width: 800,
+        height: 100,
+      };
+      paintAttestation.geometry.after = {
+        x: 10,
+        y: 480,
+        width: 800,
+        height: 100,
+      };
+      paintAttestation.geometry.viewport = {
+        width: 1000,
+        height: 500,
+      };
+      paintAttestation.geometry.intersectionRatio = 0.2;
+    } else {
+      paintAttestation.focusRect = {
+        x: 760,
+        y: 30,
+        width: 20,
+        height: 20,
+      };
+    }
+    return {
+      id: `table-${key}`,
+      kind: 'context',
+      evidenceMode: 'element-observation',
+      path: `evidence/${key}.png`,
+      sha256: `sha256:${String(index + 1).repeat(64)}`,
+      mediaType: 'image/png',
+      width: 1000,
+      height: 500,
+      alt: `${key} table`,
+      state: 'visible',
+      variantLabel: 'Table',
+      crop: rect,
+      ...(paintAttestation.focusRect
+        ? { focusRect: paintAttestation.focusRect }
+        : {}),
+      paintAttestation,
+      source: {
+        type: 'executed-browser-journey-context',
+        interfaceId: 'browser-ui',
+        useCaseId: 'review-records',
+        journeyId: 'default',
+        variantId: 'default',
+        executionStatus: 'successful',
+        route: '/records',
+        checkpoint: key,
+        semanticPatternId: semanticPatternId('data-table'),
+        semanticClassification: 'classified',
+        patternVariantId: variant.id,
+        elementFingerprint: String(index + 1).repeat(24),
+        semanticReason: 'Legacy broad Table runtime classification.',
+        domRef: {
+          path: `evidence/${key}.html`,
+          sha256: 'a'.repeat(64),
+        },
+        runtime: {
+          component: 'Table',
+          adapter: 'generic-v1',
+          role: null,
+          nativeSemantics: { tag: 'table', type: null },
+          accessibility: {
+            ariaLabel: `${key[0].toUpperCase()}${key.slice(1)}`,
+            text: `${key} header and row`,
+          },
+          ancestry: { table: true },
+        },
+      },
+    };
+  });
+  const hydrated = applyUiPatternVisualManifest(
+    candidate,
+    createUiPatternVisualManifest({
+      source: {},
+      patterns: [
+        {
+          patternId: variant.id,
+          status: 'available',
+          reason: null,
+          contextReason: null,
+          assets,
+        },
+      ],
+    }),
+    {
+      path: 'evidence/manifest.json',
+      sha256: `sha256:${'a'.repeat(64)}`,
+      resolveDomSnapshot: ({ path }) => dom[path],
+    },
+  );
+  const expected = {
+    [semanticPatternId('flat-data-table')]: [
+      'table-flat',
+      'table-clipped',
+    ],
+    [semanticPatternId('grouped-column-header-table')]: ['table-grouped'],
+    [semanticPatternId('sectioned-body-table')]: ['table-sectioned'],
+    [semanticPatternId('expandable-detail-table')]: [
+      'table-expandable',
+    ],
+  };
+  const observed = [];
+  for (const [id, ids] of Object.entries(expected)) {
+    const pattern = hydrated.patterns.find((entry) => entry.id === id);
+    const actual = (pattern.visualEvidence?.assets ?? [])
+      .filter(({ kind }) => kind === 'context')
+      .map((asset) => asset.id);
+    assert.deepEqual(actual, ids);
+    observed.push(...actual);
+  }
+  assert.equal(new Set(observed).size, assets.length);
+  const clipped = hydrated.patterns
+    .find(
+      ({ id }) => id === semanticPatternId('flat-data-table'),
+    )
+    .visualEvidence.assets.find(({ id }) => id === 'table-clipped');
+  assert.equal(clipped.evidenceMode, 'checkpoint-context');
+  assert.equal(
+    clipped.source.evidenceQuality.reasonCodes[0],
+    'composite-content-clipped',
+  );
+  const expandable = hydrated.patterns
+    .find(
+      ({ id }) =>
+        id === semanticPatternId('expandable-detail-table'),
+    )
+    .visualEvidence.assets.find(
+      ({ id }) => id === 'table-expandable',
+    );
+  assert.equal(
+    expandable.source.nestedControlDiagnostic.reasonCode,
+    'nested-disclosure-separate-observation-required',
+  );
+  const rawAssets = hydrated.implementationVariants
+    .find(({ id }) => id === variant.id)
+    .visualEvidence.assets;
+  assert.equal(rawAssets.length, assets.length);
+  for (const asset of rawAssets) {
+    assert.equal(asset.focusRect, undefined);
+    if (asset.id === 'table-clipped') continue;
+    assert.equal(asset.source.focusDetail.status, 'suppressed');
+    assert.equal(
+      asset.source.focusDetail.reasonCode,
+      'composite-pattern-descendant',
+    );
+  }
+});
+
+test('superseded broad Table decisions do not transfer to structural replacements', () => {
+  const candidate = createUiPatternCandidate({
+    scan: {
+      files: ['src/Table.tsx'],
+      componentUsages: [{
+        component: 'Table',
+        props: {},
+        file: 'src/Table.tsx',
+        line: 1,
+        column: 1,
+      }],
+      occurrences: [],
+    },
+    config: {
+      patterns: {
+        components: { module: '@generic/ui' },
+        semantic: { profile: 'design-system-v1' },
+      },
+    },
+    baseline: { debt: {} },
+    source: {},
+  });
+  const review = emptyUiPatternReview(
+    DEFAULT_UI_PATTERN_PATHS.candidate,
+    candidate.canonicalHash,
+  );
+  review.decisions[semanticPatternId('data-table')] = {
+    status: 'approved',
+    rationale: 'Legacy broad decision.',
+    allowedContexts: [],
+  };
+  const finalized = finalizeUiPatternReview(review, candidate);
+  const migrated = migrateUiPatternReview(
+    finalized,
+    candidate,
+    structuredClone(candidate),
+  );
+  assert.equal(
+    migrated.decisions[semanticPatternId('data-table')].status,
+    'approved',
+  );
+  const replacementKeys = [
+    'flat-data-table',
+    'grouped-column-header-table',
+    'sectioned-body-table',
+    'expandable-detail-table',
+    'grouped-column-header-sectioned-body-table',
+    'grouped-column-header-expandable-detail-table',
+    'sectioned-body-expandable-detail-table',
+    'grouped-column-header-sectioned-body-expandable-detail-table',
+  ];
+  for (const key of replacementKeys) {
+    assert.equal(migrated.decisions[semanticPatternId(key)], undefined);
+  }
+  migrated.decisions[semanticPatternId('flat-data-table')] = {
+    status: 'approved',
+    rationale: 'Independent flat-table decision.',
+    allowedContexts: [],
+  };
+  assert.equal(
+    migrated.decisions[semanticPatternId('flat-data-table')].status,
+    'approved',
+  );
+  assert.equal(
+    migrated.decisions[
+      semanticPatternId('grouped-column-header-table')
+    ],
+    undefined,
+  );
+  const combined = candidate.patterns.find(
+    ({ id }) =>
+      id ===
+      semanticPatternId(
+        'grouped-column-header-sectioned-body-expandable-detail-table',
+      ),
+  );
+  assert.ok(
+    combined.accessibilityRequirements.some((requirement) =>
+      /column-header level and body row group/.test(requirement),
+    ),
+  );
+  assert.ok(
+    combined.accessibilityRequirements.some((requirement) =>
+      /expanded state/.test(requirement),
+    ),
+  );
+  assert.ok(
+    migrated.migration.supersededSemanticDecisions.includes(
+      semanticPatternId('data-table'),
+    ),
   );
 });

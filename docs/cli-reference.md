@@ -239,6 +239,12 @@ reviewed policy. They are not required for first results.
 - `patterns attach-visuals` validates the consumer-owned UI-pattern visual
   manifest and hash-bound images, then refreshes generated candidate/preview
   evidence without changing the authoritative pattern review or its decisions.
+- `collector doctor --candidate <path> --context-envelope <path>` validates a
+  repository adapter's static-discovery, checkpoint-context, and element-proof
+  capability. Repeat `--context-envelope` for multiple journeys. Claimed
+  element proof without versioned paint attestation fails closed. The reusable
+  helper and thin-adapter template are documented in
+  `docs/ui-pattern-collector.md`.
 - `patterns init`, `patterns scan`, and `patterns update` manage the pattern
   snapshot. Growth requires `--accept-growth`.
 - `baseline propose`, `baseline inspect`, `baseline diff`, and `baseline

@@ -48,12 +48,24 @@ Setup must not create active policy, approve observed defects, adopt a baseline,
 add a waiver, or enable enforcement. If supporting review work already exists,
 preserve it and report the no-overwrite failure.
 
+### Set up runtime pattern evidence
+
+Use the package-owned `docs/ui-pattern-collector.md`,
+`templates/ui-pattern-collector-adapter.mjs`, and
+`@edjbarron/ux-guard/ui-pattern-collector` helper. Keep journeys, selectors,
+mocks, and artifact paths repository-local; never copy the generic geometry,
+visibility, opacity, capture-revalidation, focus, or occlusion algorithm.
+Validate the adapter with `inspectUiPatternCollectorConformance`. Missing or
+legacy attestation is checkpoint context or an automation gap, never element
+proof. Present every scaffold diff for review and never silently change product
+code. If truthful proof appears to require product behavior or instrumentation,
+explain the alternatives and obtain explicit owner approval before editing it.
+
 ## Guide initial adoption
 
 Good results require repository-owned use cases and reviewed UI conventions.
 Discovery can show what exists, but it cannot decide what matters or what is
 good. Keep these decisions with the human product or design owner.
-
 When the user continues after setup:
 
 1. Define and review the use-case catalog. Inspect product documentation,
@@ -100,7 +112,6 @@ Offer these directly usable onboarding prompts:
 - `These exact ux-guard review artifacts and resulting files are approved: [list paths]. Activate only those approvals. Run ux-guard check and, if journey reporting is configured, ux-guard report. Explain the first result as good, needs attention, and unknown. Separate enforceable policy findings from advisory UX findings. Do not add waivers or change policy or baselines.`
 
 ## Review use cases
-
 Use this flow when the user asks to discover or review use cases, continue a
 use-case review, open the review app, or resolve unmapped workflows and
 exclusions. The package's `docs/use-case-review.md` defines the draft format.
@@ -183,7 +194,6 @@ is authoritative definition approval. Catalog activation, check-in, and
 enforcement are separate decisions.
 
 ## Update or rerun after owner approval
-
 Use **update/rerun mode** when the owner asks to update, refresh, or rerun an
 assessment after saving review decisions, or when the prompt contains a line
 beginning with `UX_GUARD_AUDIT_RERUN_CONTEXT_V1 `. This is an Agent Skill
@@ -228,7 +238,6 @@ The GUI handoff is preferred because it identifies the exact saved revision
 without relying on modification times or conventional filenames.
 
 ### Initial assessment versus update/rerun
-
 An **initial assessment** starts when no saved owner review exists. It discovers
 and prepares a first unapproved draft/candidate, then opens review; it must not
 pretend that product intent is approved.
@@ -242,7 +251,6 @@ initial assessment; explain the difference and ask the owner to start or
 complete the initial review.
 
 ### Resolve and verify authority
-
 1. Resolve the repository-local package and inspect its current `--help`,
    manifests, task definitions, CI, and assessment documentation before
    choosing commands.
@@ -266,7 +274,6 @@ complete the initial review.
    edit the saved review or preview by hand.
 
 ### Exact update/rerun sequence
-
 Run these steps in order. A later step may consume only a successfully
 validated artifact from an earlier step.
 
@@ -382,7 +389,6 @@ explicit; unavailable automation is a reported stop, not an invitation to
 guess.
 
 ## Audit and explain
-
 Run `check` in JSON mode for reviewed code-policy alignment. Run `report` in
 JSON mode when journey reporting is configured and the user wants UX verdicts
 or recommendations.
@@ -437,7 +443,6 @@ Offer these directly usable prompts when users want to explore those results:
 - `Compare this branch with origin/main and explain every backslide signal; do not change policy or baselines`
 
 ## Compare with a trusted base
-
 For regression-from-main requests:
 
 1. Verify that the requested base resolves to a local commit.
@@ -451,7 +456,6 @@ base was requested. Do not report “no regression” when comparison evidence w
 unavailable.
 
 ## Prepare review work
-
 The agent may prepare unapproved setup support, policy, journey-baseline, or
 visual-baseline review work when asked. It may inspect and diff that work, but
 it must stop before adoption or promotion and request explicit human approval.
@@ -469,7 +473,6 @@ Never add a waiver or baseline entry merely to make results green. Never treat
 current defects as acceptable because they appear in a proposed baseline.
 
 ## Recommend or repair
-
 Prefer recommendations that improve the user's workflow, accessibility,
 consistency, feedback, and recovery. Do not alter production UI merely to pass
 ux-guard. If the user asks for implementation, explain the evidence and the
@@ -480,7 +483,6 @@ Do not weaken policy, remove evidence, skip journeys, hide findings, or replace
 real workflow evidence with fabricated data.
 
 ## Final summary
-
 Summarize:
 
 - installed local version and audited scope;

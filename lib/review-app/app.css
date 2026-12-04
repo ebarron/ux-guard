@@ -963,6 +963,139 @@ textarea[readonly] {
   border-radius: 4px;
 }
 
+.pattern-element-crop {
+  display: flex;
+  flex-wrap: wrap;
+  place-content: center;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  min-height: 4rem;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--surface);
+}
+
+.pattern-element-crop-canvas {
+  display: block;
+  max-width: 100%;
+  max-height: min(24rem, 55vh);
+  width: auto;
+  height: auto;
+  image-rendering: auto;
+  border: 2px solid var(--accent);
+  border-radius: 4px;
+}
+
+.pattern-element-crop.lightbox .pattern-element-crop-canvas {
+  max-width: min(64rem, 92vw);
+  max-height: 72vh;
+}
+
+.pattern-element-crop-source {
+  display: none !important;
+}
+
+.pattern-element-focus {
+  display: grid;
+  justify-items: center;
+  gap: 0.2rem;
+}
+
+.pattern-element-focus-canvas {
+  display: block;
+  max-width: 9rem;
+  max-height: 9rem;
+  width: auto;
+  height: auto;
+  border: 2px solid var(--ok-text);
+  border-radius: 4px;
+}
+
+.pattern-context-only-label,
+.pattern-evidence-mode,
+.pattern-observation-reason {
+  display: block;
+  margin-top: 0.3rem;
+}
+
+.pattern-context-only-label {
+  color: var(--warn-text);
+}
+
+.pattern-evidence-mode.element-observation {
+  color: var(--ok-text);
+}
+
+.pattern-context-groups {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.pattern-evidence-navigation {
+  margin: 0.75rem 0;
+  padding: 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+}
+
+.pattern-evidence-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+  gap: 0.55rem;
+}
+
+.pattern-evidence-filter {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.pattern-evidence-filter select {
+  min-width: 0;
+  width: 100%;
+}
+
+.pattern-evidence-filter-summary {
+  margin: 0.65rem 0;
+}
+
+.pattern-evidence-expansion-controls,
+.pattern-evidence-bulk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.pattern-missing-evidence-list li,
+.pattern-missing-variant-list li {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: space-between;
+}
+
+.pattern-context-checkpoint {
+  min-width: 0;
+  padding: 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+}
+
+.pattern-context-checkpoint > summary {
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.pattern-context-checkpoint[open] > summary {
+  margin-bottom: 0.65rem;
+}
+
 .pattern-visual figcaption {
   margin-top: 0.35rem;
   font-size: 0.82rem;
@@ -972,6 +1105,65 @@ textarea[readonly] {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
   gap: 0.7rem;
+}
+
+.pattern-evidence-disposition,
+.pattern-variant-decision,
+.pattern-family-evidence-default {
+  margin-top: 0.55rem;
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--muted-bg);
+}
+
+.pattern-evidence-disposition > summary {
+  cursor: pointer;
+}
+
+.pattern-evidence-disposition label,
+.pattern-variant-decision label,
+.pattern-family-evidence-default label {
+  display: block;
+  margin-top: 0.5rem;
+  font-weight: 600;
+}
+
+.pattern-evidence-disposition select,
+.pattern-evidence-disposition textarea,
+.pattern-variant-decision select,
+.pattern-variant-decision textarea,
+.pattern-family-evidence-default select,
+.pattern-family-evidence-default textarea {
+  width: 100%;
+  margin-top: 0.25rem;
+}
+
+.pattern-evidence-disposition.status-misclassified,
+.pattern-evidence-disposition.status-conflict,
+.pattern-evidence-disposition.status-new {
+  border-color: var(--danger-text);
+}
+
+.pattern-evidence-disposition.status-not-enough-evidence,
+.pattern-evidence-disposition.status-unreviewed {
+  border-color: var(--warn-text);
+}
+
+.pattern-evidence-disposition.status-correct {
+  border-color: var(--ok-text);
+}
+
+.pattern-implementation-types {
+  font-weight: 700;
+}
+
+.pattern-evidence-show-more {
+  margin-top: 0.7rem;
+}
+
+.pattern-observation-expansion {
+  margin-top: 0.7rem;
 }
 
 .pattern-lightbox {
@@ -1016,18 +1208,34 @@ textarea[readonly] {
   object-fit: contain;
 }
 
-.pattern-save-actions {
-  position: sticky;
-  bottom: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
-  margin-top: 1rem;
-  padding: 0.75rem;
-  background: var(--surface);
+.save-issues ul {
+  margin-bottom: 0;
+}
+
+.save-issues .link {
+  margin-inline-start: 0.35rem;
+}
+
+.pattern-advanced-evidence-controls,
+.pattern-context-only-diagnostics {
+  margin-top: 0.75rem;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 7px;
+  padding: 0.65rem 0.75rem;
+}
+
+.pattern-advanced-evidence-controls > summary,
+.pattern-context-only-diagnostics > summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.pattern-context-only-diagnostics {
+  background: var(--muted-bg);
+}
+
+.pattern-save-explanation {
+  margin-top: 0.75rem;
 }
 
 .rationale {

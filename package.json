@@ -1,13 +1,13 @@
 {
   "name": "@edjbarron/ux-guard",
-  "version": "0.9.2",
+  "version": "0.9.3",
   "type": "module",
   "description": "Deterministic UX checks and advisory evidence, verdict, and recommendation reports.",
   "license": "Apache-2.0",
   "author": "Ed Barron",
   "repository": {
     "type": "git",
-    "url": "https://github.com/ebarron/ux-guard.git"
+    "url": "git+https://github.com/ebarron/ux-guard.git"
   },
   "bugs": {
     "url": "https://github.com/ebarron/ux-guard/issues"
@@ -23,6 +23,7 @@
     "lib",
     "scripts/verify-review-source.mjs",
     "skills",
+    "templates",
     "README.md",
     "LICENSE",
     "NOTICE"
@@ -42,7 +43,9 @@
     "./ratchet": "./lib/ratchet.mjs",
     "./run-contract": "./lib/run-contract.mjs",
     "./shards": "./lib/shards.mjs",
+    "./table-evidence": "./lib/table-evidence.mjs",
     "./targets": "./lib/targets.mjs",
+    "./ui-pattern-collector": "./lib/ui-pattern-collector.mjs",
     "./ui-patterns": "./lib/ui-patterns.mjs",
     "./visuals": "./lib/visuals.mjs",
     "./verdicts": "./lib/verdicts.mjs"
@@ -60,5 +63,13 @@
     "verify:review-source": "node scripts/verify-review-source.mjs",
     "test": "node --test \"test/*.test.mjs\"",
     "test:install": "node scripts/install-smoke.mjs"
-  }
+  },
+  "main": "index.js",
+  "directories": {
+    "doc": "docs",
+    "lib": "lib",
+    "test": "test"
+  },
+  "devDependencies": {},
+  "keywords": []
 }
