@@ -1,6 +1,6 @@
 {
   "name": "@edjbarron/ux-guard",
-  "version": "0.9.3",
+  "version": "0.9.4",
   "type": "module",
   "description": "Deterministic UX checks and advisory evidence, verdict, and recommendation reports.",
   "license": "Apache-2.0",
@@ -34,6 +34,7 @@
   "exports": {
     "./authoritative": "./lib/authoritative.mjs",
     "./baselines": "./lib/baselines.mjs",
+    "./divider-evidence": "./lib/divider-evidence.mjs",
     "./interface-evidence": "./lib/interface-evidence.mjs",
     "./interfaces": "./lib/interfaces.mjs",
     "./journey-policy": "./lib/journey-policy.mjs",

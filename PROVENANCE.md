@@ -63,6 +63,10 @@ Version `0.9.3` adds fail-closed paint and composite evidence attestation,
 portable collector helpers and conformance guidance, granular evidence review
 and reconciliation, and independently reviewable feedback, Boolean-control,
 and Table semantics without transferring superseded owner decisions.
+Version `0.9.4` adds coverage-based occlusion attestation, independently
+reviewable Divider structures, highlighted context rendering for thin elements,
+and distinct saved intent and pattern-review revision labels without changing
+audit or activation authority.
 
 ## Original Git blob manifest
 

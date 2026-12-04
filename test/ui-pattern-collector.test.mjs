@@ -2,11 +2,30 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   UI_PATTERN_CONTEXT_ENVELOPE_VERSION,
+  UI_PATTERN_LEGACY_PAINT_ATTESTATION_VERSION,
+  UI_PATTERN_PAINT_ATTESTATION_VERSION,
+  UI_PATTERN_PAINT_HIT_TEST_ALGORITHM,
+  UI_PATTERN_PAINT_MIN_VISIBLE_FRACTION,
   inspectUiPatternCollectorConformance,
   paintAttestationProof,
   reconcilePaintAttestation,
+  sampleBrowserElementPaint,
   validatePaintAttestation,
 } from '../lib/ui-pattern-collector.mjs';
+
+function areaHitTest(targetHits = 25, samples = 25) {
+  const side = Math.sqrt(samples);
+  assert.equal(Number.isInteger(side), true);
+  return {
+    algorithm: UI_PATTERN_PAINT_HIT_TEST_ALGORITHM,
+    columns: side,
+    rows: side,
+    samples,
+    targetHits,
+    visibleFraction: targetHits / samples,
+    minimumVisibleFraction: UI_PATTERN_PAINT_MIN_VISIBLE_FRACTION,
+  };
+}
 
 function sample(overrides = {}) {
   return {
@@ -25,7 +44,7 @@ function sample(overrides = {}) {
       visibility: 'visible',
       contentVisibility: 'visible',
     },
-    hitTest: { samples: 9, targetHits: 9 },
+    hitTest: areaHitTest(),
     focusRect: { x: 10, y: 22, width: 20, height: 20 },
     focusTarget: {
       outcome: 'validated',
@@ -130,11 +149,161 @@ test('missing and malformed attestation fail closed without throwing in consumer
 
 test('painted outcome requires stable viewport-intersecting hit-test proof', () => {
   const attestation = reconcilePaintAttestation(sample(), sample());
-  attestation.hitTest.targetHits = 0;
+  attestation.hitTest = areaHitTest(0);
   assert.throws(
     () => validatePaintAttestation(attestation),
     /lacks stable visible paint proof/,
   );
+});
+
+test('paint proof requires two-thirds unoccluded area-grid coverage', () => {
+  const smallEdgeOverlap = reconcilePaintAttestation(
+    sample(),
+    sample({ hitTest: areaHitTest(24) }),
+  );
+  assert.equal(smallEdgeOverlap.version, UI_PATTERN_PAINT_ATTESTATION_VERSION);
+  assert.equal(paintAttestationProof(smallEdgeOverlap).eligible, true);
+
+  const boundary = reconcilePaintAttestation(
+    sample(),
+    sample({ hitTest: areaHitTest(6, 9) }),
+  );
+  assert.equal(paintAttestationProof(boundary).eligible, true);
+
+  const mostlyCovered = reconcilePaintAttestation(
+    sample(),
+    sample({
+      outcome: 'rejected',
+      reasonCodes: ['element-mostly-occluded'],
+      hitTest: areaHitTest(16),
+    }),
+  );
+  const rejected = paintAttestationProof(mostlyCovered);
+  assert.equal(rejected.eligible, false);
+  assert.equal(rejected.code, 'element-mostly-occluded');
+});
+
+test('legacy paint coverage is re-evaluated conservatively and insufficient data fails closed', () => {
+  const legacy = reconcilePaintAttestation(sample(), sample());
+  legacy.version = UI_PATTERN_LEGACY_PAINT_ATTESTATION_VERSION;
+  legacy.hitTest = { samples: 9, targetHits: 5 };
+  assert.equal(validatePaintAttestation(legacy), legacy);
+  assert.equal(paintAttestationProof(legacy).eligible, false);
+  assert.equal(
+    paintAttestationProof(legacy).code,
+    'element-mostly-occluded',
+  );
+
+  legacy.hitTest = { samples: 9, targetHits: 6 };
+  assert.equal(paintAttestationProof(legacy).eligible, true);
+
+  legacy.hitTest = { samples: 1, targetHits: 1 };
+  assert.equal(paintAttestationProof(legacy).eligible, false);
+  assert.equal(
+    paintAttestationProof(legacy).code,
+    'attestation-coverage-insufficient',
+  );
+});
+
+test('area-grid hit testing handles overlays, owned descendants, and overflow clipping', () => {
+  const previous = {
+    window: globalThis.window,
+    document: globalThis.document,
+    getComputedStyle: globalThis.getComputedStyle,
+  };
+  const descendant = { id: 'owned-content' };
+  const overlay = { id: 'sticky-overlay' };
+  const element = {
+    tagName: 'DIV',
+    id: 'target',
+    parentElement: null,
+    children: [descendant],
+    textContent: 'Observed content',
+    getBoundingClientRect: () => ({
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 100,
+    }),
+    getAttribute: (name) => name === 'role' ? 'alert' : null,
+    contains: (entry) => entry === descendant,
+    matches: () => false,
+    querySelectorAll: () => [],
+    checkVisibility: () => true,
+  };
+  globalThis.window = { innerWidth: 100, innerHeight: 100 };
+  globalThis.getComputedStyle = () => ({
+    display: 'block',
+    visibility: 'visible',
+    contentVisibility: 'visible',
+    opacity: '1',
+  });
+  try {
+    globalThis.document = {
+      elementsFromPoint: (_x, y) =>
+        y < 80 ? [overlay, element] : [descendant, element],
+    };
+    const sticky = sampleBrowserElementPaint([element])[0];
+    assert.equal(sticky.outcome, 'rejected');
+    assert.equal(sticky.hitTest.targetHits, 5);
+    assert.ok(sticky.reasonCodes.includes('element-mostly-occluded'));
+
+    globalThis.document = {
+      elementsFromPoint: (_x, y) =>
+        y < 12 ? [overlay, element] : [descendant, element],
+    };
+    const edge = sampleBrowserElementPaint([element])[0];
+    assert.equal(edge.outcome, 'painted');
+    assert.equal(edge.hitTest.targetHits, 20);
+
+    globalThis.document = {
+      elementsFromPoint: () => [descendant, element],
+    };
+    const owned = sampleBrowserElementPaint([element])[0];
+    assert.equal(owned.outcome, 'painted');
+    assert.equal(owned.hitTest.targetHits, 25);
+
+    const clippingParent = {
+      tagName: 'DIV',
+      parentElement: null,
+      children: [element],
+      textContent: 'Clipped target',
+      getBoundingClientRect: () => ({
+        x: 0,
+        y: 50,
+        width: 100,
+        height: 50,
+      }),
+      getAttribute: () => null,
+    };
+    element.parentElement = clippingParent;
+    globalThis.getComputedStyle = (entry) => ({
+      display: 'block',
+      visibility: 'visible',
+      contentVisibility: 'visible',
+      opacity: '1',
+      overflow: entry === clippingParent ? 'hidden' : 'visible',
+      overflowX: entry === clippingParent ? 'hidden' : 'visible',
+      overflowY: entry === clippingParent ? 'hidden' : 'visible',
+    });
+    globalThis.document = {
+      elementsFromPoint: (_x, y) => y >= 50 ? [element] : [],
+    };
+    const clipped = sampleBrowserElementPaint([element])[0];
+    assert.equal(clipped.outcome, 'painted');
+    assert.equal(clipped.hitTest.targetHits, 25);
+    assert.deepEqual(clipped.visibleRect, {
+      x: 0,
+      y: 50,
+      width: 100,
+      height: 50,
+    });
+    assert.equal(clipped.intersectionRatio, 0.5);
+  } finally {
+    globalThis.window = previous.window;
+    globalThis.document = previous.document;
+    globalThis.getComputedStyle = previous.getComputedStyle;
+  }
 });
 
 test('collector conformance reports complete element-proof capability', () => {

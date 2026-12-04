@@ -1,6 +1,6 @@
 # Test suite catalog
 
-ux-guard has exactly 277 generic tests. This catalog was built from the test
+ux-guard has exactly 282 generic tests. This catalog was built from the test
 names discovered by Node's test runner, not from a feature checklist. Run
 `npm test` to execute them and `npm run check:test-catalog` to verify that this
 page still matches the test files and names.
@@ -311,18 +311,21 @@ application.
 - `target ratchet compares direction from the immutable operational floor` — Proves an improvement advances the target floor and later movement toward old debt is a regression.
 - `target breaches render independently with actionable recommendations` — Proves target failures remain separate from quality findings and receive specific remediation text.
 
-## `test/ui-pattern-collector.test.mjs` (8 tests)
+## `test/ui-pattern-collector.test.mjs` (11 tests)
 
 - `paint attestation accepts stable visible paint and retains a focus rectangle` — Proves capture-stable visible geometry produces eligible element proof and preserves optional control-detail geometry.
 - `focus detail is retained only for an attested atomic control identity` — Proves composite or unrelated descendant controls cannot become a misleading magnified proof inset.
 - `paint attestation rejects geometry or identity changes around capture` — Proves stale elements and moving rectangles fail closed across the screenshot boundary.
 - `missing and malformed attestation fail closed without throwing in consumers` — Proves legacy and invalid proof data downgrades safely with actionable diagnostics.
 - `painted outcome requires stable viewport-intersecting hit-test proof` — Proves a painted claim cannot validate without an unobscured target hit.
+- `paint proof requires two-thirds unoccluded area-grid coverage` — Proves mostly occluded element records downgrade to explicit context while sufficient distributed target coverage remains valid proof.
+- `legacy paint coverage is re-evaluated conservatively and insufficient data fails closed` — Proves prior attestations use the current visibility threshold only when their recorded sample data is sufficient.
+- `area-grid hit testing handles overlays, owned descendants, and overflow clipping` — Proves distributed hit testing distinguishes unrelated occluders from small edge overlap and owned paint while sampling only the viewport- and clipping-ancestor-intersected region.
 - `collector conformance reports complete element-proof capability` — Proves versioned envelopes with valid attestation reach the highest supported capability.
 - `collector conformance downgrades legacy envelopes to checkpoint context` — Proves legacy proof claims remain readable but cannot qualify as element evidence.
 - `collector conformance reports unchanged repositories at supported lower levels` — Proves repositories without runtime integration degrade to static or checkpoint capability rather than requiring product changes.
 
-## `test/ui-patterns.test.mjs` (31 tests)
+## `test/ui-patterns.test.mjs` (33 tests)
 
 - `UI-pattern discovery groups matchers with stable IDs and exact locations` — Proves finite discovery groups meaningful matchers deterministically while retaining exact source locations and inherited baseline provenance.
 - `catalog compliance distinguishes approved, prohibited, tolerated growth, and candidates` — Proves catalog intent yields compliant, violation, known-debt, and pending states without treating candidates as compliant.
@@ -342,6 +345,8 @@ application.
 - `semantic action candidates group raw matchers without losing ambiguous memberships` — Proves ten stable friendly action candidates account for every raw membership while red navigation, destructive icons, and conditional duplicates remain explicit.
 - `design-system profile emits source-backed typography and runtime-gated Table candidates` — Proves static Table identity remains unresolved while hash-bound runtime structure gates independently reviewable families.
 - `expanded design-system families classify deterministic source-backed fixtures without treating frequency as canonical` — Proves navigation, inputs, feedback, data-display, typography, and layout source evidence classify deterministically without making frequency a canonical-pattern claim.
+- `Divider taxonomy classifies runtime orientation and visible labels with zero overlap` — Proves runtime separator semantics, geometry, and visible text assign vertical inline, labelled horizontal, and unlabelled horizontal Divider evidence exactly once while ambiguity remains unresolved.
+- `Divider taxonomy migration preserves a broad decision without transferring approval` — Proves the broad Divider decision remains as read-only reconciliation history while each structural replacement starts independently unapproved.
 - `feedback taxonomy splits persistent guidance, local validation, and transient notifications without source-name inference` — Proves explicit runtime subtype evidence assigns each observation exactly once, ambiguous legacy feedback fails unresolved, and icons or dismissal affordances never determine lifecycle.
 - `Boolean taxonomy independently classifies checkbox, switch, and radio behavior while ambiguous custom controls remain unresolved` — Proves normalized component, role, and native-input evidence assigns each runtime observation exactly once while conflicting or custom control identities fail unresolved rather than being guessed from shape.
 - `Boolean taxonomy migration preserves the broad decision without inheritance and keeps replacement approvals independent` — Proves the broad compatibility decision remains on its stable ID, new Checkbox, Switch/toggle, and Radio-group families receive no fabricated decisions, and each replacement can be reviewed independently.

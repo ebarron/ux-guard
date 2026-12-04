@@ -753,6 +753,99 @@ test('UI patterns support deep-link detail, decision save feedback, and isolated
             },
           },
           ...[
+            [
+              'vertical-divider-context',
+              'Divider',
+              { x: 60, y: 4, width: 2, height: 61 },
+              '4',
+            ],
+            [
+              'horizontal-divider-context',
+              'Divider',
+              { x: 10, y: 50, width: 100, height: 2 },
+              '5',
+            ],
+            [
+              'small-icon-context',
+              'ActionIcon',
+              { x: 50, y: 20, width: 16, height: 16 },
+              '6',
+            ],
+          ].map(([id, component, crop, fingerprint]) => ({
+            id,
+            kind: 'context',
+            evidenceMode: 'element-observation',
+            path: 'evidence/tiny-dashboard-context.png',
+            sha256: `sha256:${'e'.repeat(64)}`,
+            mediaType: 'image/png',
+            width: 120,
+            height: 72,
+            alt: `${component} tiny runtime evidence.`,
+            state: 'journey-visible',
+            variantLabel: `${component} tiny element`,
+            crop,
+            paintAttestation: validPaintAttestation(crop),
+            source: {
+              type: 'executed-browser-journey-context',
+              interfaceId: 'browser-ui',
+              useCaseId: 'review-dashboard',
+              journeyId: 'review-dashboard-default',
+              variantId: 'default',
+              executionStatus: 'successful',
+              route: '/dashboard',
+              checkpoint: 'dashboard-ready',
+              elementFingerprint: fingerprint.repeat(24),
+              semanticReason:
+                `${component} runtime semantics are visible.`,
+              runtime: {
+                component,
+                accessibility: {
+                  text:
+                    component === 'ActionIcon' ? 'Open details' : null,
+                },
+              },
+            },
+          })),
+          {
+            id: 'mostly-occluded-alert-context',
+            kind: 'context',
+            evidenceMode: 'element-observation',
+            path: 'evidence/mostly-occluded-alert-context.png',
+            sha256: `sha256:${'7'.repeat(64)}`,
+            mediaType: 'image/png',
+            width: 120,
+            height: 72,
+            alt: 'Alert mostly covered by a sticky modal header.',
+            state: 'journey-visible',
+            variantLabel: 'Alert mostly occluded',
+            crop: { x: 4, y: 3, width: 100, height: 60 },
+            paintAttestation: {
+              ...validPaintAttestation({
+                x: 4,
+                y: 3,
+                width: 100,
+                height: 60,
+              }),
+              hitTest: { samples: 9, targetHits: 3 },
+            },
+            source: {
+              type: 'executed-browser-journey-context',
+              interfaceId: 'browser-ui',
+              useCaseId: 'review-dashboard',
+              journeyId: 'review-dashboard-default',
+              variantId: 'default',
+              executionStatus: 'successful',
+              route: '/dashboard',
+              checkpoint: 'sticky-header',
+              elementFingerprint: '7'.repeat(24),
+              semanticReason: 'Alert runtime semantics are recorded.',
+              runtime: {
+                component: 'Alert',
+                accessibility: { text: 'Only the tail is visible.' },
+              },
+            },
+          },
+          ...[
             ['table-dashboard-context', 'Table', 'd'],
             ['alert-dashboard-context', 'Alert', 'd'],
             ['card-dashboard-context', 'Card', '9'],
@@ -870,7 +963,7 @@ test('UI patterns support deep-link detail, decision save feedback, and isolated
   assert.match(panel.textContent, /Canonical specimen evidence/);
   assert.match(
     panel.textContent,
-    /Runtime element evidence2 valid element observations across 1 hash-bound checkpoint image\./,
+    /Runtime element evidence5 valid element observations across 2 hash-bound checkpoint images\./,
   );
   assert.equal(
     panel.querySelector('img').getAttribute('alt'),
@@ -884,10 +977,30 @@ test('UI patterns support deep-link detail, decision save feedback, and isolated
   const elementCrops = panel.querySelectorAll(
     'canvas[data-element-fingerprint]',
   );
-  assert.equal(elementCrops.length, 2);
+  assert.equal(elementCrops.length, 5);
   assert.deepEqual(
     elementCrops.map((canvas) => canvas.getAttribute('data-crop')),
-    ['4,3,48,24', '8,4,56,26'],
+    [
+      '4,3,48,24',
+      '8,4,56,26',
+      '60,4,2,61',
+      '10,50,100,2',
+      '50,20,16,16',
+    ],
+  );
+  const contextualCrops = panel.querySelectorAll(
+    'canvas[data-render-mode="context-highlight"]',
+  );
+  assert.equal(contextualCrops.length, 3);
+  assert.deepEqual(
+    contextualCrops.map((canvas) =>
+      canvas.getAttribute('data-highlight-rect'),
+    ),
+    ['47,4,2,61', '10,50,100,2', '40,20,16,16'],
+  );
+  assert.match(
+    panel.textContent,
+    /Context crop — highlighted rectangle is the attested element/,
   );
   assert.equal(
     panel.querySelectorAll('canvas[data-focus-rect="4,5,18,18"]').length,
@@ -895,11 +1008,11 @@ test('UI patterns support deep-link detail, decision save feedback, and isolated
   );
   assert.match(
     panel.textContent,
-    /dashboard-ready.*2 evidence records.*Element observation.*Button.*Review/s,
+    /dashboard-ready.*5 evidence records.*Element observation.*Button.*Review/s,
   );
   assert.match(
     panel.textContent,
-    /Context only — not element proof; no owner action required · 2 records/,
+    /Context only — not element proof; no owner action required · 3 records/,
   );
   const contextOnly = panel
     .querySelectorAll('details')
@@ -914,14 +1027,16 @@ test('UI patterns support deep-link detail, decision save feedback, and isolated
   );
   assert.match(
     panel.textContent,
-    /checkpoint context only 1/,
+    /not an element observation 2/,
   );
+  assert.match(panel.textContent, /mostly occluded 1/);
+  assert.match(panel.textContent, /Element proof is mostly occluded/);
   const runtimeImages = panel
     .querySelectorAll('img')
     .filter((image) =>
       image.classList.contains('pattern-element-crop-source'),
     );
-  assert.equal(runtimeImages.length, 2);
+  assert.equal(runtimeImages.length, 5);
   for (const image of [
     ...runtimeImages,
     ...panel
@@ -956,8 +1071,8 @@ test('UI patterns support deep-link detail, decision save feedback, and isolated
   );
   assert.equal(
     panel.querySelectorAll('[data-visual-fallback]').length,
-    4,
-    'Table, Alert, Button, and Card failures all render metadata-only cards',
+    7,
+    'Table, Alert, Button, Card, and tiny-context failures all render metadata-only cards',
   );
   assert.match(
     panel.textContent,
@@ -2420,6 +2535,48 @@ test('tabs and lists follow the arrow, Home, and End keyboard pattern', async (t
 test('the Audit tab shows the saved advisory result and excludes unsaved edits', async (t) => {
   const root = prepared(reviewRepo()).root;
   const ctx = context(root);
+  const patternCandidate = createUiPatternCandidate({
+    scan: {
+      files: ['src/App.tsx'],
+      componentUsages: [
+        {
+          component: 'Button',
+          props: {},
+          file: 'src/App.tsx',
+          line: 1,
+          column: 1,
+        },
+      ],
+      occurrences: [],
+    },
+    config: { patterns: { components: { module: '@generic/ui' } } },
+    baseline: {
+      debt: {
+        'inline-style': {},
+        'px-literal': {},
+        'raw-button': {},
+        'icon-library': {},
+        'hard-coded-color': {},
+      },
+    },
+    source: { test: true },
+  });
+  const savedPatternReview = emptyUiPatternReview(
+    DEFAULT_UI_PATTERN_PATHS.candidate,
+    patternCandidate.canonicalHash,
+  );
+  savedPatternReview.revision = 6;
+  savedPatternReview.canonicalHash = '';
+  savedPatternReview.canonicalHash = `sha256:${sha256(savedPatternReview)}`;
+  mkdirSync(join(root, 'ux-guard'), { recursive: true });
+  writeFileSync(
+    join(root, DEFAULT_UI_PATTERN_PATHS.candidate),
+    serializeUiPatternArtifact(patternCandidate),
+  );
+  writeFileSync(
+    join(root, DEFAULT_UI_PATTERN_PATHS.review),
+    serializeUiPatternArtifact(savedPatternReview),
+  );
   let releaseAudit;
   const auditGate = new Promise((resolve) => {
     releaseAudit = resolve;
@@ -2493,7 +2650,7 @@ test('the Audit tab shows the saved advisory result and excludes unsaved edits',
   assert.match(refreshBanner.textContent, /Audit refresh required/);
   assert.match(
     refreshBanner.textContent,
-    /Saved intent revision 1 has not yet been evaluated with provably refreshed discovery and evidence/,
+    /Intent revision 1 · Pattern review revision 6\. The saved intent has not yet been evaluated with provably refreshed discovery and evidence/,
   );
   assert.match(refreshBanner.textContent, /Policy, catalog activation.*enforcement remain separate and inactive/);
   const promptDisclosure = document.getElementById(
@@ -3491,10 +3648,13 @@ test('decisions keep focus and save leaves one lifecycle-aware rerun action', as
   assert.match(confirmation.textContent, /active catalog and enforcement were not changed/);
   assert.doesNotMatch(confirmation.textContent, /refresh the audit|Cursor or Claude/i);
   assert.equal(confirmation.querySelector('button'), null);
+  const refreshBanner =
+    document.getElementById('audit-refresh-banner').textContent;
   assert.match(
-    document.getElementById('audit-refresh-banner').textContent,
-    /Audit refresh required.*Saved intent revision 1/s,
+    refreshBanner,
+    /Audit refresh required.*Intent revision 1\. The saved intent has not yet been evaluated/s,
   );
+  assert.doesNotMatch(refreshBanner, /Pattern review revision/);
   const copyActions = document
     .querySelectorAll('button')
     .filter(({ textContent }) => textContent.trim() === 'Copy audit rerun prompt');
