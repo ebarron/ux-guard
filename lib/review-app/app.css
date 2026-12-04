@@ -992,6 +992,15 @@ textarea[readonly] {
   max-height: 72vh;
 }
 
+.pattern-element-context-label {
+  flex-basis: 100%;
+  text-align: center;
+}
+
+.pattern-element-crop-canvas[data-render-mode="context-highlight"] {
+  border-color: var(--warn-text);
+}
+
 .pattern-element-crop-source {
   display: none !important;
 }

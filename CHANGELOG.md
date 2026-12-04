@@ -5,6 +5,27 @@ not guaranteed before 1.0.
 
 ## [Unreleased]
 
+## [0.9.4] - 2026-12-04
+
+### Added
+
+- Add paint-attestation v2 with a clipping-aware 5×5 area grid and a
+  two-thirds unoccluded-visibility contract.
+- Split Divider evidence into independently reviewable vertical inline,
+  labelled horizontal section, and unlabelled horizontal families without
+  transferring the superseded broad decision.
+- Render thin and tiny element proof in padded checkpoint context with the
+  attested element highlighted.
+- Show independent intent and pattern-review revisions in the audit refresh
+  banner when both saved reviews are present.
+
+### Fixed
+
+- Downgrade mostly occluded element claims to explicit no-action context while
+  conservatively re-evaluating legacy attestations with sufficient samples.
+- Keep owned descendant paint valid while rejecting unrelated sticky headers,
+  modal chrome, and overlays that cover most of an observed element.
+
 ## [0.9.3] - 2026-12-04
 
 ### Added
@@ -250,6 +271,7 @@ not guaranteed before 1.0.
   a CycloneDX SBOM, package manifest, and GitHub/Sigstore attestations.
 
 [Unreleased]: https://github.com/ebarron/ux-guard/commits/main
+[0.9.4]: https://github.com/ebarron/ux-guard/releases/tag/v0.9.4
 [0.9.3]: https://github.com/ebarron/ux-guard/releases/tag/v0.9.3
 [0.9.2]: https://github.com/ebarron/ux-guard/releases/tag/v0.9.2
 [0.9.1]: https://github.com/ebarron/ux-guard/releases/tag/v0.9.1

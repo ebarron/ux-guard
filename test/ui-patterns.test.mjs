@@ -27,6 +27,7 @@ import {
   classifyRuntimeTableAsset,
   classifyTableDomSnapshot,
 } from '../lib/table-evidence.mjs';
+import { classifyRuntimeDividerAsset } from '../lib/divider-evidence.mjs';
 import {
   DEFAULT_UI_PATTERN_PATHS,
   evaluateUiPatternContext,
@@ -1916,7 +1917,7 @@ test('expanded design-system families classify deterministic source-backed fixtu
     'data-display': 2,
     'inputs-forms': 8,
     'feedback-overlays': 7,
-    'layout-spacing': 7,
+    'layout-spacing': 9,
   });
   const reportMenu = candidate.patterns.find(
     ({ id }) => id === semanticPatternId('report-data-menu'),
@@ -1928,6 +1929,254 @@ test('expanded design-system families classify deterministic source-backed fixtu
     ),
   );
   assert.equal(candidate.membershipAccounting.complete, true);
+});
+
+test('Divider taxonomy classifies runtime orientation and visible labels with zero overlap', () => {
+  const usage = {
+    component: 'Divider',
+    props: {},
+    evidence: { props: {}, text: ['Divider source'] },
+    occurrence: {
+      id: 'component:Divider:src/Layout.tsx:1:1',
+      conditionalMemberships: 1,
+    },
+    file: 'src/Layout.tsx',
+    line: 1,
+    column: 1,
+  };
+  const candidate = createUiPatternCandidate({
+    scan: {
+      files: ['src/Layout.tsx'],
+      componentUsages: [usage],
+      occurrences: [],
+    },
+    config: {
+      patterns: {
+        components: { module: '@generic/ui' },
+        semantic: { profile: 'design-system-v1' },
+      },
+    },
+    baseline: { debt: {} },
+    source: {},
+  });
+  const ids = {
+    legacy: semanticPatternId('divider-layout'),
+    vertical: semanticPatternId('vertical-inline-separator'),
+    labelled: semanticPatternId('labeled-horizontal-section-divider'),
+    unlabelled: semanticPatternId('unlabeled-horizontal-divider'),
+  };
+  const legacy = candidate.patterns.find(({ id }) => id === ids.legacy);
+  assert.deepEqual(legacy.supersededBy, [
+    ids.vertical,
+    ids.labelled,
+    ids.unlabelled,
+  ]);
+  assert.equal(legacy.reviewState, 'superseded-reconciliation-required');
+  assert.equal(candidate.membershipAccounting.classifiedSemanticMemberships, 0);
+  assert.equal(candidate.membershipAccounting.unresolvedMemberships, 1);
+  const variant = candidate.implementationVariants.find(
+    ({ matcher }) => matcher.component === 'Divider',
+  );
+  const runtimeAsset = ({
+    id,
+    rect,
+    text = null,
+    orientation = null,
+  }) => ({
+    id,
+    kind: 'context',
+    evidenceMode: 'element-observation',
+    path: `evidence/${id}.png`,
+    sha256: `sha256:${id.at(-1).repeat(64)}`,
+    mediaType: 'image/png',
+    width: 1200,
+    height: 800,
+    alt: 'Runtime Divider evidence.',
+    state: 'journey-visible',
+    variantLabel: 'Divider',
+    crop: {
+      x: Math.floor(rect.x),
+      y: Math.floor(rect.y),
+      width: Math.max(1, Math.ceil(rect.width)),
+      height: Math.max(1, Math.ceil(rect.height)),
+    },
+    paintAttestation: validPaintAttestation(rect),
+    source: {
+      type: 'executed-browser-journey-context',
+      interfaceId: 'browser-ui',
+      useCaseId: 'generic-layout-review',
+      journeyId: 'default',
+      variantId: 'default',
+      executionStatus: 'successful',
+      route: '/layout',
+      checkpoint: id,
+      domRef: {
+        path: `evidence/${id}.html`,
+        sha256: id.at(-1).repeat(64),
+      },
+      semanticPatternId: ids.legacy,
+      semanticClassification: 'classified',
+      semanticReason: 'Runtime Divider adapter is observed.',
+      patternVariantId: variant.id,
+      elementFingerprint: id.at(-1).repeat(24),
+      runtime: {
+        component: 'Divider',
+        role: 'separator',
+        nativeSemantics: {
+          tag: 'div',
+          ...(orientation
+            ? { ariaOrientation: orientation }
+            : {}),
+        },
+        accessibility: { text },
+      },
+    },
+  });
+  const assets = [
+    runtimeAsset({
+      id: 'divider1',
+      rect: { x: 100, y: 100, width: 2, height: 61 },
+    }),
+    runtimeAsset({
+      id: 'divider2',
+      rect: { x: 20, y: 200, width: 1100, height: 20 },
+      text: 'Settings',
+    }),
+    runtimeAsset({
+      id: 'divider3',
+      rect: { x: 20, y: 300, width: 560, height: 2 },
+    }),
+    runtimeAsset({
+      id: 'divider4',
+      rect: { x: 20, y: 400, width: 20, height: 20 },
+    }),
+  ];
+  assert.equal(
+    classifyRuntimeDividerAsset(assets[0]).semanticKey,
+    'vertical-inline-separator',
+  );
+  assert.equal(
+    classifyRuntimeDividerAsset(assets[1]).semanticKey,
+    'labeled-horizontal-section-divider',
+  );
+  assert.equal(
+    classifyRuntimeDividerAsset(assets[2]).semanticKey,
+    'unlabeled-horizontal-divider',
+  );
+  assert.equal(classifyRuntimeDividerAsset(assets[3]).status, 'unresolved');
+
+  const hydrated = applyUiPatternVisualManifest(
+    candidate,
+    createUiPatternVisualManifest({
+      source: {},
+      patterns: [{
+        patternId: variant.id,
+        status: 'available',
+        reason: null,
+        contextReason: null,
+        assets,
+      }],
+    }),
+    {
+      path: 'evidence/divider-manifest.json',
+      sha256: `sha256:${'d'.repeat(64)}`,
+    },
+  );
+  const contextIds = (id) =>
+    hydrated.patterns
+      .find((pattern) => pattern.id === id)
+      .visualEvidence.assets
+      .filter(({ kind }) => kind === 'context')
+      .map(({ id: assetId }) => assetId);
+  assert.deepEqual(contextIds(ids.vertical), ['divider1']);
+  assert.deepEqual(contextIds(ids.labelled), ['divider2']);
+  assert.deepEqual(contextIds(ids.unlabelled), ['divider3']);
+  assert.deepEqual(contextIds(ids.legacy), []);
+  const classified = [
+    ...contextIds(ids.vertical),
+    ...contextIds(ids.labelled),
+    ...contextIds(ids.unlabelled),
+  ];
+  assert.equal(new Set(classified).size, classified.length);
+  assert.equal(classified.length, 3);
+  const unresolved = hydrated.implementationVariants
+    .find(({ id }) => id === variant.id)
+    .visualEvidence.assets.find(({ id }) => id === 'divider4');
+  assert.equal(unresolved.source.semanticClassification, 'unresolved');
+  assert.equal(unresolved.source.semanticPatternId, null);
+  assert.match(
+    unresolved.source.associationDiagnostic,
+    /orientation.*(?:unresolved|does not establish)/i,
+  );
+});
+
+test('Divider taxonomy migration preserves a broad decision without transferring approval', () => {
+  const nextCandidate = createUiPatternCandidate({
+    scan: {
+      files: ['src/Layout.tsx'],
+      componentUsages: [{
+        component: 'Divider',
+        props: {},
+        file: 'src/Layout.tsx',
+        line: 1,
+        column: 1,
+        occurrence: {
+          id: 'component:Divider:src/Layout.tsx:1:1',
+          conditionalMemberships: 1,
+        },
+        evidence: { props: {}, text: ['Divider'] },
+      }],
+      occurrences: [],
+    },
+    config: {
+      patterns: {
+        components: { module: '@generic/ui' },
+        semantic: { profile: 'design-system-v1' },
+      },
+    },
+    baseline: { debt: {} },
+    source: {},
+  });
+  const legacyId = semanticPatternId('divider-layout');
+  const replacementIds = [
+    semanticPatternId('vertical-inline-separator'),
+    semanticPatternId('labeled-horizontal-section-divider'),
+    semanticPatternId('unlabeled-horizontal-divider'),
+  ];
+  const previousCandidate = structuredClone(nextCandidate);
+  previousCandidate.patterns = previousCandidate.patterns.filter(
+    ({ id }) => !replacementIds.includes(id),
+  );
+  const previousLegacy = previousCandidate.patterns.find(
+    ({ id }) => id === legacyId,
+  );
+  delete previousLegacy.supersededBy;
+  delete previousLegacy.supersessionReason;
+  delete previousLegacy.reviewState;
+  previousCandidate.canonicalHash = '';
+  previousCandidate.canonicalHash =
+    `sha256:${sha256(previousCandidate)}`;
+  const review = emptyUiPatternReview(
+    DEFAULT_UI_PATTERN_PATHS.candidate,
+    previousCandidate.canonicalHash,
+  );
+  review.revision = 1;
+  review.decisions[legacyId] = {
+    status: 'approved',
+    rationale: 'Previously reviewed broad Divider convention.',
+    allowedContexts: ['Layouts'],
+  };
+  review.canonicalHash = '';
+  review.canonicalHash = `sha256:${sha256(review)}`;
+  const migrated = migrateUiPatternReview(
+    review,
+    previousCandidate,
+    nextCandidate,
+  );
+  assert.equal(migrated.decisions[legacyId].status, 'approved');
+  for (const id of replacementIds) {
+    assert.equal(migrated.decisions[id], undefined);
+  }
 });
 
 test('feedback taxonomy splits persistent guidance, local validation, and transient notifications without source-name inference', () => {

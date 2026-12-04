@@ -104,7 +104,10 @@ adapters, native semantics, or notification-call adapters are discovered:
   validation/error feedback, toast notifications, Loader, Skeleton, Badge,
   Tooltip, Popover, and Menu;
 - layout/spacing includes Stack, Group, Grid, Flex, Box, Paper, Card, Center,
-  AppShell, and Divider.
+  AppShell, and runtime-classified vertical inline separators, labelled
+  horizontal section dividers, and unlabelled horizontal dividers. The broad
+  Divider record is superseded read-only, and its decision is not inherited by
+  those independently reviewable structures.
 
 Family coverage is explicit. Missing configured navigation evidence produces
 an evidence gap, not an invented candidate. Only configured native and wrapper
@@ -229,9 +232,23 @@ identity, semantic association reason, stable element fingerprint, and a
 positive integer crop fully inside the hash-bound checkpoint image. They also
 require versioned paint attestation proving effective ancestor visibility and
 opacity, viewport intersection, stable before/after-capture identity and
-geometry, and an unobscured target or target-descendant hit. The review renders
-that crop as the proof tile and may magnify an attested `focusRect` only when
-its identity and purpose belong to the observed atomic control. Table,
+geometry, and at least two-thirds unoccluded coverage under the versioned
+area-grid contract. The target's own descendants count as its paint; unrelated
+overlays do not. Older records with sufficient sample counts are conservatively
+re-evaluated at the same threshold, while missing or insufficient coverage
+fails closed. Records below threshold remain no-action context labelled
+`element-mostly-occluded`.
+
+The review renders the element crop as the proof tile when it is large enough
+to inspect. If either crop dimension is below 24 CSS pixels, it instead renders
+at least a 96 × 72 checkpoint context crop with 24 pixels of padding, clipped
+to the image bounds, and highlights the exact attested element rectangle. This
+display rule applies to thin dividers, rules, icons, badges, and other tiny
+elements without changing their proof eligibility or creating a nested-control
+`focusRect`.
+
+The review may magnify an attested `focusRect` only when its identity and
+purpose belong to the observed atomic control. Table,
 navigation, dialog, layout, and other container/composite evidence suppresses
 nested-control detail with a diagnostic; nested controls require their own
 observations. Runtime row disclosures may establish an expandable-detail Table

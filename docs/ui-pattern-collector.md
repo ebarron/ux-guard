@@ -12,7 +12,7 @@ includes:
 
 - finite, positive geometry and a viewport-intersecting crop;
 - a stable element fingerprint used for rerun reconciliation;
-- `paintAttestation` kind `ux-guard-element-paint-attestation`, version 1,
+- `paintAttestation` kind `ux-guard-element-paint-attestation`, version 2,
   with outcome `painted`;
 - the hash-bound checkpoint screenshot and DOM snapshot;
 - capture-stable identity and geometry sampled immediately before and after the
@@ -20,17 +20,29 @@ includes:
 - browser-standard `checkVisibility` results when available, plus the portable
   display, visibility, content-visibility, effective-opacity, viewport, and
   hit-test fallback;
-- at least one unobscured target or target-descendant hit;
+- a 5 × 5 `area-grid-v1` hit-test over the visible, clipping-ancestor-
+  intersected element rectangle with at least two-thirds of samples hitting
+  the target or one of its descendants;
 - an optional screenshot-relative `focusRect` only when `focusTarget`
   attests that the detail is the observed atomic control itself or its
   label-associated control glyph. Container and composite observations never
   magnify arbitrary nested buttons, icons, menus, or row actions.
 
-Reason codes explain hidden, offscreen, zero-area, stale, or fully occluded
-records. A missing, malformed, rejected, or legacy attestation is never element
-proof. It remains readable as explicitly labelled checkpoint context or an
-automation gap. This downgrade changes the evidence snapshot and therefore
-reconciles visibly instead of silently inheriting a granular decision.
+The two-thirds default tolerates small edge overlap and anti-aliasing while
+rejecting an element mostly covered by sticky headers, dialogs, or overlays.
+Reason codes explain hidden, offscreen, zero-area, stale, fully occluded, or
+mostly occluded records. A missing, malformed, rejected, or coverage-
+insufficient attestation is never element proof. It remains readable as
+explicitly labelled checkpoint context or an automation gap. This downgrade
+changes the evidence snapshot and therefore reconciles visibly instead of
+silently inheriting a granular decision.
+
+Version 1 attestations with at least nine recorded samples are conservatively
+re-evaluated at the same two-thirds threshold. This preserves neither their
+old any-hit interpretation nor an undocumented assumption. Version 1 records
+without sufficient sample counts fail closed as context. New captures always
+emit version 2, its algorithm identifier, grid dimensions, target-hit count,
+visible fraction, and threshold.
 
 Unattested evidence is never element proof.
 
@@ -51,6 +63,11 @@ executes the supplied screenshot callback, samples again, and returns one
 versioned attestation per post-capture element. Do not copy its visibility or
 occlusion algorithm into the product repository.
 
+The helper counts the observed element and its DOM descendants as owned paint,
+so text and glyphs inside a control do not become false occluders. Unrelated
+stacking content does. Sampling is area-distributed rather than based on one
+center point or any visible pixel.
+
 The shipped
 `templates/ui-pattern-collector-adapter.mjs` is an intentionally incomplete,
 reviewable adapter. Copy it only after discussing the destination and diff.
@@ -66,7 +83,7 @@ context envelopes. It reports:
 - `static-discovery`: source patterns exist;
 - `checkpoint-context`: hash-bound screenshot and DOM checkpoints exist;
 - `element-proof`: every claimed element observation uses envelope version 2
-  and has valid paint attestation.
+  and has valid paint attestation meeting the coverage contract.
 
 Any claimed proof without the contract fails closed and is reported as
 rejected. An unchanged repository can continue at static-discovery or
@@ -106,6 +123,22 @@ structure, but the Table crop is never atomic proof of those controls. Each
 control needs its own observation, bounding box, stable identity, and paint
 attestation. When that separate observation is absent, adapters report an
 automation gap rather than manufacturing a control record from Table text.
+
+## Runtime Divider structure
+
+`@edjbarron/ux-guard/divider-evidence` classifies hash-bound runtime separator
+records into independently reviewable vertical inline separators, labelled
+horizontal section dividers, and unlabelled horizontal dividers. Classification
+uses `role="separator"`, explicit runtime orientation when available, attested
+geometry, and visible runtime label text. Conflicting or ambiguous semantics
+remain unresolved. Paths, journey labels, screenshot glyph guesses, and source
+frequency never select a Divider family.
+
+Decorative separators should be hidden from assistive technology where they do
+not convey structure. A labelled section divider carries visible section text
+and requires an accessible structure appropriate to that heading relationship.
+The broad Divider decision is retained only as a superseded reconciliation
+record; no approval transfers to the structural replacements.
 
 Repository adapters should pass a safe resolver that verifies `domRef.path`
 and `domRef.sha256`; the package CLI does this during visual attachment and

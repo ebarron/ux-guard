@@ -16,10 +16,11 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PACKAGE_NAME = '@edjbarron/ux-guard';
-const PACKAGE_VERSION = '0.9.3';
+const PACKAGE_VERSION = '0.9.4';
 const EXPORTS = [
   'authoritative',
   'baselines',
+  'divider-evidence',
   'interface-evidence',
   'interfaces',
   'journey-policy',

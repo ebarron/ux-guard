@@ -42,12 +42,13 @@ import {
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PACKAGE_NAME = '@edjbarron/ux-guard';
-const PACKAGE_VERSION = '0.9.3';
+const PACKAGE_VERSION = '0.9.4';
 const TYPESCRIPT_VERSION = '5.9.3';
 const RELEASE_WORKFLOW_PATH = '.github/workflows/release.yml';
 const EXPORTS = {
   './authoritative': './lib/authoritative.mjs',
   './baselines': './lib/baselines.mjs',
+  './divider-evidence': './lib/divider-evidence.mjs',
   './interface-evidence': './lib/interface-evidence.mjs',
   './interfaces': './lib/interfaces.mjs',
   './journey-policy': './lib/journey-policy.mjs',
@@ -71,6 +72,7 @@ const LIBRARY_FILES = [
   'cli.mjs',
   'config.mjs',
   'discovery.mjs',
+  'divider-evidence.mjs',
   'interface-evidence.mjs',
   'interfaces.mjs',
   'journey-policy.mjs',
@@ -272,7 +274,7 @@ function verifyRepositoryBoundary() {
     const source = readFileSync(join(ROOT, 'test', name), 'utf8');
     return count + [...source.matchAll(/^test\(/gm)].length;
   }, 0);
-  assert.equal(testCount, 277);
+  assert.equal(testCount, 282);
 }
 
 function verifyPackedBoundary() {
