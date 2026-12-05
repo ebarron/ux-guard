@@ -42,7 +42,7 @@ import {
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PACKAGE_NAME = '@edjbarron/ux-guard';
-const PACKAGE_VERSION = '0.9.4';
+const PACKAGE_VERSION = '0.9.5';
 const TYPESCRIPT_VERSION = '5.9.3';
 const RELEASE_WORKFLOW_PATH = '.github/workflows/release.yml';
 const EXPORTS = {
@@ -78,6 +78,7 @@ const LIBRARY_FILES = [
   'journey-policy.mjs',
   'journeys.mjs',
   'observations.mjs',
+  'pattern-review-diagnostics.mjs',
   'patterns.mjs',
   'playwright.mjs',
   'ratchet.mjs',
@@ -104,7 +105,7 @@ const LIBRARY_FILES = [
   'visuals.mjs',
   'yaml.mjs',
 ];
-const REVIEW_APP_FILES = ['app.css', 'app.js', 'index.html'];
+const REVIEW_APP_FILES = ['app.css', 'app.js', 'evidence-groups.js', 'index.html'];
 const PACKED_FILES = [
   'docs/cli-reference.md',
   'docs/ratchet-model.md',
@@ -274,7 +275,7 @@ function verifyRepositoryBoundary() {
     const source = readFileSync(join(ROOT, 'test', name), 'utf8');
     return count + [...source.matchAll(/^test\(/gm)].length;
   }, 0);
-  assert.equal(testCount, 282);
+  assert.equal(testCount, 290);
 }
 
 function verifyPackedBoundary() {

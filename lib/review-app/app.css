@@ -1171,8 +1171,26 @@ textarea[readonly] {
   margin-top: 0.7rem;
 }
 
-.pattern-observation-expansion {
-  margin-top: 0.7rem;
+.pattern-repeat-evidence,
+.pattern-repeat-occurrence {
+  min-width: 0;
+}
+
+.pattern-repeat-evidence summary,
+.pattern-atomic-coverage summary {
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.pattern-repeat-occurrence {
+  border-inline-start: 2px solid var(--border);
+  margin-block: 0.6rem;
+  padding-inline-start: 0.5rem;
+}
+
+.pattern-occurrence-provenance {
+  display: block;
+  overflow-wrap: anywhere;
 }
 
 .pattern-lightbox {

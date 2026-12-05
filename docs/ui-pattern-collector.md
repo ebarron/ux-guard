@@ -124,6 +124,43 @@ control needs its own observation, bounding box, stable identity, and paint
 attestation. When that separate observation is absent, adapters report an
 automation gap rather than manufacturing a control record from Table text.
 
+## Identifying regions and atomic-control coverage
+
+For Tabs, use a locator for the actual `[role="tablist"]` when possible. A
+wrapper can also qualify when its observation crop contains the identifying
+region. Pass `collectSemantics: true` to `capturePlaywrightPaintAttestations`
+and preserve the returned attestation. The helper samples the owned tablist
+and its uniquely selected, identifiable `[role="tab"]` on both sides of the
+screenshot. Review displays the attested tab strip rather than the whole
+wrapper, and a panel-only or legacy record without this region remains
+context. Sampling Tabs does not produce observations for the individual tabs.
+
+The same option records stable `aria-haspopup` and interaction facts when
+available. Popup-trigger advisories are not reclassifications or review
+blockers.
+
+To opt into diagnostic inventory, also pass
+`atomicControlsLocator: page.locator(UI_PATTERN_ATOMIC_CONTROL_SELECTOR)`.
+Keep the returned `atomicControls` as `inventory` on a
+`journeyCoverage.atomicCheckpoints` row in the visual manifest, together with
+the exact `useCaseId`, `journeyId`, `variantId`, `step`, `checkpoint`, and
+`imageSha256` of the captured checkpoint. `journeyCoverage` retains its existing
+`version` and `journeys` fields. Preserve `paintAttestation.semanticFacts` on
+every observation for that checkpoint so review can match a candidate control
+to its own recorded observation. This is additive; existing collectors and
+manifests need no structural migration.
+
+The inventory recognizes rendered tab roles, candidate sort buttons in
+column headers, links/buttons in explicitly named pagination navigation
+(or links with `rel="next"`/`rel="prev"`), and buttons with a recorded
+Close label. It is not a census of all controls or an accessible-name audit.
+Painted but unlinked candidates, clipped/hidden/unstable candidates, and
+unavailable or incompletely linked checkpoints are distinguished. A static
+snapshot without capture-time identity and paint does not establish a gap.
+For actual atomic visual evidence, adapters can target supported locators
+with the same helper and emit distinct observations; collecting the inventory
+never creates proof or changes approval.
+
 ## Runtime Divider structure
 
 `@edjbarron/ux-guard/divider-evidence` classifies hash-bound runtime separator

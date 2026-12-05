@@ -188,14 +188,38 @@ function booleanEvidenceFixture({ suffix = '' } = {}) {
             executionStatus: 'successful',
             route: '/settings',
             checkpoint: 'fields-ready',
+            step: '1',
+            associationMode: 'runtime-static-variant',
             semanticPatternId: semanticId,
             semanticClassification: 'classified',
             patternVariantId: variant.id,
             elementFingerprint: String(index + 1).repeat(24),
             semanticReason: `Switch ${size} adapter is observed.`,
+            semanticSubtype: null,
+            domRef: {
+              path: `evidence/${identity}.html`,
+              sha256: String(index + 1).repeat(64),
+            },
             runtime: {
               component: 'Switch',
               adapter: `switch-${size}-v1`,
+              role: 'switch',
+              nativeSemantics: {
+                tag: 'button',
+                type: 'button',
+              },
+              accessibility: {
+                ariaLabel: `Switch ${size}`,
+                text: null,
+              },
+              props: { size },
+              state: {
+                busy: false,
+                disabled: false,
+                expanded: false,
+                pressed: false,
+                selected: false,
+              },
               ancestry: { form: true },
             },
           },
@@ -1098,6 +1122,556 @@ test('rerun reconciliation surfaces changed, new, and missing observations witho
     ).evidenceStatus,
     'new',
     'a stable variant default cannot silently approve a new observation',
+  );
+});
+
+test('semantic migration reconciles unique strong evidence identity drift without repeating owner review', () => {
+  const { candidate, pattern, assets } = booleanEvidenceFixture();
+  const unrelated = candidate.patterns.find(
+    ({ id, matcher, supersededBy }) =>
+      id !== pattern.id &&
+      matcher.kind === 'semantic-pattern' &&
+      !supersededBy,
+  );
+  const review = emptyUiPatternReview(
+    DEFAULT_UI_PATTERN_PATHS.candidate,
+    candidate.canonicalHash,
+  );
+  review.decisions[pattern.id] = {
+    status: 'approved',
+    rationale: 'Owner-reviewed runtime evidence.',
+    allowedContexts: ['Settings'],
+  };
+  review.decisions[unrelated.id] = {
+    status: 'prohibited',
+    rationale: 'Unrelated owner decision.',
+    allowedContexts: [],
+  };
+  review.evidenceReviews[pattern.id] = {
+    snapshot: Object.fromEntries(
+      assets.map((asset) => [
+        asset.id,
+        uiPatternObservationSnapshot(asset),
+      ]),
+    ),
+    variantDefaults: Object.fromEntries(
+      assets.map((asset) => [
+        asset.source.patternVariantId,
+        { disposition: 'correct', rationale: null },
+      ]),
+    ),
+    observationOverrides: {
+      [assets[1].id]: {
+        disposition: 'misclassified',
+        rationale: 'Owner classified this exact observation elsewhere.',
+        correctedSemanticPatternId: unrelated.id,
+        expected: uiPatternObservationSnapshot(assets[1]),
+      },
+    },
+  };
+  const finalized = finalizeUiPatternReview(review, candidate);
+  const preservedInput = structuredClone(finalized);
+  const refreshedAssets = assets.map((asset, index) => {
+    const refreshed = structuredClone(asset);
+    refreshed.id = `${asset.id}-refreshed`;
+    refreshed.sha256 = `sha256:${String(index + 4).repeat(64)}`;
+    refreshed.source.domRef.sha256 = String(index + 4).repeat(64);
+    refreshed.paintAttestation = {
+      ...refreshed.paintAttestation,
+      version: 2,
+      hitTest: {
+        algorithm: 'area-grid-v1',
+        rows: 5,
+        columns: 5,
+        samples: 25,
+        targetHits: 25,
+        visibleFraction: 1,
+        minimumVisibleFraction: 2 / 3,
+      },
+    };
+    if (index !== 0) {
+      refreshed.source.elementFingerprint =
+        String(index + 7).repeat(24);
+    }
+    if (index !== 1) {
+      refreshed.paintAttestation.identityHash =
+        String(index + 7).repeat(24);
+    }
+    return refreshed;
+  });
+  const nextCandidate = applyUiPatternVisualManifest(
+    candidate,
+    createUiPatternVisualManifest({
+      source: {},
+      patterns: refreshedAssets.map((asset) => ({
+        patternId: asset.source.patternVariantId,
+        status: 'available',
+        reason: null,
+        contextReason: null,
+        assets: [asset],
+      })),
+    }),
+    {
+      path: 'evidence/refreshed.json',
+      sha256: `sha256:${'9'.repeat(64)}`,
+    },
+  );
+
+  const migrated = migrateUiPatternReview(
+    finalized,
+    candidate,
+    nextCandidate,
+  );
+  const retried = migrateUiPatternReview(
+    finalized,
+    candidate,
+    nextCandidate,
+  );
+  assert.deepEqual(migrated, retried);
+  assert.deepEqual(finalized, preservedInput);
+  assert.deepEqual(
+    migrated.decisions,
+    finalized.decisions,
+  );
+  const reconciliation = uiPatternEvidenceReconciliation(
+    nextCandidate,
+    migrated,
+    pattern.id,
+  );
+  assert.equal(reconciliation.counts.new, 0);
+  assert.equal(reconciliation.counts.missing, 0);
+  assert.equal(reconciliation.counts.conflict, 0);
+  assert.equal(reconciliation.blocking, 0);
+  assert.equal(
+    migrated.migration.evidenceIdentityMigrations.length,
+    3,
+  );
+  const refreshedAgain = migrateUiPatternReview(
+    migrated,
+    nextCandidate,
+    nextCandidate,
+  );
+  assert.deepEqual(refreshedAgain.evidenceReviews, migrated.evidenceReviews);
+  assert.deepEqual(
+    refreshedAgain.migration.evidenceIdentityMigrations,
+    migrated.migration.evidenceIdentityMigrations,
+  );
+  assert.deepEqual(
+    new Set(
+      migrated.migration.evidenceIdentityMigrations.map(
+        ({ matchedBy }) => matchedBy,
+      ),
+    ),
+    new Set([
+      'stable-element-fingerprint',
+      'stable-paint-identity',
+      'unique-strong-evidence-continuity',
+    ]),
+  );
+  for (const record of migrated.migration.evidenceIdentityMigrations) {
+    assert.equal(record.fromCandidateCanonicalHash, candidate.canonicalHash);
+    assert.equal(record.toCandidateCanonicalHash, nextCandidate.canonicalHash);
+  }
+  const refreshedOverride =
+    migrated.evidenceReviews[pattern.id].observationOverrides[
+      refreshedAssets[1].id
+    ];
+  assert.equal(
+    refreshedOverride.rationale,
+    'Owner classified this exact observation elsewhere.',
+  );
+  assert.equal(
+    refreshedOverride.correctedSemanticPatternId,
+    unrelated.id,
+  );
+  assert.equal(
+    refreshedOverride.expected.observationId,
+    refreshedAssets[1].id,
+  );
+  assert.equal(
+    migrated.evidenceReviews[pattern.id].observationOverrides[
+      assets[1].id
+    ],
+    undefined,
+  );
+  assert.doesNotThrow(() =>
+    finalizeUiPatternReview(migrated, nextCandidate),
+  );
+});
+
+test('semantic migration leaves ambiguous, changed, inadmissible, and superseded evidence unresolved', () => {
+  const { candidate, pattern, assets } = booleanEvidenceFixture();
+  const review = emptyUiPatternReview(
+    DEFAULT_UI_PATTERN_PATHS.candidate,
+    candidate.canonicalHash,
+  );
+  review.decisions[pattern.id] = {
+    status: 'approved',
+    rationale: 'Owner-reviewed runtime evidence.',
+    allowedContexts: [],
+  };
+  review.evidenceReviews[pattern.id] = {
+    snapshot: Object.fromEntries(
+      assets.map((asset) => [
+        asset.id,
+        uiPatternObservationSnapshot(asset),
+      ]),
+    ),
+    variantDefaults: Object.fromEntries(
+      assets.map((asset) => [
+        asset.source.patternVariantId,
+        { disposition: 'correct', rationale: null },
+      ]),
+    ),
+    observationOverrides: {},
+  };
+  const finalized = finalizeUiPatternReview(review, candidate);
+  const changedAsset = (suffix) => {
+    const changed = structuredClone(assets[0]);
+    changed.id = `${assets[0].id}-${suffix}`;
+    changed.source.elementFingerprint =
+      suffix.charCodeAt(0).toString(16).padStart(2, '0').repeat(12);
+    changed.paintAttestation.identityHash =
+      suffix.charCodeAt(0).toString(16).padStart(2, '0').repeat(12);
+    changed.source.domRef.sha256 =
+      suffix.charCodeAt(0).toString(16).padStart(2, '0').repeat(32);
+    return changed;
+  };
+  const candidateWith = (replacementAssets, { superseded = false } = {}) => {
+    const next = applyUiPatternVisualManifest(
+      candidate,
+      createUiPatternVisualManifest({
+        source: {},
+        patterns: [
+          {
+            patternId: assets[0].source.patternVariantId,
+            status: 'available',
+            reason: null,
+            contextReason: null,
+            assets: replacementAssets,
+          },
+          ...assets.slice(1).map((asset) => ({
+            patternId: asset.source.patternVariantId,
+            status: 'available',
+            reason: null,
+            contextReason: null,
+            assets: [asset],
+          })),
+        ],
+      }),
+      {
+        path: `evidence/${replacementAssets[0].id}.json`,
+        sha256: `sha256:${'8'.repeat(64)}`,
+      },
+    );
+    if (!superseded) return next;
+    for (const entry of next.patterns) {
+      if (entry.supersededBy?.includes(pattern.id)) {
+        delete entry.supersededBy;
+        delete entry.supersessionReason;
+        delete entry.reviewState;
+      }
+    }
+    const currentPattern = next.patterns.find(
+      ({ id }) => id === pattern.id,
+    );
+    const replacement = next.patterns.find(
+      ({ id, matcher, supersededBy }) =>
+        id !== pattern.id &&
+        matcher.kind === 'semantic-pattern' &&
+        !supersededBy,
+    );
+    currentPattern.supersededBy = [replacement.id];
+    currentPattern.supersessionReason =
+      'The broad family now requires independent review.';
+    currentPattern.reviewState =
+      'superseded-reconciliation-required';
+    const authoritative = structuredClone(next);
+    authoritative.canonicalHash = '';
+    delete authoritative.visualManifest;
+    delete authoritative.contextCoverage;
+    for (const entry of [
+      ...authoritative.patterns,
+      ...authoritative.implementationVariants,
+    ]) {
+      delete entry.visualEvidence;
+    }
+    next.canonicalHash = `sha256:${sha256(authoritative)}`;
+    return next;
+  };
+  const reconcile = (nextCandidate) => {
+    const migrated = migrateUiPatternReview(
+      finalized,
+      candidate,
+      nextCandidate,
+    );
+    return {
+      migrated,
+      reconciliation: uiPatternEvidenceReconciliation(
+        nextCandidate,
+        migrated,
+        pattern.id,
+      ),
+    };
+  };
+
+  const ambiguous = reconcile(
+    candidateWith([
+      changedAsset('alpha'),
+      changedAsset('bravo'),
+    ]),
+  );
+  assert.equal(ambiguous.reconciliation.counts.new, 2);
+  assert.equal(ambiguous.reconciliation.counts.missing, 1);
+  assert.equal(
+    ambiguous.migrated.migration.evidenceIdentityMigrations,
+    undefined,
+  );
+
+  const changedInteractionAsset = changedAsset('interaction');
+  changedInteractionAsset.source.runtime.state.pressed = true;
+  assert.equal(
+    changedInteractionAsset.sha256,
+    assets[0].sha256,
+    'an equal screenshot digest must not override changed interaction state',
+  );
+  const changedInteraction = reconcile(
+    candidateWith([changedInteractionAsset]),
+  );
+  assert.equal(changedInteraction.reconciliation.counts.new, 1);
+  assert.equal(changedInteraction.reconciliation.counts.missing, 1);
+
+  const withFacts = (asset, hasPopup) => ({
+    ...asset,
+    paintAttestation: {
+      ...asset.paintAttestation,
+      semanticFacts: { button: true, hasPopup, interactionStable: true },
+    },
+  });
+  const menuCandidate = candidateWith([withFacts(assets[0], 'menu')]);
+  const menuReview = migrateUiPatternReview(finalized, candidate, menuCandidate);
+  const dialogCandidate = candidateWith([withFacts(changedAsset('dialog'), 'dialog')]);
+  const popupChanged = migrateUiPatternReview(menuReview, menuCandidate, dialogCandidate);
+  assert.equal(popupChanged.migration.evidenceIdentityMigrations, undefined,
+    'new capture-time trigger facts take precedence over legacy runtime bits');
+
+  const withUnreviewedPeer = candidateWith([assets[0], changedAsset('peer')]);
+  const crowdedReview = migrateUiPatternReview(finalized, candidate, withUnreviewedPeer);
+  const unambiguousOnlyAmongReviewed = migrateUiPatternReview(
+    crowdedReview, withUnreviewedPeer, candidateWith([changedAsset('solo')]),
+  );
+  assert.equal(unambiguousOnlyAmongReviewed.migration.evidenceIdentityMigrations, undefined,
+    'an unreviewed peer still makes the identity ambiguous');
+
+  const reassigned = structuredClone(assets[0]);
+  reassigned.source.semanticPatternId = candidate.patterns.find(
+    ({ id, matcher, supersededBy }) =>
+      id !== pattern.id && matcher.kind === 'semantic-pattern' && !supersededBy,
+  ).id;
+  const shifted = reconcile(candidateWith([reassigned, changedAsset('lookalike')]));
+  assert.equal(shifted.reconciliation.counts.new, 1);
+  assert.equal(shifted.reconciliation.counts.missing, 1);
+  assert.equal(shifted.migrated.migration.evidenceIdentityMigrations, undefined,
+    'a stable ID now classified elsewhere is not silently assigned to a lookalike');
+
+  const retainedContext = structuredClone(assets[0]);
+  retainedContext.paintAttestation.hitTest.targetHits = 1;
+  const contextWithLookalike = reconcile(candidateWith([retainedContext, changedAsset('alternate')]));
+  assert.equal(contextWithLookalike.reconciliation.counts.contextOnly, 1);
+  assert.equal(contextWithLookalike.reconciliation.counts.missing, 1);
+  assert.equal(contextWithLookalike.migrated.migration.evidenceIdentityMigrations, undefined);
+
+  const changedGeometryAsset = changedAsset('geometry');
+  changedGeometryAsset.crop.x += 1;
+  for (const field of ['before', 'after', 'visible']) {
+    changedGeometryAsset.paintAttestation.geometry[field].x += 1;
+  }
+  const changedGeometry = reconcile(
+    candidateWith([changedGeometryAsset]),
+  );
+  assert.equal(changedGeometry.reconciliation.counts.new, 1);
+  assert.equal(changedGeometry.reconciliation.counts.missing, 1);
+
+  const occludedAsset = changedAsset('occluded');
+  occludedAsset.paintAttestation.hitTest.targetHits = 1;
+  const inadmissible = reconcile(candidateWith([occludedAsset]));
+  assert.equal(inadmissible.reconciliation.counts.contextOnly, 1);
+  assert.equal(inadmissible.reconciliation.counts.missing, 1);
+
+  const superseded = reconcile(
+    candidateWith([changedAsset('superseded')], {
+      superseded: true,
+    }),
+  );
+  assert.equal(superseded.reconciliation.counts.new, 1);
+  assert.equal(superseded.reconciliation.counts.missing, 1);
+  assert.equal(
+    superseded.migrated.migration.evidenceIdentityMigrations,
+    undefined,
+  );
+});
+
+test('migrated approved reviews open for reconciliation while save remains fail closed', () => {
+  const {
+    candidate: baseCandidate,
+    pattern: basePattern,
+    assets,
+  } = booleanEvidenceFixture();
+  const companion = structuredClone(assets[0]);
+  companion.id = `${assets[0].id}-companion`;
+  companion.path = 'evidence/switch-sm-companion.png';
+  companion.sha256 = `sha256:${'6'.repeat(64)}`;
+  companion.source.elementFingerprint = '6'.repeat(24);
+  const reviewedAssets = [...assets, companion];
+  const visualManifest = (runtimeAssets) =>
+    createUiPatternVisualManifest({
+      source: {},
+      patterns: [...Map.groupBy(
+        runtimeAssets,
+        (asset) => asset.source.patternVariantId,
+      )].map(([patternId, groupedAssets]) => ({
+        patternId,
+        status: 'available',
+        reason: null,
+        contextReason: null,
+        assets: groupedAssets,
+      })),
+    });
+  const candidate = applyUiPatternVisualManifest(
+    baseCandidate,
+    visualManifest(reviewedAssets),
+    {
+      path: 'evidence/reviewed.json',
+      sha256: `sha256:${'6'.repeat(64)}`,
+    },
+  );
+  const pattern = candidate.patterns.find(
+    ({ id }) => id === basePattern.id,
+  );
+  const unrelated = candidate.patterns.find(
+    ({ id, matcher, supersededBy }) =>
+      id !== pattern.id &&
+      matcher.kind === 'semantic-pattern' &&
+      !supersededBy,
+  );
+  const review = emptyUiPatternReview(
+    DEFAULT_UI_PATTERN_PATHS.candidate,
+    candidate.canonicalHash,
+  );
+  review.decisions[pattern.id] = {
+    status: 'approved',
+    rationale: 'Reviewed against the original element proofs.',
+    allowedContexts: ['Forms'],
+  };
+  review.decisions[unrelated.id] = {
+    status: 'prohibited',
+    rationale: 'Unrelated saved owner decision.',
+    allowedContexts: [],
+  };
+  review.evidenceReviews[pattern.id] = {
+    snapshot: Object.fromEntries(
+      reviewedAssets.map((asset) => [
+        asset.id,
+        uiPatternObservationSnapshot(asset),
+      ]),
+    ),
+    variantDefaults: Object.fromEntries(
+      reviewedAssets.map((asset) => [
+        asset.source.patternVariantId,
+        { disposition: 'correct', rationale: null },
+      ]),
+    ),
+    observationOverrides: {
+      [assets[1].id]: {
+        disposition: 'misclassified',
+        rationale: 'This one observation belongs to another stable family.',
+        correctedSemanticPatternId: unrelated.id,
+        expected: uiPatternObservationSnapshot(assets[1]),
+      },
+    },
+  };
+  const finalized = finalizeUiPatternReview(review, candidate);
+  finalized.revision = 6;
+  finalized.canonicalHash = '';
+  finalized.canonicalHash = `sha256:${sha256(finalized)}`;
+
+  const downgraded = structuredClone(assets[0]);
+  downgraded.evidenceMode = 'checkpoint-context';
+  delete downgraded.crop;
+  delete downgraded.paintAttestation;
+  const nextAssets = [downgraded, ...assets.slice(1), companion];
+  const nextCandidate = applyUiPatternVisualManifest(
+    candidate,
+    visualManifest(nextAssets),
+    {
+      path: 'evidence/rerun.json',
+      sha256: `sha256:${'7'.repeat(64)}`,
+    },
+  );
+  const migrated = migrateUiPatternReview(
+    finalized,
+    candidate,
+    nextCandidate,
+  );
+  const root = mkdtempSync(join(tmpdir(), 'ux-guard-reconciliation-'));
+  mkdirSync(join(root, 'ux-guard'), { recursive: true });
+  writeFileSync(
+    join(root, DEFAULT_UI_PATTERN_PATHS.candidate),
+    serializeUiPatternArtifact(nextCandidate),
+  );
+  writeFileSync(
+    join(root, DEFAULT_UI_PATTERN_PATHS.review),
+    serializeUiPatternArtifact(migrated),
+  );
+
+  const context = loadUiPatternReviewContext(root);
+  const state = evaluateUiPatternContext(context);
+  const reconciliation = state.summary.evidence[pattern.id];
+  assert.equal(reconciliation.blocking, 1);
+  assert.equal(reconciliation.counts.missing, 1);
+  assert.ok(reconciliation.counts.contextOnly >= 1);
+  assert.equal(state.review.decisions[pattern.id].status, 'approved');
+  assert.deepEqual(
+    state.review.decisions[unrelated.id],
+    finalized.decisions[unrelated.id],
+  );
+  assert.deepEqual(
+    state.review.evidenceReviews[pattern.id].observationOverrides[
+      assets[1].id
+    ],
+    finalized.evidenceReviews[pattern.id].observationOverrides[
+      assets[1].id
+    ],
+  );
+  assert.throws(
+    () => saveUiPatternReview(context, state.review),
+    /approval has 1 unresolved/,
+  );
+
+  const reconciled = structuredClone(state.review);
+  delete reconciled.evidenceReviews[pattern.id].snapshot[downgraded.id];
+  delete reconciled.evidenceReviews[pattern.id].observationOverrides[
+    downgraded.id
+  ];
+  const saved = saveUiPatternReview(context, reconciled);
+  assert.equal(saved.review.revision, 7);
+  assert.equal(saved.summary.evidence[pattern.id].blocking, 0);
+  assert.equal(saved.review.decisions[pattern.id].status, 'approved');
+  assert.deepEqual(
+    saved.review.decisions[unrelated.id],
+    finalized.decisions[unrelated.id],
+  );
+  const savedReviewPath = join(
+    root,
+    DEFAULT_UI_PATTERN_PATHS.review,
+  );
+  writeFileSync(
+    savedReviewPath,
+    `${readFileSync(savedReviewPath, 'utf8')}\n`,
+  );
+  assert.throws(
+    () => saveUiPatternReview(context, saved.review),
+    /changed after the UI-pattern review opened/,
   );
 });
 

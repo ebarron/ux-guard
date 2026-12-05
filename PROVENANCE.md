@@ -67,6 +67,9 @@ Version `0.9.4` adds coverage-based occlusion attestation, independently
 reviewable Divider structures, highlighted context rendering for thin elements,
 and distinct saved intent and pattern-review revision labels without changing
 audit or activation authority.
+Version `0.9.5` adds capture-time identifying regions and optional control
+coverage, conservative display grouping, and evidence reconciliation that
+preserves owner intent while keeping unresolved approvals blocked on save.
 
 ## Original Git blob manifest
 

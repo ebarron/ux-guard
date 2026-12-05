@@ -417,7 +417,7 @@ test('pattern visual endpoint serves only token-authorized declared hash-verifie
   );
 });
 
-test('pattern review API preserves legacy approvals and rejects unresolved granular approval', async (t) => {
+test('pattern review API presents unresolved granular approval but rejects saving it', async (t) => {
   const { ctx, server } = await startedWithPatternVisual();
   t.after(() => server.close());
   const pattern = ctx.uiPatterns.candidate.patterns.find(
@@ -473,9 +473,25 @@ test('pattern review API preserves legacy approvals and rejects unresolved granu
     '/api/patterns/evaluate',
     { review: granular },
   );
-  assert.equal(unresolvedResponse.status, 400);
+  assert.equal(unresolvedResponse.status, 200);
+  assert.equal(
+    unresolvedResponse.json.patterns.summary.evidence[pattern.id]
+      .blocking,
+    1,
+  );
+  assert.equal(
+    unresolvedResponse.json.patterns.review.decisions[pattern.id]
+      .status,
+    'approved',
+  );
+  const unresolvedSave = await api(
+    server,
+    '/api/patterns/save',
+    { review: granular },
+  );
+  assert.equal(unresolvedSave.status, 400);
   assert.match(
-    unresolvedResponse.json.error,
+    unresolvedSave.json.error,
     /approval has 1 unresolved.*evidence item/,
   );
 });

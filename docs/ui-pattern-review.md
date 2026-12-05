@@ -208,6 +208,25 @@ their original semantic ID; only stable, semantically valid observation
 identity may be reconciled, and changed targets surface as new, missing, or
 conflicting evidence rather than inheriting silently.
 
+Evidence reconciliation prefers exact observation IDs. During a supported
+migration with both the saved review's hash-bound candidate and the refreshed
+candidate available, it may also re-key an observation when there is exactly
+one old and one new element proof in the same semantic family, implementation
+variant, journey checkpoint, runtime semantics and interaction state, geometry,
+clipping, and proof eligibility. Stable element and paint identities take
+precedence; if both changed, full unoccluded attestation and the stronger
+structural and semantic continuity fields must still match exactly. The
+migration records both candidate bindings, observation identities, snapshots,
+DOM-snapshot digests, and whether an observation override was preserved.
+Later refreshes retain these records as history, never as input to matching.
+
+Ambiguous matches, missing continuity fields, changed interaction state or
+geometry, context-only evidence, and superseded semantic families remain
+explicit owner reconciliation. Screenshot pixels, labels, bounding boxes, or
+record counts alone never establish continuity. This migration does not change
+capture fingerprints, transfer approval across taxonomy IDs, accept new
+evidence, or weaken candidate, approval, and save-time concurrency guards.
+
 The five inherited debt categories remain separate reviewed debt patterns
 with their exact per-file limits. They are never merged into the semantic
 catalog.
@@ -321,6 +340,18 @@ source-derived aids do not qualify.
 observe the pattern; it never claims that the pattern is absent. Semantic
 patterns and supporting implementation variants are counted separately.
 
+Tab navigation requires a capture-time attested tab strip and identifiable
+selected tab; a tab-panel crop cannot establish Tab navigation. The
+tab strip is shown as proof when it qualifies, while the original checkpoint
+remains inspectable. Secondary action popup-trigger advisories display
+recorded semantics without changing families or blocking approval.
+
+The read-only **Atomic-control coverage** overview separates linked
+observations from potential unlinked sort, tab, pagination, and close
+controls. It also distinguishes clipped, hidden, or unstable candidates and
+checkpoints without comparable observations. The overview never creates proof,
+decisions, or enforcement. Uncaptured interaction states are unknown.
+
 ## Granular runtime-evidence review
 
 UI-pattern review v3 adds evidence dispositions without changing candidate or
@@ -347,13 +378,22 @@ insufficient evidence, and conflicts are excluded from effective semantic
 evidence. Missing, new, conflicting, insufficient, and unresolved diagnostic
 records block a newly edited aggregate approval until the owner resolves them;
 confirmed misclassifications instead become actionable correction items.
+An already saved approval with changed evidence still opens for inspection,
+as long as its review is valid and bound to the current candidate. Viewing or
+evaluating the draft preserves the saved decision and shows its blockers.
+Saving runs the stricter proof and reconciliation checks and will not persist
+the draft while those blockers remain.
 
 The review UI explains semantic-family, implementation-variant, and individual
 observation scope. It exposes component/adapter, variant, use-case/journey,
 checkpoint, and evidence-status filters, plus expand/collapse controls for the
 visible checkpoint groups. Groups are collapsed by default for large evidence
-sets, repetitive same-checkpoint observations show representative tiles until
-explicitly expanded, only expanded groups create crop canvases, and checkpoint
+sets. Equivalent sightings use one representative tile, with their original
+IDs, journey/checkpoint history, and individual editors available on expansion.
+Equivalence requires matching stable element identity, recorded interaction
+state, screenshot bytes, crop, and review state. Different pixels or states,
+individual decisions, and conflicts remain separate. Filtering still matches
+the original sightings. Only expanded groups create crop canvases, and checkpoint
 pagination is bounded. Missing observations and variants require explicit acknowledgement.
 This keeps bulk acceptance practical while preserving stable exceptions.
 

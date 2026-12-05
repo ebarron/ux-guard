@@ -1,6 +1,6 @@
 # Test suite catalog
 
-ux-guard has exactly 282 generic tests. This catalog was built from the test
+ux-guard has exactly 290 generic tests. This catalog was built from the test
 names discovered by Node's test runner, not from a feature checklist. Run
 `npm test` to execute them and `npm run check:test-catalog` to verify that this
 page still matches the test files and names.
@@ -120,6 +120,14 @@ application.
 - `aggregates metrics and compares data without manufacturing a regression verdict` — Proves numerical aggregation remains separate from regression classification.
 - `report tampering cannot change completion counts or measured aggregates` — Proves derived completion and metric summaries are recalculated rather than trusted from input.
 
+## `test/pattern-review-diagnostics.test.mjs` (5 tests)
+
+- `Tabs requires an attested strip and selected tab without changing legacy proof for other patterns` — Proves panel-only, clipped, or insufficiently visible Tabs evidence is downgraded and qualifying proof uses the identifying strip without altering the captured crop.
+- `optional collector reconciles capture-time tab identity and distinguishes unavailable and clipped controls` — Proves unstable identity cannot establish tab proof and that checkpoint control inventory distinguishes paint, clipping, and unstable samples.
+- `Secondary action trigger semantics are an advisory, never an association or proof change` — Proves recorded menu and dialog triggers are advisory and do not assign or invalidate Secondary action evidence.
+- `atomic coverage links only same-checkpoint identities and leaves missing data advisory` — Proves the diagnostic joins only captured checkpoint identities, separates clipped and unavailable cases, and never mutates the candidate.
+- `Tabs proof changes remain actionable in a migrated draft but cannot silently pass save` — Proves a downgraded Tabs strip and fresh replacement are independently visible during reconciliation; neither is silently accepted and unrelated decisions stay intact.
+
 ## `test/patterns.test.mjs` (8 tests)
 
 - `records control values only for configured components from the configured module` — Proves pattern inventory ignores lookalike controls outside the reviewed component source.
@@ -151,7 +159,7 @@ application.
 
 ## `test/review-app.test.mjs` (22 tests)
 
-- `review app bounds repeated checkpoint rendering while preserving expansion` — Proves repeated same-checkpoint evidence uses a bounded representative set with an explicit accessible expansion path rather than eagerly rendering every crop.
+- `review app bounds repeated checkpoint rendering while preserving expansion` — Proves only equivalent sightings share a representative, retaining original occurrences while differences in image, interaction state, family, and granular decisions remain separate.
 - `the review page has landmarks, a skip link, live regions, and a labelled tab pattern` — Proves the review page exposes a skip link, header, navigation, and main landmarks, polite status and alert regions, and tabs that control labelled panels.
 - `every rendered control is labelled and every reference resolves across views` — Proves every input, select, and textarea in every use-case and coverage view has a label, every ARIA or label reference names an element that exists, and no empty placeholder renders as visible text.
 - `UI patterns support deep-link detail, decision save feedback, and isolated persistence` — Proves pattern review deep links, source detail, decision editing, save confirmation, reload, and separation from use-case decisions.
@@ -207,7 +215,7 @@ application.
 - `the review server binds only to loopback and serves self-contained assets with strict headers` — Proves the app is bound to 127.0.0.1, never answers on other interfaces, and serves assets with a restrictive content security policy and no external URLs.
 - `the review API requires the session token and a loopback Host header` — Proves API calls without the session token or with a rebinding Host header are refused.
 - `pattern visual endpoint serves only token-authorized declared hash-verified assets` — Proves visual serving requires the exact token and candidate declaration, rejects traversal, and rechecks image hashes before returning safe media.
-- `pattern review API preserves legacy approvals and rejects unresolved granular approval` — Proves version-2 approvals evaluate unchanged while the server rejects a newly edited version-3 aggregate approval with unresolved evidence.
+- `pattern review API presents unresolved granular approval but rejects saving it` — Proves version-2 approvals evaluate unchanged, actionable version-3 reconciliation state can render, and unresolved aggregate approval still cannot be persisted.
 - `the review API rejects cross-origin, cross-site, non-JSON, and oversized requests` — Proves cross-origin and cross-site requests, wrong content types, oversized or malformed bodies, unknown methods and paths, and approval claims are rejected.
 - `the review API preserves undecided drafts and rejects stale incomplete approval choices` — Proves server evaluation accepts draft fields without approval while refusing incomplete original or revised approval payloads without writing.
 - `evaluate never writes files and save writes only the review and its preview` — Proves evaluation is read-only, saving writes exactly the authoritative decisions and inactive preview, returns/reloads a handoff bound to the just-saved revision/hash, and refuses a replayed stale revision.
@@ -325,7 +333,7 @@ application.
 - `collector conformance downgrades legacy envelopes to checkpoint context` — Proves legacy proof claims remain readable but cannot qualify as element evidence.
 - `collector conformance reports unchanged repositories at supported lower levels` — Proves repositories without runtime integration degrade to static or checkpoint capability rather than requiring product changes.
 
-## `test/ui-patterns.test.mjs` (33 tests)
+## `test/ui-patterns.test.mjs` (36 tests)
 
 - `UI-pattern discovery groups matchers with stable IDs and exact locations` — Proves finite discovery groups meaningful matchers deterministically while retaining exact source locations and inherited baseline provenance.
 - `catalog compliance distinguishes approved, prohibited, tolerated growth, and candidates` — Proves catalog intent yields compliant, violation, known-debt, and pending states without treating candidates as compliant.
@@ -338,6 +346,9 @@ application.
 - `variant defaults and observation overrides exclude misclassification, retain corrections, and block insufficient approval` — Proves stable variant defaults and observation overrides reconcile by identity, emit corrected targets, exclude non-proving evidence, and enforce aggregate approval blockers.
 - `family defaults resolve direct semantic evidence while stable overrides retain precedence` — Proves family defaults cover current direct semantic evidence while stable implementation-variant and observation decisions retain precedence.
 - `rerun reconciliation surfaces changed, new, and missing observations without transferring decisions` — Proves changed identities conflict, new and missing evidence remain unresolved, and prior defaults never transfer silently.
+- `semantic migration reconciles unique strong evidence identity drift without repeating owner review` — Proves stable identities take precedence, unique continuity preserves a bound granular decision and records both identities, and retries and later refreshes retain that lineage.
+- `semantic migration leaves ambiguous, changed, inadmissible, and superseded evidence unresolved` — Proves ambiguity including unreviewed peers, changed capture-time interaction or geometry, a family shift, context-only evidence, and supersession cannot transfer prior dispositions.
+- `migrated approved reviews open for reconciliation while save remains fail closed` — Proves a valid migrated review can present actionable missing/context-only evidence without weakening save-time approval blockers, losing unrelated decisions or granular exceptions, or bypassing concurrent-write guards.
 - `visual manifests reject unsafe paths, malformed hashes, crops, and duplicate assets` — Proves the visual contract fails closed for traversal, invalid content hashes, impossible crop geometry, and ambiguous asset identities.
 - `visual manifest v2 validates element identity and geometry while v1 remains context-only compatible` — Proves element claims require hash-bound in-image geometry, semantic provenance, and stable identity while legacy evidence remains readable only as checkpoint context.
 - `semantic hydration keeps exact runtime classifications despite static-variant conflicts or no variant` — Proves exact runtime semantic observations survive conflicting or absent static matcher relationships with explicit association diagnostics.
