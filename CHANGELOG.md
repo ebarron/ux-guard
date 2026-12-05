@@ -5,6 +5,26 @@ not guaranteed before 1.0.
 
 ## [Unreleased]
 
+## [0.9.5] - 2026-12-04
+
+### Added
+
+- Require the visible tab strip and an identifiable painted selected tab for
+  Tabs proof, using opt-in runtime semantics. Older captures without this
+  region remain readable as context.
+- Add optional checkpoint-bound atomic-control coverage and advisory
+  popup-trigger semantics, without adding approval requirements.
+- Group equivalent evidence in review while preserving each original
+  checkpoint, distinct state, and owner disposition.
+
+### Fixed
+
+- Let bound reviews with unresolved migration evidence open and evaluate
+  without weakening the approval checks on save.
+- Preserve granular review decisions and provenance when a unique, strongly
+  verified unchanged observation has a new generated identity. Changed,
+  ambiguous, family-shifted, and context-only evidence stays unresolved.
+
 ## [0.9.4] - 2026-12-04
 
 ### Added
@@ -271,6 +291,7 @@ not guaranteed before 1.0.
   a CycloneDX SBOM, package manifest, and GitHub/Sigstore attestations.
 
 [Unreleased]: https://github.com/ebarron/ux-guard/commits/main
+[0.9.5]: https://github.com/ebarron/ux-guard/releases/tag/v0.9.5
 [0.9.4]: https://github.com/ebarron/ux-guard/releases/tag/v0.9.4
 [0.9.3]: https://github.com/ebarron/ux-guard/releases/tag/v0.9.3
 [0.9.2]: https://github.com/ebarron/ux-guard/releases/tag/v0.9.2

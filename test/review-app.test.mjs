@@ -25,6 +25,7 @@ import {
   loadUiPatternReviewContext,
 } from '../lib/ui-pattern-store.mjs';
 import { semanticPatternId } from '../lib/semantic-ui-patterns.mjs';
+import { groupEquivalentEvidence } from '../lib/review-app/evidence-groups.js';
 import { reviewAuditFixture } from './review-audit-helpers.mjs';
 import { CATALOG } from './helpers.mjs';
 import { context, freshReview, listFiles, prepared, reviewRepo } from './review-helpers.mjs';
@@ -62,15 +63,41 @@ function validPaintAttestation(rect) {
 }
 
 test('review app bounds repeated checkpoint rendering while preserving expansion', () => {
-  const source = readFileSync(join(APP, 'app.js'), 'utf8');
-  assert.match(source, /function visibleCheckpointObservations\(group\)/);
-  assert.match(source, /representatives\.length >= 4/);
-  assert.match(source, /Show all \$\{group\.observations\.length\} observations/);
-  assert.match(source, /patternExpandedObservationGroups/);
-  assert.match(source, /'aria-expanded'/);
-  assert.match(source, /function tableStructureSummary\(asset\)/);
-  assert.match(source, /composite content clipped/);
-  assert.match(source, /nestedControlDiagnostic\.diagnostic/);
+  const asset = {
+    id: 'one',
+    sha256: `sha256:${'a'.repeat(64)}`,
+    crop: { x: 1, y: 1, width: 10, height: 10 },
+    paintAttestation: { identityHash: 'a'.repeat(24) },
+    source: {
+      elementFingerprint: 'same-node',
+      checkpoint: 'initial',
+      semanticPatternId: 'secondary-action',
+      runtime: { state: { expanded: false, disabled: false } },
+    },
+  };
+  const second = { ...asset, id: 'two', source: { ...asset.source, checkpoint: 'later' } };
+  const expanded = { ...asset, id: 'expanded', source: {
+    ...asset.source,
+    runtime: { state: { disabled: false, expanded: true } },
+  } };
+  const otherFamily = { ...asset, id: 'other-family', source: { ...asset.source, semanticPatternId: 'primary-action' } };
+  const otherImage = { ...asset, id: 'other-image', sha256: `sha256:${'b'.repeat(64)}` };
+  const missingState = { ...asset, id: 'unknown-state', source: { ...asset.source, runtime: {} } };
+  const inputs = [
+    asset, second, expanded, otherFamily, otherImage, missingState,
+    { ...asset, id: 'flagged' }, { ...asset, id: 'note' }, { ...asset, id: 'excluded' },
+  ];
+  const decision = ({ id }) => ({
+    status: id === 'excluded' ? 'not-enough-evidence' : 'inherited',
+    individual: id === 'note',
+    flagged: id === 'flagged',
+  });
+  const groups = groupEquivalentEvidence(inputs, decision);
+  assert.equal(groups.length, 8);
+  assert.strictEqual(groups[0].representative, asset);
+  assert.deepEqual(groups[0].occurrences, [asset, second]);
+  assert.deepEqual(groups.flatMap(({ occurrences }) => occurrences), inputs);
+  assert.equal(groupEquivalentEvidence(inputs, decision, { revealId: second.id }).length, 9);
 });
 
 // A deliberately small DOM: enough of the standard API for the review app to
@@ -959,6 +986,8 @@ test('UI patterns support deep-link detail, decision save feedback, and isolated
     /Pattern review.*saved|Pattern review not saved/i,
   );
   assert.match(panel.textContent, /UI patterns/);
+  assert.match(panel.textContent, /Atomic-control coverage \(advisory only\)/);
+  assert.match(panel.textContent, /These inputs do not establish which individual controls were visible and unobserved/);
   assert.match(panel.textContent, /Button: size=sm, variant=filled/);
   assert.match(panel.textContent, /Canonical specimen evidence/);
   assert.match(
