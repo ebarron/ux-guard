@@ -1114,7 +1114,7 @@ test('UI patterns support deep-link detail, decision save feedback, and isolated
   );
   const useCaseReviewPath = join(root, DEFAULT_REVIEW_PATHS.review);
   const useCaseReviewBefore = readFileSync(useCaseReviewPath, 'utf8');
-  const { document, server } = await loadApp(t, {
+  const { document, server, window } = await loadApp(t, {
     root,
     initialRoute:
       `&tab=ui-patterns&pattern=${encodeURIComponent(buttonPattern.id)}`,
@@ -1341,14 +1341,23 @@ test('UI patterns support deep-link detail, decision save feedback, and isolated
   const detail = panel
     .querySelectorAll('section')
     .find((section) => section.classList.contains('pattern-detail'));
-  const decision = detail.querySelector('fieldset');
-  const visual = detail
-    .querySelectorAll('section')
-    .find((section) => section.classList.contains('pattern-visual-gallery'));
-  assert.ok(
-    detail.childNodes.indexOf(decision) < detail.childNodes.indexOf(visual),
-    'the complete decision workflow precedes visual and source evidence',
-  );
+  const intent = document.getElementById('pattern-intent-title').parentNode.parentNode;
+  const decision = document.getElementById('pattern-decision-title').parentNode.parentNode;
+  const evidence = document.getElementById('pattern-evidence-title').parentNode.parentNode;
+  assert.ok(detail.childNodes.indexOf(intent) < detail.childNodes.indexOf(decision));
+  assert.ok(detail.childNodes.indexOf(decision) < detail.childNodes.indexOf(evidence));
+  assert.ok(decision.contains(document.getElementById('save')));
+  assert.equal(document.querySelectorAll('button[id="save"]').length, 1);
+  assert.match(intent.textContent, /When to useSuggested guidance · not policy/);
+  assert.equal(document.getElementById('pattern-rationale').parentNode.parentNode.hasAttribute('open'), false);
+  assert.equal(panel.querySelector('summary[data-focus-key="pattern-disclosure:pack-diagnostics"]').parentNode.hasAttribute('open'), false);
+  const reviewLink = decision.querySelectorAll('button').find((button) => /Review evidence/.test(button.textContent));
+  const patternRoute = window.location.hash;
+  reviewLink.click();
+  assert.equal(document.activeElement, document.getElementById('pattern-evidence-title'));
+  evidence.querySelectorAll('button').find((button) => button.textContent === '↑ Back to decision').click();
+  assert.equal(document.activeElement, document.getElementById('pattern-decision-title'));
+  assert.equal(window.location.hash, patternRoute);
   const choices = detail
     .querySelectorAll('div')
     .find((element) => element.classList.contains('pattern-decision-choices'));
@@ -1442,6 +1451,7 @@ test('UI patterns support deep-link detail, decision save feedback, and isolated
   assert.equal(readFileSync(useCaseReviewPath, 'utf8'), useCaseReviewBefore);
   const saved = loadUiPatternReviewContext(root);
   assert.equal(saved.review.decisions[buttonPattern.id].status, 'approved');
+  assert.match(document.getElementById('pattern-detail-title').parentNode.textContent, /ApprovedSaved decision/);
   assert.equal(saved.review.candidate.canonicalHash, candidate.canonicalHash);
   const reloaded = await nodeFetch(`${server.origin}/api/state`, {
     headers: { 'X-UX-Guard-Token': server.token },
@@ -1667,7 +1677,8 @@ test('semantic pattern catalog reviews variants and observations with accessible
   );
   assert.match(panel.textContent, /Typography2 semantic candidates/);
   assert.match(panel.textContent, /Data display8 semantic candidates/);
-  assert.match(panel.textContent, /Data tableSuperseded8 independent replacements/);
+  assert.match(panel.querySelectorAll('button[data-list-item]').find((row) =>
+    row.textContent.startsWith('Data table')).textContent, /Data tableSuperseded/);
   assert.match(panel.textContent, /Standard data tableCandidate/);
   assert.match(panel.textContent, /Grouped column-header tableCandidate/);
   assert.match(panel.textContent, /Sectioned body tableCandidate/);
@@ -1957,16 +1968,18 @@ test('semantic pattern catalog reviews variants and observations with accessible
   const type = document.getElementById('pattern-type');
   type.value = 'unmatched-evidence';
   type.dispatchEvent(makeEvent('change'));
-  assert.match(panel.textContent, /Destructive button is hidden by the current filters/);
-  assert.equal(document.getElementById('pattern-detail-title'), null);
+  assert.match(document.getElementById('pattern-detail-title').textContent, /Implementation evidence/);
   const search = document.getElementById('pattern-search');
   search.value = 'no matching pattern';
   search.dispatchEvent(makeEvent('input'));
   assert.equal(panel.querySelectorAll('button[data-list-item]').length, 0);
   assert.equal(document.getElementById('pattern-detail-title'), null);
-  assert.match(panel.textContent, /Clear filters and show Destructive button/);
-  panel.querySelectorAll('button').find((button) => /Clear filters and show Destructive button/.test(button.textContent)).click();
+  assert.match(panel.textContent, /No matching patterns/);
+  assert.equal(new URLSearchParams(window.location.hash.slice(1)).get('pattern-search'), 'no matching pattern');
+  panel.querySelectorAll('button').find((button) => button.textContent === 'Reset filters').click();
   assert.ok(document.getElementById('pattern-detail-title'));
+  assert.equal(document.activeElement, document.getElementById('pattern-search'));
+  assert.equal(new URLSearchParams(window.location.hash.slice(1)).get('pattern-search'), null);
   document.getElementById('pattern-type').value = 'unmatched-evidence';
   document.getElementById('pattern-type').dispatchEvent(makeEvent('change'));
   const variants = panel.querySelectorAll('button[data-list-item]');
@@ -2183,7 +2196,7 @@ test('proposed usage guidance stays with the verified review group, not unknown 
     .filter((node) => node.classList.contains('pattern-variant-guidance'));
   for (const [family, entries] of Object.entries(variants)) {
     panel.querySelector(`button[data-focus-key="pattern:${semanticPatternId(family)}"]`).click();
-    assert.match(panel.textContent, /Shared proposed usage guidance.*These proposals do not set product policy/);
+    assert.match(panel.textContent, /When to useShared suggested guidance · not policy/);
     assert.doesNotMatch(panel.textContent, /edit, remove, retry, or reveal|across sessions/);
     assert.equal(guidanceSections().length, 2);
     for (const [key, label, use, avoid] of entries) {

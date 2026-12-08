@@ -485,11 +485,6 @@ progress {
   margin-bottom: 1rem;
 }
 
-.pattern-filter-help {
-  margin: -0.45rem 0 1rem;
-  max-width: 90ch;
-}
-
 input,
 select,
 textarea {
@@ -780,6 +775,359 @@ textarea[readonly] {
   width: 100%;
   margin: 0.3rem 0 0.8rem;
   resize: vertical;
+}
+
+/* Owner workbench: queue, intent, decision, then proof. */
+body[data-review-tab="ui-patterns"] :is(#repo-line, .notice, #audit-refresh-banner, .identity-moved) {
+  display: none;
+}
+
+body[data-review-tab="ui-patterns"] .app-header {
+  gap: 0.6rem;
+  padding-block: 0.65rem;
+}
+
+body[data-review-tab="ui-patterns"] #review-title {
+  font-size: 1.18rem;
+}
+
+body[data-review-tab="ui-patterns"] #header-save-slot:empty,
+#header-build-slot:empty {
+  display: none;
+}
+
+#header-build-slot .build-details {
+  margin: 0;
+  max-width: 28rem;
+}
+
+body[data-review-tab="ui-patterns"] #identity-banner:not([hidden]) {
+  padding-block: 0.45rem;
+  font-size: 0.88rem;
+}
+
+/* Preserve announcements without another visual banner on this tab. */
+body[data-review-tab="ui-patterns"] #status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.pattern-queue-controls,
+.pattern-decision {
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.pattern-queue-controls {
+  margin-bottom: 0.9rem;
+}
+
+.pattern-section-heading,
+.pattern-intent-top,
+.pattern-detail-status,
+.pattern-queue-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.6rem;
+}
+
+.pattern-section-heading {
+  justify-content: space-between;
+}
+
+.pattern-section-heading > :is(h2, h4),
+.pattern-intent-top h4 {
+  margin: 0;
+}
+
+.pattern-needs-review {
+  color: var(--accent);
+  padding: 0.28rem 0.62rem;
+  font-weight: 650;
+}
+
+.pattern-needs-review[aria-pressed="true"] {
+  background: var(--info-bg);
+  border-color: var(--accent);
+}
+
+.pattern-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr));
+  gap: 0.45rem 0.7rem;
+  margin: 0.55rem 0;
+}
+
+.pattern-filters-secondary {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 38rem;
+}
+
+.pattern-filter-field,
+.pattern-queue-picker {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.pattern-filter-field > label,
+.pattern-queue-picker > label {
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+
+.pattern-filter-field > :is(input, select),
+.pattern-queue-picker > select {
+  min-width: 0;
+  width: 100%;
+}
+
+.pattern-filter-help {
+  max-width: 80ch;
+}
+
+.pattern-master-detail {
+  grid-template-columns: minmax(13rem, 19rem) minmax(0, 1fr);
+  gap: 0.9rem;
+}
+
+.pattern-inbox > p {
+  margin: 0 0 0.45rem;
+}
+
+.pattern-queue-picker {
+  display: none;
+}
+
+.pattern-item {
+  padding: 0.42rem 0.65rem;
+  overflow-wrap: anywhere;
+}
+
+.pattern-detail {
+  background: var(--bg);
+}
+
+.pattern-detail .detail-header {
+  align-items: baseline;
+}
+
+.pattern-detail .detail-header h3 {
+  margin-bottom: 0;
+  font-size: clamp(1.15rem, 2vw, 1.55rem);
+}
+
+.pattern-detail-status,
+.pattern-detail-meta {
+  font-size: 0.85rem;
+}
+
+.pattern-detail-meta,
+.pattern-outside-queue {
+  margin: 0.15rem 0 0.6rem;
+}
+
+.pattern-intent {
+  padding: 0.65rem 0.8rem;
+  margin-bottom: 0.65rem;
+  background: var(--surface);
+  border-inline-start: 3px solid var(--accent);
+  border-radius: 4px;
+}
+
+.pattern-intent-top .muted,
+.pattern-disclosure > summary {
+  font-size: 0.86rem;
+}
+
+.pattern-intent :is(p, ul) {
+  margin: 0.25rem 0;
+  max-width: 82ch;
+}
+
+.pattern-intent ul {
+  padding-inline-start: 1.25rem;
+}
+
+.pattern-intent .pattern-owner-note {
+  margin-top: 0.4rem;
+  white-space: pre-wrap;
+}
+
+.pattern-disclosure {
+  margin: 0.4rem 0;
+}
+
+.pattern-disclosure > summary {
+  color: var(--muted);
+  cursor: pointer;
+  font-weight: 640;
+}
+
+.pattern-disclosure > summary:hover {
+  color: var(--text);
+}
+
+.pattern-decision {
+  margin-top: 0.65rem;
+}
+
+.pattern-decision :is(p, ul) {
+  margin-block: 0.35rem;
+}
+
+.pattern-decision .pattern-decisions {
+  margin: 0.45rem 0 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.pattern-decision .pattern-decisions legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.pattern-decision-option {
+  padding: 0.34rem 0.48rem;
+}
+
+.pattern-decision-option .pattern-decision-label span {
+  overflow-wrap: anywhere;
+}
+
+.pattern-evidence-issues {
+  margin-block: 0.4rem;
+}
+
+.pattern-save-area #review-save-controls {
+  gap: 0.3rem 0.55rem;
+  margin-top: 0.5rem;
+}
+
+.pattern-save-area #review-save-feedback > div {
+  margin: 0.45rem 0 0;
+  padding: 0.5rem 0.65rem;
+}
+
+.pattern-save-area .save-state {
+  padding: 0.22rem 0.4rem;
+}
+
+.pattern-save-area[data-read-only="true"] #save:disabled {
+  display: none;
+}
+
+.pattern-save-scope {
+  font-size: 0.85rem;
+}
+
+.pattern-evidence {
+  margin-block: 0.85rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid var(--border);
+}
+
+.pattern-evidence :is(#pattern-evidence-title, [tabindex="-1"]),
+#pattern-decision-title {
+  scroll-margin-block-start: 0.65rem;
+}
+
+.pattern-evidence-tools {
+  padding: 0.2rem 0.65rem;
+  border-inline-start: 2px solid var(--border);
+}
+
+@media (max-width: 58rem) {
+  .pattern-master-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pattern-inbox {
+    max-height: none;
+    overflow: visible;
+    padding: 0;
+  }
+
+  .pattern-queue-picker {
+    display: grid;
+  }
+
+  .pattern-queue-list {
+    display: none;
+  }
+}
+
+@media (max-width: 40rem) {
+  body[data-review-tab="ui-patterns"] :is(.app-header, #review-navigation, #main) {
+    padding-inline: 0.65rem;
+  }
+
+  #panel-ui-patterns {
+    padding: 0.65rem;
+  }
+
+  body[data-review-tab="ui-patterns"] #main {
+    padding-block-start: 0.55rem;
+  }
+
+  body[data-review-tab="ui-patterns"] #review-title {
+    font-size: 1.05rem;
+  }
+
+  body[data-review-tab="ui-patterns"] .app-header .header-actions {
+    gap: 0.35rem;
+  }
+
+  body[data-review-tab="ui-patterns"] #close {
+    padding: 0.32rem 0.55rem;
+    font-size: 0.85rem;
+  }
+
+  body[data-review-tab="ui-patterns"] [role="tab"] {
+    padding: 0.35rem 0.48rem;
+    font-size: 0.84rem;
+  }
+
+  body[data-review-tab="ui-patterns"] #identity-banner {
+    margin-inline: 0.65rem;
+  }
+
+  .pattern-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .pattern-filter-field > :is(input, select),
+  .pattern-queue-picker > select {
+    min-height: 2.45rem;
+  }
+
+  .pattern-detail,
+  .pattern-decision,
+  .pattern-queue-controls {
+    padding: 0.55rem 0.65rem;
+  }
+
+  .pattern-decision .pattern-decision-choices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .pattern-decision .pattern-decision-option {
+    min-height: 2.45rem;
+    font-size: 0.87rem;
+  }
 }
 
 @container pattern-decisions (max-width: 46rem) {
