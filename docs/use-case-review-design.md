@@ -22,8 +22,8 @@ enforcement.
 
 Authoring can begin before any implementation exists. The Agent Skill
 interviews the author outside ux-guard; the local app also supports direct
-editing. The persona and observable customer outcome use the existing
-`persona` and `success` fields. `narrativeJourneys` captures how that persona
+editing. **Persona** and **Customer Outcomes** use the existing `persona`
+and `success` fields. `narrativeJourneys` captures how that persona
 gets there, separately from implementation bindings, executable journey
 policy, and runtime evidence. When present it must contain complete scenarios
 before approval. Older definitions without the field still load and review.
@@ -69,7 +69,7 @@ visibility, implementation defects, transient diagnostics, and editorial
 discovery observations without allowing those facts to become the effective
 definition or catalog. Definition `rationale` instead explains why the use
 case exists distinctly, its scope boundary, persona value, tier, or effect.
-It does not repeat the goal or success outcome.
+It does not repeat the **Goal** or **Customer Outcomes**.
 
 `review refresh` regenerates assessment content from the draft while retaining
 saved decisions exactly, retaining approved base intent where a decision
@@ -217,8 +217,8 @@ valid; other paths have one leading slash and no trailing or repeated slash,
 query, fragment, whitespace, backslash, dot traversal segment, or encoded dot
 or separator. This narrow form is deterministic and consumer-neutral.
 
-A use case enters the generated catalog when it has an id and title, persona,
-goal, success outcome, tier, and effect. Tier and effect remain required
+A use case enters the generated catalog when it has an id, **Title**, **Persona**,
+**Goal**, **Customer Outcomes**, **Tier**, and **Effect**. Tier and effect remain required
 because existing generic policy uses them to classify reviewed scope. `starts`
 is optional: missing entry points produce a concrete not-delivered or unbound
 audit finding, never omission. `owner` is not required and is not shown in

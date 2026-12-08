@@ -70,7 +70,7 @@ When the user continues after setup:
 
 1. Define and review the use-case catalog. Inspect product documentation,
    navigation, and existing tests, then propose the important workflows with a
-   persona, goal, success outcome, priority tier, and effect. Populate every
+   Persona, Goal, Customer Outcomes, Tier, and Effect. Populate every
    required field that this evidence supports. Mark a complete definition
    `"definitionStatus": "proposal"`. If evidence cannot support any required
    field, mark it `"definitionStatus": "draft"` and add a focused question
@@ -106,7 +106,7 @@ When the user continues after setup:
 
 Offer these directly usable onboarding prompts:
 
-- `Help me define and review ux-guard use cases for this repo. Identify the important user workflows, personas, goals, success outcomes, priority tiers, and effects. Record known entry points as optional bindings and leave unknown bindings visible. Prepare the use-case catalog for review, but do not approve or activate it.`
+- `Help me define and review ux-guard use cases for this repo. Identify the important user workflows and each use case's Persona, Goal, Customer Outcomes, Tier, and Effect. Record known entry points as optional bindings and leave unknown bindings visible. Prepare the use-case catalog for review, but do not approve or activate it.`
 - `Inspect ux-guard's setup findings and ux-guard/setup-proposal.json. Show me the observed controls, control props, components, icons, and styling patterns. Help me classify each as an approved convention, tolerated existing debt to record in the baseline, or a non-approved pattern to fix. Do not change policy or baselines.`
 - `Prepare ux-guard's baseline review work for the approved use cases and UI conventions. Use only real repository evidence: the setup proposal for static patterns and the existing browser harness for configured journeys or visuals. Show what each proposed baseline would tolerate, keep every artifact unapproved, and stop before promotion.`
 - `These exact ux-guard review artifacts and resulting files are approved: [list paths]. Activate only those approvals. Run ux-guard check and, if journey reporting is configured, ux-guard report. Explain the first result as good, needs attention, and unknown. Separate enforceable policy findings from advisory UX findings. Do not add waivers or change policy or baselines.`
@@ -121,7 +121,7 @@ Offer these directly usable onboarding prompts:
    ID; read all existing fields and distinguish the active definition, saved approval, and pending edits. Carry forward
    owner-approved fields, accepted conversation decisions, and explicit unknowns. Surface conflicts with saved intent.
 3. **Maintain one complete, versioned draft.** Mirror Review's labels and structure in drafts, diffs, questions, and
-   instructions: **Use-case id**, **Title**, **Persona**, **Goal**, **Tier**, **Effect**, **Success outcome**, **Rationale**,
+   instructions: **Use-case id**, **Title**, **Persona**, **Goal**, **Tier**, **Effect**, **Customer Outcomes**, **Rationale**,
    **Critical User Journeys**, and **Requirements**. Put durable scope in **Rationale**. Carry forward **Outcome group (optional)**,
    **Entry points (optional)**, **Known gaps**, and existing ownership and coverage as applicable; keep **Assessment evidence and diagnostics** separate.
    Under **Critical User Journeys**, number each (**Journey 1**, **Journey 2**, etc.): **Journey 1 title** (numbered to match),

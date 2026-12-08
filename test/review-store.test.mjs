@@ -77,7 +77,7 @@ test('prepare stamps repository identity and input hashes without overwriting', 
     {
       id: 'archive-record',
       missing: ['goal', 'success'],
-      missingLabels: ['Goal', 'Success outcome'],
+      missingLabels: ['Goal', 'Customer Outcomes'],
     },
   ]);
   assert.equal(result.allDefinitionsIncomplete, false);
@@ -93,7 +93,7 @@ test('prepare stamps repository identity and input hashes without overwriting', 
     candidate.questions.find(({ useCaseId }) => useCaseId === 'archive-record'),
     {
       id: 'archive-record-definition',
-      question: 'What evidence-supported Goal and Success outcome should complete “Archive a record”?',
+      question: 'What evidence-supported Goal and Customer Outcomes should complete “Archive a record”?',
       impact: 'Until answered, archive-record remains an incomplete draft and cannot be approved as proposed.',
       useCaseId: 'archive-record',
       missingFields: ['goal', 'success'],
@@ -496,7 +496,7 @@ test('activation requires a saved, current, conflict-free review with an exact p
   const pending = prepared(reviewRepo({ git: true }));
   assert.throws(
     () => saveReview(pending, { ...freshReview(pending), proposals: { 'archive-record': { action: 'approve' } } }),
-    /incomplete draft and cannot be approved as proposed; complete Goal, Success outcome/,
+    /incomplete draft and cannot be approved as proposed; complete Goal, Customer Outcomes/,
   );
   assert.equal(pending.reviewSha256, null);
 

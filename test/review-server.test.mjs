@@ -565,7 +565,7 @@ test('the review API preserves undecided drafts and rejects stale incomplete app
     review: { ...ctx.review, proposals: { 'archive-record': { action: 'approve' } } },
   });
   assert.equal(invalidOriginal.status, 400);
-  assert.match(invalidOriginal.json.error, /incomplete draft and cannot be approved as proposed; complete Goal, Success outcome/);
+  assert.match(invalidOriginal.json.error, /incomplete draft and cannot be approved as proposed; complete Goal, Customer Outcomes/);
 
   const invalidRevision = await api(server, '/api/save', {
     review: {
@@ -574,7 +574,7 @@ test('the review API preserves undecided drafts and rejects stale incomplete app
     },
   });
   assert.equal(invalidRevision.status, 400);
-  assert.match(invalidRevision.json.error, /cannot approve the completed use case until Success outcome/);
+  assert.match(invalidRevision.json.error, /cannot approve the completed use case until Customer Outcomes/);
   assert.equal(ctx.reviewSha256, null);
 });
 

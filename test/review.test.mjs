@@ -272,13 +272,13 @@ test('incomplete drafts remain undecided until explicitly completed and approved
   approveIncomplete.proposals['archive-record'] = { action: 'approve' };
   assert.throws(
     () => validateReviewDecisionCompleteness(value, approveIncomplete),
-    /incomplete draft and cannot be approved as proposed; complete Goal, Success outcome/,
+    /incomplete draft and cannot be approved as proposed; complete Goal, Customer Outcomes/,
   );
   const reviseIncomplete = structuredClone(pending);
   reviseIncomplete.proposals['archive-record'] = { action: 'revise', fields: { goal: 'Archive it.' } };
   assert.throws(
     () => validateReviewDecisionCompleteness(value, reviseIncomplete),
-    /cannot approve the completed use case until Success outcome/,
+    /cannot approve the completed use case until Customer Outcomes/,
   );
 });
 
@@ -313,7 +313,7 @@ test('complete proposals approve directly while incomplete drafts stay out until
   assert.equal(archive.catalogEntry, null);
   assert.equal(archive.action, 'pending');
   assert.deepEqual(archive.draftCompleteness.missing, ['goal', 'success']);
-  assert.match(archive.invalidDecision, /completed use case still needs Goal, Success outcome/);
+  assert.match(archive.invalidDecision, /completed use case still needs Goal, Customer Outcomes/);
   assert.ok(state.issues.some(({ severity, message }) => severity === 'error' && /archive-record: The completed use case/.test(message)));
 
   const revised = evaluate(value, {

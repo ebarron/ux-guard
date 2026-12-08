@@ -342,9 +342,9 @@ test('review export renders approved persona outcome and journeys to Word withou
   assert.match(parts.get('[Content_Types].xml'), /wordprocessingml\.document\.main\+xml/);
   const text = parts.get('word/document.xml');
   assert.match(text, /Saved review revision 2/);
-  assert.match(text, /Customer outcomes.*Personas.*Critical User Journeys/);
+  assert.match(text, /Customer Outcomes.*Personas.*Critical User Journeys/);
   assert.ok(text.includes(AUTHORED_CASE.persona));
-  assert.ok(text.includes(AUTHORED_CASE.success));
+  assert.ok(text.includes(`Customer Outcomes: ${AUTHORED_CASE.success}`));
   assert.match(text, /the team's "open" &amp; &lt;flagged&gt; items/);
   assert.doesNotMatch(text, /Create a record/);
   assert.match((await exportWord(...one)).err, /refusing to overwrite/);
@@ -1186,7 +1186,7 @@ test('prepare and activate run end to end without a second approval or enforceme
   assert.equal(prepare.code, 0, prepare.err);
   assert.match(prepare.out, /Stamped ux-guard\/use-case-candidate\.json/);
   assert.match(prepare.out, /2 complete proposals, 1 incomplete draft/);
-  assert.match(prepare.out, /archive-record: Goal, Success outcome/);
+  assert.match(prepare.out, /archive-record: Goal, Customer Outcomes/);
   assert.match(prepare.out, /Focused unresolved questions were added/);
   assert.match(prepare.out, /never invent missing goals/);
   assert.match(prepare.out, /Status: unapproved\. Nothing else was written\./);

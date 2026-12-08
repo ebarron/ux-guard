@@ -103,8 +103,8 @@ Approval is recorded by the saved per-definition review decision. Catalog
 activation does not repeat that approval.
 
 > Help me define and review ux-guard use cases for this repo. Identify the
-> important user workflows, personas, goals, success outcomes, priority tiers,
-> and effects. Record known entry points as optional bindings and leave unknown
+> important user workflows and each use case's Persona, Goal, Customer Outcomes,
+> Tier, and Effect. Record known entry points as optional bindings and leave unknown
 > bindings visible. Prepare the use-case catalog for review, but do not approve
 > or activate it.
 
@@ -341,8 +341,8 @@ engine or a general audit dashboard, and recommended exits remain advisory.
 The use-case catalog says which user workflows matter. To define new product
 intent with Claude or Cursor, ask the bundled `ux-guard` Agent Skill:
 
-> Help me author a ux-guard use case. Interview me about the persona, the
-> customer outcome and how to recognize it, and the user journey. Stage it for
+> Help me author a ux-guard use case. Interview me about the Persona, Customer
+> Outcomes and how to recognize them, and Critical User Journeys. Stage it for
 > review without approving it.
 
 An outcome is what gets better for the customer; a journey is how a person
@@ -357,7 +357,7 @@ To discover use cases from an existing implementation, ask your agent:
 > Populate every required definition field that repository evidence supports.
 > Write rationale only as durable product-intent justification: why the use
 > case exists distinctly, its scope boundary, persona value, tier, or effect.
-> Do not restate the goal or success outcome, and do not put route visibility,
+> Do not restate the Goal or Customer Outcomes, and do not put route visibility,
 > implementation defects, transient diagnostics, or editorial criticism in
 > rationale; preserve those facts in assessmentNotes instead.
 > If a field cannot be supported, mark the item as an incomplete draft, add a
@@ -376,14 +376,15 @@ npx ux-guard review
 ```
 
 Discovery distinguishes a complete **proposal** from an incomplete **draft**.
-A proposal has every definition field needed for direct approval: id/title,
-persona, goal, success outcome, tier, and effect. A draft is missing at least
+A proposal has every definition field needed for direct approval: **Use-case id**,
+**Title**, **Persona**, **Goal**, **Customer Outcomes**, **Tier**, and **Effect**.
+A draft is missing at least
 one of those fields because repository evidence could not support it; it carries
 a focused unresolved question instead of invented content. Owner metadata and
 entry-point bindings do not affect this distinction.
 
 Rationale explains why the use case exists as distinct product intent or where
-its scope ends; it does not restate the goal or success outcome. Discovery
+its scope ends; it does not restate the **Goal** or **Customer Outcomes**. Discovery
 diagnostics belong in proposal-only assessment notes, which are visible during
 review but never become authoritative definition or catalog content. After a
 draft changes, `ux-guard review refresh` can refresh undecided proposals while

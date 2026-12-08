@@ -771,7 +771,7 @@ test('every rendered control is labelled and every reference resolves across vie
   );
   assert.match(
     document.getElementById('field-rationale-help').textContent,
-    /Do not restate the goal or success outcome/,
+    /Do not restate the Goal or Customer Outcomes/,
   );
   assert.ok(
     document
@@ -3829,7 +3829,7 @@ test('incomplete discovery drafts lead with completion and require explicit appr
 
   assert.equal(document.getElementById('decision-approve'), null);
   assert.match(document.getElementById('complete-draft-title').textContent, /Complete this draft/);
-  assert.match(document.getElementById('panel-use-cases').textContent, /approved when Goal, Success outcome/);
+  assert.match(document.getElementById('panel-use-cases').textContent, /approved when Goal, Customer Outcomes/);
   const goalLink = document.querySelector('button[data-focus-key="missing:goal"]');
   goalLink.click();
   assert.equal(document.activeElement, document.getElementById('field-goal'));
@@ -3844,7 +3844,7 @@ test('incomplete discovery drafts lead with completion and require explicit appr
   assert.equal(document.getElementById('decision-pending').checked, true);
   assert.equal(document.getElementById('decision-revise').disabled, false);
   assert.equal(document.querySelector('label[for="decision-revise"]').textContent, 'Approve completed use case');
-  assert.match(document.getElementById('decision-revise-help').textContent, /Approve the completed definition with Goal, Success outcome/);
+  assert.match(document.getElementById('decision-revise-help').textContent, /Approve the completed definition with Goal, Customer Outcomes/);
 
   document.getElementById('save').click();
   await until(() => /Saved revision 1/.test(document.getElementById('save-confirmation').textContent), 'draft save');
@@ -3966,6 +3966,7 @@ test('incomplete discovery drafts lead with completion and require explicit appr
 test('Review shows staged requirements and Critical User Journeys through owner approval and reload', async (t) => {
   const active = `${CATALOG}    requirements:\n      - Existing requirement\n`;
   const id = 'create-record';
+  const success = 'The requester receives an accessible copy of the record.';
   const requirements = ['  Keep exact wording and spacing.  ', `Include "ready" and 'pending' items: #status.`];
   const narrativeJourneys = [{
     title: 'Handle a new request',
@@ -3974,7 +3975,7 @@ test('Review shows staged requirements and Critical User Journeys through owner 
   }];
   const path = 'ux-guard/authoring.json';
   const ctx = prepared(reviewRepo({ catalog: active, extra: {
-    [path]: { id, requirements, narrativeJourneys },
+    [path]: { id, success, requirements, narrativeJourneys },
   } }));
   const { root } = ctx;
   assert.equal(stageAuthoredDefinition(ctx, path).revision, 1);
@@ -3989,7 +3990,7 @@ test('Review shows staged requirements and Critical User Journeys through owner 
     const label = (field) => document.querySelector(`label[for="field-${field}"]`).textContent;
     for (const [field, expected] of Object.entries({
       title: 'Title', persona: 'Persona', goal: 'Goal', tier: 'Tier', effect: 'Effect',
-      success: 'Success outcome', rationale: 'Rationale', requirements: 'Requirements',
+      success: 'Customer Outcomes', rationale: 'Rationale', requirements: 'Requirements',
       outcome: 'Outcome group (optional)', starts: 'Entry points (optional)', gaps: 'Known gaps',
       'narrativeJourneys-0-title': 'Journey 1 title',
       'narrativeJourneys-0-steps': 'Scenario steps (one per line)',
@@ -4000,7 +4001,9 @@ test('Review shows staged requirements and Critical User Journeys through owner 
       ['Critical User Journeys', 'Journey 1']);
     assert.equal(journeys.querySelector('button[data-focus-key="add-narrative-journey"]').textContent, 'Add user journey');
     assert.equal(journeys.querySelector('button[data-focus-key="remove-journey-0"]').textContent, 'Remove journey 1');
-    assert.match(document.getElementById('panel-use-cases').textContent, /Changed fields: Critical User Journeys, Requirements\./);
+    assert.match(document.getElementById('panel-use-cases').textContent, /Changed fields: Customer Outcomes, Critical User Journeys, Requirements\./);
+    assert.equal(document.getElementById('field-success').value, success);
+    assert.equal(previewEntry().success, 'The record appears.');
     assert.equal(document.getElementById('field-requirements').value, requirements.join('\n'));
     assert.deepEqual(previewEntry().requirements, ['Existing requirement']);
     const approve = document.getElementById('decision-revise-existing');
@@ -4016,6 +4019,8 @@ test('Review shows staged requirements and Critical User Journeys through owner 
   await t.test('reopen without editing and retain exact approved intent', async (phase) => {
     const { document } = await open(phase);
     assert.equal(document.getElementById('decision-revise-existing').checked, true);
+    assert.equal(document.getElementById('field-success').value, success);
+    assert.equal(previewEntry().success, success);
     assert.equal(document.getElementById('field-requirements').value, requirements.join('\n'));
     assert.deepEqual(previewEntry().requirements, requirements);
     assert.deepEqual(previewEntry().narrativeJourneys, narrativeJourneys);
@@ -4377,7 +4382,7 @@ test('owner queue separates saved decisions from remaining review work across re
     document.querySelector('button[data-focus-key="merge-target:create-record"]').click();
     await until(() => /Merge preview: archive-record → create-record/.test(panel.textContent), 'merge preview');
     assert.match(panel.textContent, /workflow mapping\(s\) will resolve to the target/);
-    assert.match(panel.textContent, /source title, persona, goal, success outcome/i);
+    assert.match(panel.textContent, /source Title, Persona, Goal, Customer Outcomes/);
     assert.equal(document.getElementById('save').disabled, false);
     assert.match(useCaseCard(document, 'archive-record').textContent, /Needs reviewSave merge/);
     assert.deepEqual(auditLabels(document), []);

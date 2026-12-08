@@ -30,7 +30,7 @@ function assertAuthoringContinuity() {
   assert.match(authority, /owner-approved.*conversation decisions.*explicit unknowns/i);
 
   const editorLabels = [
-    'Use-case id', 'Title', 'Persona', 'Goal', 'Tier', 'Effect', 'Success outcome', 'Rationale',
+    'Use-case id', 'Title', 'Persona', 'Goal', 'Tier', 'Effect', 'Customer Outcomes', 'Rationale',
     'Critical User Journeys', 'Requirements', 'Journey 1 title', 'Scenario steps (one per line)', 'Observable end state',
     'Outcome group (optional)', 'Entry points (optional)', 'Known gaps', 'Assessment evidence and diagnostics',
   ];

@@ -18,7 +18,7 @@ Or ask your agent:
 > Populate every required definition field that repository evidence supports.
 > Write rationale only as durable product-intent justification: why the use
 > case exists distinctly, its scope boundary, persona value, tier, or effect.
-> Do not restate the goal or success outcome, and do not put route visibility,
+> Do not restate the Goal or Customer Outcomes, and do not put route visibility,
 > implementation defects, transient diagnostics, or editorial criticism in
 > rationale; preserve those facts in assessmentNotes instead.
 > If a field cannot be supported, mark the item as an incomplete draft, add a
@@ -54,7 +54,7 @@ separate; unconfirmed details and targets stay open.
 Draft and discuss inline or in the author's preferred medium; the app is not
 needed for discussion. Mirror the Review editor's labels and structure in
 full drafts, diffs, questions, and instructions: **Use-case id**, **Title**,
-**Persona**, **Goal**, **Tier**, **Effect**, **Success outcome**, **Rationale**,
+**Persona**, **Goal**, **Tier**, **Effect**, **Customer Outcomes**, **Rationale**,
 **Critical User Journeys**, and **Requirements**. Put durable scope in **Rationale**.
 Carry forward **Outcome group (optional)**, **Entry points (optional)**,
 **Known gaps**, and existing ownership and coverage as applicable. Keep
@@ -69,7 +69,7 @@ separately from evidence. If reviewed text changes, share the complete new
 version and diff before staging it or recording a decision.
 
 Each use case has one primary **Persona**. **Goal** says what they set out to
-do, and **Success outcome** gives the observable customer outcome.
+do; **Customer Outcomes** describe the observable result for the customer.
 Multiple **Critical User Journeys** may follow that same persona; supporting
 roles can participate. If a different persona needs its own journey or
 perspective, author a separate use case.
@@ -85,7 +85,7 @@ with whoever actually performs them; the persona need not do every step.
 A blocked or recovery variant can have its own scenario; a different goal may
 need a separate use case. These are product intent, not executable journeys,
 entry points, evidence, or targets.
-**Outcome group (optional)** is a grouping, separate from **Success outcome**.
+**Outcome group (optional)** is a grouping, separate from **Customer Outcomes**.
 
 From the agreed full draft, the skill writes a repository-relative JSON
 payload for CLI staging; the payload does not replace the human-facing draft.
@@ -116,7 +116,7 @@ For example, `ux-guard/authoring/export-records.json`:
 ```
 
 `review stage-definition` accepts `id`, `title`, `persona`, `goal`, `tier`,
-`effect`, `success` (**Success outcome**), `rationale`, `narrativeJourneys`
+`effect`, `success` (**Customer Outcomes**, one text field), `rationale`, `narrativeJourneys`
 (**Critical User Journeys**: `title`, `steps`, `success`), and `requirements`
 (**Requirements**). For a revision, send the existing ID and the supported
 fields being changed. New entries need a title; other unknowns may remain
@@ -173,8 +173,8 @@ npx ux-guard review export --docx docs/use-cases.docx
 npx ux-guard review export --docx docs/export-records.docx --use-case export-records
 ```
 
-The `.docx` organizes the exact saved review preview into **Customer
-outcomes**, **Personas**, and **Critical User Journeys**. It includes approved
+The `.docx` organizes the exact saved review preview into **Customer Outcomes**,
+**Personas**, and **Critical User Journeys**. It includes approved
 and already active definitions, not pending additions or revisions. The
 document identifies the saved review revision and marks legacy definitions
 that have no narrative journey. Export writes a new repository-relative file,
@@ -213,7 +213,7 @@ never activates the catalog, and never overwrites an existing document.
    - reconcile evidence-backed semantic overlap by revising an existing stable
      definition or explicitly retaining a genuinely distinct proposal; the app
      never chooses a merge from title similarity alone;
-   - edit persona, goal, success outcome, tier, effect, rationale, optional
+   - edit **Persona**, **Goal**, **Customer Outcomes**, **Tier**, **Effect**, **Rationale**, optional
      legacy requirement text, and optional entry points;
    - see unresolved decisions, validation problems, and coverage totals;
    - preview the exact catalog diff.

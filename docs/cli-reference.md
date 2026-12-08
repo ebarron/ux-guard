@@ -111,8 +111,8 @@ safety model.
   it, or send `[]` to clear it. It never makes an approval or replaces
   conflicting saved edits.
 - `review export --docx <path> [--use-case <id>]` writes a new Word document
-  from the exact saved preview, including its customer outcomes, personas,
-  and narrative journeys. It does not activate anything.
+  from the exact saved preview, including its **Customer Outcomes**,
+  **Personas**, and **Critical User Journeys**. It does not activate anything.
 - `review audit --base <ref> --format json|markdown` evaluates the exact saved
   preview against trusted policy without activating it. Saved Approve decisions
   are authoritative shared use-case intent. `--journey-report
