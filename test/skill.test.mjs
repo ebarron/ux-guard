@@ -8,6 +8,46 @@ const path = join(PACKAGE_ROOT, 'skills/ux-guard/SKILL.md');
 const source = readFileSync(path, 'utf8');
 const portableSource = source.replaceAll('\r\n', '\n');
 
+function assertAuthoringContinuity() {
+  const section = portableSource.match(/^## Author or revise a use case\n([\s\S]*?)(?=^## )/m)?.[1];
+  assert.ok(section, 'skill needs a dedicated authoring workflow');
+  const [outcome, authority, draft, record] = section
+    .split(/^\d+\. /m).slice(1).map((step) => step.replace(/\s+/g, ' '));
+
+  assert.match(outcome, /(?:requester|consumer).*primary actor/i);
+  const handoff = outcome.search(/handoff/i);
+  const verification = outcome.search(/consumer verif/i);
+  const implementation = outcome.search(/implementation|tests/i);
+  assert.ok(handoff >= 0 && verification >= 0 && implementation > Math.max(handoff, verification),
+    'establish handoff and consumer verification before checking implementation');
+  assert.match(outcome, /observable result/i);
+  assert.match(outcome.slice(implementation), /intended.*delivered.*verified.*separately/i);
+  assert.match(outcome, /narrative journey.*product intent.*not a test/i);
+
+  assert.match(authority, /review --format json.*stable ID.*active.*saved.*pending edits/i);
+  assert.match(authority, /owner-approved.*conversation decisions.*explicit unknowns/i);
+
+  for (const field of [
+    /ID\/title/i, /persona/i, /goal/i, /observable `success`/i, /tier\/effect/i,
+    /scope and constraints/i, /requirements/i, /narrativeJourneys/i,
+    /trigger.*ordered steps.*observable end state/i, /starts.*ownership.*coverage/i,
+  ]) assert.match(draft, field);
+  assert.match(draft, /complete.*versioned/i);
+  assert.match(draft, /review, staging, or approval/i);
+  assert.match(draft, /kept.*replaced.*conflicting requirements.*audit evidence/i);
+  assert.match(draft, /preserve.*wording and order.*unless explicitly revised/i);
+  assert.match(draft, /exact changes.*last (?:shown )?version.*saved intent/i);
+  assert.match(draft, /never silently.*reorder.*actor.*finish line/i);
+  assert.match(draft, /reviewed text.*new revision.*diff.*review/i);
+
+  assert.match(record, /inline.*diff.*follow-up.*complete/i);
+  assert.match(record, /no app.*discussion/i);
+  assert.match(record, /review stage-definition --draft <path>.*supported fields only/i);
+  assert.match(record, /`requirements`.*CLI cannot stage/i);
+  assert.match(record, /app.*matches.*reviewed revision.*owner.*approve and save/i);
+  assert.match(record, /no extra approval.*activation is separate/i);
+}
+
 test('ux-guard skill metadata is concise, valid, and trigger-rich', () => {
   const frontmatter = portableSource.match(/^---\n(?<body>[\s\S]+?)\n---\n/);
   assert.ok(frontmatter, 'skill needs YAML frontmatter');
@@ -103,9 +143,7 @@ test('ux-guard skill preserves approval, evidence, and production-UI guardrails'
   }
   assert.doesNotMatch(source, new RegExp(['--no', 'install'].join('-')));
   assert.doesNotMatch(source, /discover write-candidate/);
-  assert.match(normalized, /\*\*outcome\*\* is what gets better for the customer; a \*\*journey\*\* is how a person gets there; a \*\*persona\*\* tells us whose problem we're solving/);
-  assert.match(normalized, /`review stage-definition --draft <path>`.*owner approves in the app/);
-  assert.match(normalized, /narrative journey is product intent, not an executable test/);
+  assertAuthoringContinuity();
   assert.match(
     source,
     /Show me where ux-guard scoring comes from and explain every score/,

@@ -39,16 +39,27 @@ Other prompts the bundled skill understands:
 
 Ask Claude or Cursor, with the bundled `ux-guard` Agent Skill:
 
-> Help me author a ux-guard use case from this PRD. Ask me about the persona,
-> the customer outcome and how to recognize it, and the user journey. Stage
-> the definition for review without approving it.
+> Help me author a ux-guard use case from this PRD. Start with who does the
+> work, who needs the result, and how they know it's done. Show me the complete
+> revision and any requirement changes before staging it for review.
 
 An **outcome** is what gets better for the customer; a **journey** is how a
 person gets there; a **persona** tells us whose problem we're solving. The
 skill interviews the author one use case at a time, starting from a PRD,
-an existing stable ID, or a rough idea. It asks about gaps and important
-variants, shows the proposed wording, and leaves unconfirmed targets open.
-The local Review app also supports direct authoring without a model.
+an existing stable ID, or a rough idea. It establishes the intended outcome,
+handoff, and consumer verification before checking today's implementation.
+What is intended, what is delivered, and what was actually verified are
+separate; unconfirmed details and targets stay open.
+
+Draft and discuss inline or in the author's preferred medium. For each
+revision offered for review, staging, or approval, show the full definition
+with its stable ID, scope, ordered narratives, requirements, existing optional
+fields, and explicit unknowns. Keep the revision label separate from the
+saved Review revision. Show exact changes from the last shown draft and
+identify differences from saved intent where useful. Preserve requirements
+verbatim unless explicitly revised; show retained and changed requirements
+and any conflicts separately from evidence. If reviewed text changes, share
+the new version and diff before recording a decision on it.
 
 Authoring uses `persona` for the primary actor in context, `goal` for what
 they set out to do, and `success` for the observable customer outcome.
@@ -59,8 +70,8 @@ a different primary user or goal may need a separate use case. These are
 product intent, not executable journeys, entry points, evidence, or targets.
 The assessment's `outcomes` grouping is separate from the per-case `success`.
 
-The skill writes a repository-relative single-definition JSON file, for example
-`ux-guard/authoring/export-records.json`:
+For CLI staging, the skill writes a repository-relative JSON payload, not a
+replacement for the full review draft, for example `ux-guard/authoring/export-records.json`:
 
 ```json
 {
@@ -82,22 +93,32 @@ The skill writes a repository-relative single-definition JSON file, for example
 }
 ```
 
-`rationale` is optional. For a revision, use the existing ID and send only
-the fields to change. New entries need a title; other unknowns may remain
-absent when staging work in progress. An empty journey list is a draft, and
-approval requires at least one complete journey. Existing definitions with
-no journey field remain valid.
+`review stage-definition` accepts `id`, `title`, `persona`, `goal`, `success`,
+`tier`, `effect`, `rationale`, and `narrativeJourneys`. For a revision, send the
+existing ID and only the supported fields to change. New entries need a title;
+other unknowns may remain absent when staging work in progress. An empty
+journey list is a draft, and approval requires at least one complete journey.
+Existing definitions with no journey field remain valid.
+
+The CLI rejects `requirements` and other fields outside that list; omission
+does not delete existing requirements. If explicitly revising legacy
+requirement text, use the **Requirements** field on the pending definition in
+Review (or use **Revise this use case** for an active definition being edited
+directly). Match the full reviewed draft before the owner approves and saves
+once. Use the separate [interface intent](#delivery-interface-and-requirement-intent)
+workflow for scoped requirements tied to audited rules or evidence.
 
 If a review candidate already exists, use its exact candidate, review, and
 preview paths. If none exists, prepare the repository's existing assessment
 draft first. If there is no assessment draft either, put the authored use case
 in `proposals` in a new assessment draft (see [draft format](#draft-format)),
-using the real `source.catalog` and any known `source.navigation`. Run
-`review prepare` and open review; the proposal is already pending, so no
-staging command is needed. Omit unobserved subjects; configured navigation
-outside that assessment is still visible as unresolved. To revise an active
-case when no candidate exists, prepare an assessment of the existing
-implementation first, then stage against the active ID.
+using the real `source.catalog` and any known `source.navigation`. A new
+assessment proposal can include legacy `requirements` directly. Run
+`review prepare`; the proposal is already pending, so no staging command is
+needed. Omit unobserved subjects; configured navigation outside that assessment
+is still visible as unresolved. To revise an active case when no candidate
+exists, prepare an assessment of the existing implementation first, then stage
+against the active ID.
 
 ```sh
 npx ux-guard review stage-definition --draft ux-guard/authoring/export-records.json
@@ -106,9 +127,11 @@ npx ux-guard review
 
 Staging saves a pending addition or revision via the same review store as
 the app. It does not replace prior decisions or conflicting draft edits.
-Reopen the review app to see the staged ID and explicitly approve it there.
-Once approved, narrative journeys travel into the catalog preview with the
-rest of the definition; activation remains separate.
+Open or reopen Review with the same paths when the owner is ready to record
+the decision. Check that the pending ID and complete definition match the
+reviewed draft. The owner approves and saves once in Review; inline discussion
+and staging are not approvals. Once approved, narrative journeys travel into
+the catalog preview with the rest of the definition; activation remains separate.
 
 ### Export to Word
 
