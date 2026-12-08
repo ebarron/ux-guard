@@ -1108,7 +1108,34 @@ body[data-review-tab="ui-patterns"] #status {
   }
 
   .pattern-filters {
-    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .pattern-filters > .pattern-filter-field {
+    grid-column: span 3;
+  }
+
+  .pattern-filters > .pattern-filter-field:has(#pattern-category) {
+    grid-column: span 2;
+  }
+
+  .pattern-filters > .pattern-filter-field:has(#pattern-relevance) {
+    grid-column: span 4;
+  }
+
+  .pattern-filter-help {
+    line-height: 1.35;
+  }
+
+  /* The concise cue stays visible; the full exclusions still describe the select. */
+  .pattern-filter-help-extra {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   .pattern-filter-field > :is(input, select),
@@ -1133,6 +1160,12 @@ body[data-review-tab="ui-patterns"] #status {
   .pattern-decision .pattern-decision-option {
     min-height: 2.45rem;
     font-size: 0.87rem;
+  }
+}
+
+@media (max-width: 22rem) {
+  .pattern-filters > .pattern-filter-field:has(:is(#pattern-category, #pattern-relevance)) {
+    grid-column: 1 / -1;
   }
 }
 
