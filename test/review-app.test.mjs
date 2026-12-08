@@ -1411,6 +1411,22 @@ test('UI patterns support deep-link detail, decision save feedback, and isolated
   assert.match(panel.textContent, /Close preview/);
   assert.match(panel.textContent, /src\/App\.tsx:12:5/);
   assert.match(panel.textContent, /26|Candidate/);
+  const rationale = document.getElementById('pattern-rationale');
+  // The browser changes open synchronously and dispatches toggle later.
+  rationale.parentNode.parentNode.setAttribute('open', '');
+  rationale.focus();
+  rationale.value = 'Owner usage rationale';
+  rationale.dispatchEvent(makeEvent('input'));
+  assert.equal(document.activeElement, document.getElementById('pattern-rationale'));
+  assert.equal(document.getElementById('pattern-rationale').parentNode.parentNode.hasAttribute('open'), true);
+  assert.match(panel.textContent, /Unsaved rationale: Owner usage rationale/);
+  const contexts = document.getElementById('pattern-contexts');
+  contexts.value = 'Dialog\n';
+  contexts.dispatchEvent(makeEvent('input'));
+  assert.equal(document.getElementById('pattern-contexts').value, 'Dialog\n');
+  document.getElementById('pattern-contexts').value += 'Toolbar';
+  document.getElementById('pattern-contexts').dispatchEvent(makeEvent('input'));
+  assert.equal(document.getElementById('pattern-contexts').value, 'Dialog\nToolbar');
   const approve = document.querySelector(
     `input[data-focus-key="pattern-status:${buttonPattern.id}:approved"]`,
   );
@@ -1451,6 +1467,9 @@ test('UI patterns support deep-link detail, decision save feedback, and isolated
   assert.equal(readFileSync(useCaseReviewPath, 'utf8'), useCaseReviewBefore);
   const saved = loadUiPatternReviewContext(root);
   assert.equal(saved.review.decisions[buttonPattern.id].status, 'approved');
+  assert.equal(saved.review.decisions[buttonPattern.id].rationale, 'Owner usage rationale');
+  assert.deepEqual(saved.review.decisions[buttonPattern.id].allowedContexts, ['Dialog', 'Toolbar']);
+  assert.match(panel.textContent, /Saved rationale: Owner usage rationale/);
   assert.match(document.getElementById('pattern-detail-title').parentNode.textContent, /ApprovedSaved decision/);
   assert.equal(saved.review.candidate.canonicalHash, candidate.canonicalHash);
   const reloaded = await nodeFetch(`${server.origin}/api/state`, {
