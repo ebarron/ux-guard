@@ -1,6 +1,6 @@
 # Test suite catalog
 
-ux-guard has exactly 343 generic tests. This catalog was built from the test
+ux-guard has exactly 344 generic tests. This catalog was built from the test
 names discovered by Node's test runner, not from a feature checklist. Run
 `npm test` to execute them and `npm run check:test-catalog` to verify that this
 page still matches the test files and names.
@@ -224,7 +224,7 @@ application.
 - `review source fingerprint is deterministic and changes with UI or model source` — Proves the source manifest is stable for unchanged files and changes for either review assets or model modules.
 - `served review build separates deterministic source identity from process identity` — Proves restarts retain source identity while exposing a distinct process ID and start time.
 
-## `test/review-cli.test.mjs` (21 tests)
+## `test/review-cli.test.mjs` (22 tests)
 
 - `review without a candidate explains what is missing, offers the agent prompt, and writes nothing` — Proves the default command explains the missing assessment, prints the copyable agent prompt in text and JSON, and leaves the repository untouched.
 - `an explicit candidate path that does not exist is an input error with guidance` — Proves a named but missing candidate fails with exit 2 and a next step instead of falling back silently.
@@ -240,6 +240,7 @@ application.
 - `rerun stages a changed assessment and completes over the byte-exact owner review` — Proves refresh and completion use separately generated assessment files, preserve frozen owner bytes, and repeat without mutation.
 - `rerun audit and completion revalidate the explicit pattern archive and original saved review` — Proves the prior candidate must match byte-for-byte, the selected owner revision cannot be substituted, and missing journey context still prevents completion.
 - `staged rerun rejects bypasses, partial outputs, substitutes and owner changes` — Proves stage and marker ties fail closed on missing receipts, modified outputs, rehashed substitutions, same-intent byte edits, and real later saves.
+- `a stale finding permits a fresh handoff and marker but cannot be audited or completed` — Proves stale requirement bindings cannot suppress Copy or a fresh start, existing runs remain untouched, and audit and completion still reject those findings; a mismatched preview blocks the handoff and start.
 - `review audit separates local outcomes, score readiness, trust, and incompatible journey evidence` — Proves successful and failed local execution remain explicit audit outcomes, target readiness and provenance stay independent, and unrelated old-version journey evidence remains incompatible and fail-closed for enforcement.
 - `approved saved-review intent can use reviewed journey coverage before catalog activation` — Proves an approved inactive preview use case can consume its reviewed journey policy without waiting for active catalog membership.
 - `review audit rejects stale previews and a working active catalog that differs from its trusted judge` — Proves audit provenance cannot silently use a stale preview or let candidate policy replace the trusted active catalog.

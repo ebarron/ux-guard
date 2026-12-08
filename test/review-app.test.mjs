@@ -28,7 +28,7 @@ import {
 } from '../lib/ui-pattern-store.mjs';
 import { semanticPatternId } from '../lib/semantic-ui-patterns.mjs';
 import { evidenceReviewVariantGroups, groupEquivalentEvidence } from '../lib/review-app/evidence-groups.js';
-import { reviewAuditFixture } from './review-audit-helpers.mjs';
+import { reviewAuditFixture, reviewRerunAuthorityFixture } from './review-audit-helpers.mjs';
 import { CATALOG } from './helpers.mjs';
 import { context, draft, freshReview, listFiles, prepared, reviewRepo } from './review-helpers.mjs';
 
@@ -430,13 +430,14 @@ async function loadApp(
     timers = { setTimeout, clearTimeout },
     wrapFetch = (request) => request,
     audit = null,
+    rerunAuthority = audit && reviewRerunAuthorityFixture,
     initialRoute = '',
     waitForInitialRender = true,
   } = {},
 ) {
   const reviewContext = (await import('./review-helpers.mjs')).context(root);
   reviewContext.uiPatterns = loadUiPatternReviewContext(root);
-  const server = await startReviewServer(reviewContext, { audit });
+  const server = await startReviewServer(reviewContext, { audit, rerunAuthority });
   const document = createDocument(readFileSync(join(APP, 'index.html'), 'utf8'));
   const storage = new Map();
   const windowListeners = new Map();
@@ -3985,7 +3986,7 @@ test('Review shows staged requirements and Critical User Journeys through owner 
   const open = (phase) => loadApp(phase, {
     root,
     initialRoute,
-    audit: () => { throw new Error(handoffBlocker); },
+    rerunAuthority: () => { throw new Error(handoffBlocker); },
     wrapFetch: (request) => (endpoint, init) => {
       assert.notEqual(endpoint, '/api/audit', 'the revision editor does not run Audit');
       return request(endpoint, init);

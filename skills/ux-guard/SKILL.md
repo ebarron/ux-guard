@@ -286,10 +286,9 @@ validated artifact from an earlier step.
    The review app and `review audit` read evidence; they do not execute
    collectors. Before any collector or generated artifact changes, run the
    installed `review rerun-start --base <ref> --format json` command with the
-   exact candidate/review/preview paths and optional `--rerun-marker`. Reserve
-   a fresh repo-relative `--rerun-stage <dir>` to keep those files byte-exact.
-   Reuse the stage, base, paths and marker for refresh, audit and completion.
-   Record the advisory `in-progress` state. Never hand-author the marker JSON.
+   exact candidate/review/preview paths. Start validates authority, not old verdicts.
+   Use an unused `--rerun-marker` and fresh `--rerun-stage <dir>` for a new run.
+   Reuse its exact paths and base; never hand-author the marker JSON.
 2. **Rediscover and reconcile product intent.** Run each supported repository-local
    static discovery and catalog inventory. Reinspect current
    navigation, direct routes, assistant starts, workflows, tests, and product

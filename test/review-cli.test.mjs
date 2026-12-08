@@ -23,7 +23,7 @@ import {
   parseUiPatternCandidate, parseUiPatternReview,
   prepareUiPatternReviewDraft, serializeUiPatternArtifact,
 } from '../lib/ui-patterns.mjs';
-import { ownerTargets, runFor } from './contract-helpers.mjs';
+import { measurement, ownerTargets, policy as observationPolicy, REQUIREMENT, runFor } from './contract-helpers.mjs';
 import { parseYamlSubset } from '../lib/yaml.mjs';
 import { CATALOG, capture, config, tempRepo } from './helpers.mjs';
 import { context, draft, freshReview, listFiles, prepared, reviewRepo } from './review-helpers.mjs';
@@ -767,18 +767,114 @@ test('staged rerun rejects bypasses, partial outputs, substitutes and owner chan
   await refused('rerun-complete', /byte-exact starting authority/);
   assert.equal(JSON.parse(read(review)).revision, 2);
   const latest = read(review);
-  await refused('rerun-start', /already contains.*select a fresh stage/);
-  const newStage = ['--rerun-stage', 'ux-guard/next-rerun'];
+  const newMarkerPath = 'ux-guard/next-rerun.json';
+  await refused('rerun-start', /already contains.*select a fresh stage/,
+    ['--rerun-stage', stage, '--rerun-marker', newMarkerPath]);
+  const newStage = ['--rerun-stage', 'ux-guard/next-rerun', '--rerun-marker', newMarkerPath];
   const newStart = await cli('rerun-start', newStage);
   assert.equal(newStart.code, 0, newStart.err);
   assert.equal(JSON.parse(newStart.out).marker.started.savedReview.revision, 2);
-  const newMarker = read(marker);
+  const newMarker = read(newMarkerPath);
   write(review, before);
-  const rollback = await cli('rerun-start', ['--rerun-stage', 'ux-guard/rollback']);
+  const rollback = await cli('rerun-start', ['--rerun-stage', 'ux-guard/rollback', '--rerun-marker', newMarkerPath]);
   assert.equal(rollback.code, 2);
   assert.match(rollback.err, /rolled-back saved review revision/);
-  assert.equal(read(marker), newMarker);
+  assert.equal(read(marker), initial);
+  assert.equal(read(newMarkerPath), newMarker);
   write(review, latest);
+});
+
+test('a stale finding permits a fresh handoff and marker but cannot be audited or completed', async (t) => {
+  const policy = observationPolicy();
+  const reportPath = 'test-results/journeys.json';
+  const report = createJourneyReport([measurement('standard', { finding: true })], {
+    catalog: ['create-record'], policy, run: runFor(policy, ['successful']),
+  });
+  assert.deepEqual(report.findings.map(({ ruleId }) => ruleId), ['create-record.required-inputs']);
+  const root = reviewRepo({
+    withConfig: false,
+    catalog: `${CATALOG}    requirements:\n      - "${REQUIREMENT}"\n`,
+    git: true,
+    extra: {
+      '.uxguard.json': config({ journeys: { policy: 'ux/journey-policy.json', report: reportPath } }),
+      'ux/journey-policy.json': policy,
+      'ux/patterns-baseline.json': { version: 1, controlValues: {},
+        debt: Object.fromEntries(['inline-style', 'hard-coded-color', 'px-literal',
+          'raw-button', 'icon-library'].map((key) => [key, {}])) },
+      [reportPath]: report,
+    },
+  });
+  const ctx = prepared(root);
+  saveReview(ctx, freshReview(ctx));
+  const { candidate, review, preview, draft: draftPath } = DEFAULT_REVIEW_PATHS;
+  const oldMarker = reviewRerunMarkerPath(review);
+  const freshMarker = 'ux-guard/revision-2.audit-rerun.json';
+  const oldStage = 'ux-guard/older';
+  const newStage = 'ux-guard/newer';
+  const selection = ['--base', 'HEAD', '--candidate', candidate, '--review', review, '--preview', preview];
+  const cli = (sub, ...options) => run(['--root', root, 'review', sub, ...selection, '--format', 'json', ...options]);
+  const read = path => readFileSync(join(root, path), 'utf8');
+  const started = await cli('rerun-start', '--rerun-stage', oldStage);
+  assert.equal(started.code, 0, started.err);
+  const oldBytes = read(oldMarker);
+  saveReview(ctx, { ...ctx.review,
+    existing: { 'create-record': { action: 'revise', fields: { requirements: ['Explain which workspace details apply.'] } } },
+  });
+  const savedBytes = read(review);
+  const previewBytes = read(preview);
+
+  const output = capture();
+  let serve;
+  const address = new Promise((resolve, reject) => {
+    const write = output.io.out.write;
+    output.io.out.write = (text) => {
+      write(text);
+      const link = /Open (http:\/\/127\.0\.0\.1:\d+)\/#token=([a-f0-9]{64})/.exec(output.out);
+      if (link) resolve(link);
+    };
+    serve = main(['--root', root, 'review', ...selection, '--no-open'], output.io);
+    serve.then(code => reject(new Error(`Review exited ${code}: ${output.err}`)), reject);
+  });
+  const [, origin, token] = await address;
+  const get = path => fetch(`${origin}${path}`, { headers: { 'x-ux-guard-token': token } });
+  t.after(async () => {
+    await fetch(`${origin}/api/close`, { method: 'POST',
+      headers: { 'x-ux-guard-token': token, 'content-type': 'application/json' }, body: '{}' });
+    await serve;
+  });
+  const state = await (await get('/api/state')).json();
+  assert.equal(state.rerunHandoff.context.savedReview.revision, 2);
+  assert.equal(state.rerunHandoff.context.savedReview.sha256, sha256(savedBytes));
+  assert.match(state.auditRefresh.reason, /selected in-progress rerun belongs to saved revision 1/);
+  assert.equal(state.rerunHandoffError, null);
+  const refusedAudit = await get('/api/audit');
+  const auditReply = await refusedAudit.json();
+  assert.equal(refusedAudit.status, 400, JSON.stringify(auditReply.audit?.assessment?.evidence ?? auditReply.error));
+  assert.match(auditReply.error, /required-inputs does not match an owner requirement/);
+  const refusedStart = await cli('rerun-start', '--rerun-stage', newStage);
+  assert.equal(refusedStart.code, 2);
+  assert.match(refusedStart.err, /fresh --rerun-marker and --rerun-stage/);
+
+  const fresh = ['--rerun-marker', freshMarker, '--rerun-stage', newStage];
+  const start = await cli('rerun-start', ...fresh);
+  assert.equal(start.code, 0, start.err);
+  const markerBytes = read(freshMarker);
+  const refresh = await cli('refresh', ...fresh, '--draft', draftPath);
+  assert.equal(refresh.code, 0, refresh.err);
+  const complete = await cli('rerun-complete', ...fresh);
+  assert.equal(complete.code, 2);
+  assert.match(complete.err, /required-inputs does not match an owner requirement/);
+  assert.deepEqual([read(oldMarker), read(freshMarker), read(review), read(preview)],
+    [oldBytes, markerBytes, savedBytes, previewBytes]);
+
+  writeFileSync(join(root, preview), `${previewBytes}# inconsistent preview\n`);
+  const invalid = await (await get('/api/state')).json();
+  assert.equal(invalid.rerunHandoff, null);
+  assert.match(invalid.rerunHandoffError, /does not exactly match the saved review/);
+  const invalidStart = await cli('rerun-start', '--rerun-marker', 'ux-guard/no-write.json', '--rerun-stage', 'ux-guard/invalid');
+  assert.equal(invalidStart.code, 2);
+  assert.match(invalidStart.err, /does not exactly match the saved review/);
+  assert.ok(!listFiles(root).includes('ux-guard/no-write.json'));
 });
 
 test('review audit separates local outcomes, score readiness, trust, and incompatible journey evidence', async () => {

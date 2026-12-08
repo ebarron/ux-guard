@@ -50,7 +50,7 @@ import {
   loadUiPatternReviewContext,
 } from '../lib/ui-pattern-store.mjs';
 import { capture } from './helpers.mjs';
-import { reviewAuditFixture } from './review-audit-helpers.mjs';
+import { reviewAuditFixture, reviewRerunAuthorityFixture } from './review-audit-helpers.mjs';
 import { freshReview, listFiles, prepared, reviewRepo } from './review-helpers.mjs';
 
 function call(server, { method = 'GET', path = '/', headers = {}, body } = {}) {
@@ -581,7 +581,8 @@ test('the review API preserves undecided drafts and rejects stale incomplete app
 test('evaluate never writes files and save writes only the review and its preview', async (t) => {
   const ctx = prepared(reviewRepo());
   const server = await startReviewServer(ctx, {
-    audit: () => reviewAuditFixture(ctx),
+    rerunAuthority: reviewRerunAuthorityFixture,
+    audit: () => assert.fail('an unstarted rerun does not evaluate evidence on Save or GET state'),
   });
   t.after(() => server.close());
   const before = listFiles(ctx.root);
@@ -624,8 +625,8 @@ test('evaluate never writes files and save writes only the review and its previe
 
   const failedCtx = prepared(reviewRepo());
   const failedServer = await startReviewServer(failedCtx, {
-    audit: () => {
-      throw new Error('collector metadata unavailable');
+    rerunAuthority: () => {
+      throw new Error('trusted revision does not resolve');
     },
   });
   t.after(() => failedServer.close());
@@ -643,7 +644,7 @@ test('evaluate never writes files and save writes only the review and its previe
   assert.equal(savedWithoutHandoff.json.rerunHandoff, null);
   assert.match(
     savedWithoutHandoff.json.rerunHandoffError,
-    /review was saved.*collector metadata unavailable/i,
+    /review was saved.*trusted revision does not resolve/i,
   );
 });
 
@@ -670,6 +671,7 @@ test('the Audit API renders one saved JSON result as Markdown without repository
   const before = listFiles(ctx.root);
   const server = await startReviewServer(ctx, {
     audit: () => reviewAuditFixture(ctx),
+    rerunAuthority: reviewRerunAuthorityFixture,
     rerunMarkerPath: markerPath,
   });
   t.after(() => server.close());
@@ -740,7 +742,7 @@ test('the Audit API renders one saved JSON result as Markdown without repository
     changeEnforcement: false,
   });
   assert.equal(
-    createAuditRerunHandoff(ctx.root, response.json.audit).prompt,
+    createAuditRerunHandoff(ctx.root, reviewRerunAuthorityFixture(ctx)).prompt,
     response.json.rerunHandoff.prompt,
     'the same saved audit deterministically produces the same handoff prompt',
   );

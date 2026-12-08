@@ -448,6 +448,11 @@ token or private URL. The Agent Skill re-reads those files and rejects a stale
 revision, hash, preview relationship, or trusted-base resolution. Copy a fresh
 prompt after any saved-review change.
 
+The handoff and `rerun-start` validate the saved authority and trusted base
+without requiring old evidence to pass the audit again. A failed verdict
+does not make the saved approval unavailable. It still cannot be used for
+scoring or completion.
+
 The rest of the prompt directs the skill to rediscover current repository
 commands and product-owned evidence collectors rather than embedding stale
 collector commands or evidence paths. New surfaces and workflows stay
@@ -484,8 +489,10 @@ rejected. For the app audit to follow this run, include the same stage and
 selection in the app launch.
 
 The default marker path is derived from the exact review path:
-`<review-name>.audit-rerun.json`; `--rerun-marker <path>` may select another
-repository-local generated path. Its canonical schema binds the starting and
+`<review-name>.audit-rerun.json`. Start never replaces an existing run. To
+start a different run, select an unused repository-local `--rerun-marker`
+and a fresh stage; only an exact in-progress retry reuses its marker and
+stage. The canonical schema binds the starting and
 completed saved-review path, revision, owner-intent digest, and SHA-256, plus
 candidate, preview, trusted-base, journey/interface evidence, reviewed
 UI-pattern, visual, and canonical-audit identities. A new save, changed hash,

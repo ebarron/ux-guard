@@ -1,6 +1,18 @@
 import { createInterfaceAudit } from '../lib/interfaces.mjs';
 import { reviewAuditHash } from '../lib/review-audit.mjs';
+import { reviewOwnerIntentHash } from '../lib/review-rerun.mjs';
 import { UX_GUARD_TOOL_VERSION } from '../lib/run-contract.mjs';
+
+export function reviewRerunAuthorityFixture(context) {
+  const { provenance } = reviewAuditFixture(context);
+  return {
+    savedReview: { path: provenance.review.path, revision: provenance.review.revision,
+      sha256: provenance.review.sha256, ownerIntentHash: reviewOwnerIntentHash(context.review) },
+    candidate: { path: provenance.candidate.path, sha256: provenance.candidate.sha256 },
+    inactivePreview: { path: provenance.preview.path, sha256: provenance.preview.sha256 },
+    trustedBase: provenance.trustedBase,
+  };
+}
 
 export function reviewAuditFixture(context) {
   const interfaces = createInterfaceAudit({
