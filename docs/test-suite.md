@@ -1,6 +1,6 @@
 # Test suite catalog
 
-ux-guard has exactly 344 generic tests. This catalog was built from the test
+ux-guard has exactly 346 generic tests. This catalog was built from the test
 names discovered by Node's test runner, not from a feature checklist. Run
 `npm test` to execute them and `npm run check:test-catalog` to verify that this
 page still matches the test files and names.
@@ -164,7 +164,7 @@ application.
 - `visual capture rejects an unreviewed browser version` — Proves browser identity must match the reviewed visual profile.
 - `visual capture requires every reviewed mask to match` — Proves visual masks are valid only when every reviewed selector resolves.
 
-## `test/proof-retirement.test.mjs` (7 tests)
+## `test/proof-retirement.test.mjs` (8 tests)
 
 - `advisory evidence reports explicit exclusions without verifying or changing saved approval` — Separates a receipt-bound evidence gap from strict approval and refuses missing, stale, insufficient, or changed-scope evidence.
 - `verified stale passive proof is retired without changing current proof or saved decisions` — Proves uniquely covered occluded evidence is retained as context, while saving an approval preserves the old snapshot and records a receipt.
@@ -172,6 +172,7 @@ application.
 - `historical exceptions, scoped approvals, and unavailable archive proof fail closed` — Proves unavailable provenance and explicit family or observation scope prevent automatic retirement.
 - `retirement receipts survive another refresh but do not grant approval or count as proof` — Proves receipts are deduplicated, retain provenance, and never replace archive and current proof validation.
 - `changed candidate revalidates replacement without rewriting receipt or granting approval` — Preserves snapshots, decisions, and the historical receipt while verifying a new binding, and rejects altered historical capture hashes.
+- `cross-policy retirement requires unchanged proof scope and both byte-bound reports` — Revalidates a same-scope retirement across an unrelated policy edit and rejects changed use-case policy, corrupted archives and incompatible historical schemas without accepting the archive as a current report.
 - `staged refresh fails closed on missing archives and concurrent owner changes` — Rejects missing historical provenance and detects a newer owner save before producing a usable bundle.
 
 ## `test/quiet-button-review.test.mjs` (3 tests)
@@ -224,7 +225,7 @@ application.
 - `review source fingerprint is deterministic and changes with UI or model source` — Proves the source manifest is stable for unchanged files and changes for either review assets or model modules.
 - `served review build separates deterministic source identity from process identity` — Proves restarts retain source identity while exposing a distinct process ID and start time.
 
-## `test/review-cli.test.mjs` (22 tests)
+## `test/review-cli.test.mjs` (23 tests)
 
 - `review without a candidate explains what is missing, offers the agent prompt, and writes nothing` — Proves the default command explains the missing assessment, prints the copyable agent prompt in text and JSON, and leaves the repository untouched.
 - `an explicit candidate path that does not exist is an input error with guidance` — Proves a named but missing candidate fails with exit 2 and a next step instead of falling back silently.
@@ -239,6 +240,7 @@ application.
 - `review rerun commands own the validated in-progress and completion marker lifecycle` — Proves the package, not an agent-authored JSON file, writes the advisory marker, preserves review/preview bytes, and derives completed-with-gaps from the exact current audit.
 - `rerun stages a changed assessment and completes over the byte-exact owner review` — Proves refresh and completion use separately generated assessment files, preserve frozen owner bytes, and repeat without mutation.
 - `rerun audit and completion revalidate the explicit pattern archive and original saved review` — Proves the prior candidate must match byte-for-byte, the selected owner revision cannot be substituted, and missing journey context still prevents completion.
+- `staged rerun verifies distinct historical and current pattern policies without replacing the saved review` — Checks staged carry-forward and completion with independent policy bindings, rejects policy swaps, manifest changes and a report linked to the wrong policy, and preserves both the saved review and staged outputs.
 - `staged rerun rejects bypasses, partial outputs, substitutes and owner changes` — Proves stage and marker ties fail closed on missing receipts, modified outputs, rehashed substitutions, same-intent byte edits, and real later saves.
 - `a stale finding permits a fresh handoff and marker but cannot be audited or completed` — Proves stale requirement bindings cannot suppress Copy or a fresh start, existing runs remain untouched, and audit and completion still reject those findings; a mismatched preview blocks the handoff and start.
 - `review audit separates local outcomes, score readiness, trust, and incompatible journey evidence` — Proves successful and failed local execution remain explicit audit outcomes, target readiness and provenance stay independent, and unrelated old-version journey evidence remains incompatible and fail-closed for enforcement.

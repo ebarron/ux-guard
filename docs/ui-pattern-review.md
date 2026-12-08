@@ -264,14 +264,24 @@ candidates still rebuild under their original proof rules.
 
 For a collector with fixed output paths, set `--ui-pattern-prior-pack-root
 <repo-relative-dir>` with an explicit `--ui-pattern-manifest` and
-`--ui-pattern-output-dir`. Before collection, preserve the current selected
-candidate, its manifest, images, DOM snapshots and bound report in that
-directory at their original repository-relative paths. The refresh reads this
-prior pack separately and checks its exact candidate bytes and evidence
-hashes. It verifies the new pack in the workspace at its original logical
-paths. Neither pack is rewritten. This archive is not the (possibly older)
-`--ui-pattern-history-root` used to verify retirement receipts, and it does
-not permit new or changed observations to inherit approval.
+`--ui-pattern-output-dir`. Before collection, preserve the currently selected
+candidate, its manifest, images, DOM snapshots, bound report, exact journey
+policy and any source files required by bound references in that directory at
+their original repository-relative paths. The refresh checks the archived
+policy bytes against the saved manifest and its parsed policy against the
+archived report. It checks the new pack against the workspace policy; audit and
+completion also require the selected trusted policy to match. The two policies
+may differ. Neither pack is rewritten. This archive is not the (possibly
+older) `--ui-pattern-history-root` used to verify retirement receipts, and
+independently valid policies do not permit changed observations to inherit
+approval or waive the stricter continuity checks below.
+
+For an existing retirement receipt across a policy change, also preserve the
+receipt archive's own bound report and exact policy. Its use-case journey
+definitions, coverage, and observation rules must be identical to the new
+policy for the proof's use case. The saved receipt and its old and new captures
+still undergo the existing proof checks. A compatible legacy report can be
+read here as archive evidence, not used as current audit or scoring input.
 
 When both packs prove a passive element's unchanged local accessibility
 relationship, the refresh can reconcile a regenerated ID for the same
@@ -290,8 +300,9 @@ To revalidate such a bundle, supply `--ui-pattern-bundle <dir>`,
 `--ui-pattern-prior-pack-root <dir>` and the original
 `--ui-pattern-review <path>` together to `review audit` and
 `review rerun-complete`. The CLI reconstructs the staged review from that
-exact saved authority and checks both packs again. A proof printed by a
-previous command is not an input and cannot substitute for either pack.
+exact saved authority, including its bound candidate path, and checks both
+packs again. A proof printed by a previous command is not an input and cannot
+substitute for either pack.
 
 Legacy in-place refresh and `--ui-pattern-review-output <path>` keep their
 original behavior for reviews without retirement receipts. The legacy shadow

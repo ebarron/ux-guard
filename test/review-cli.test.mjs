@@ -17,7 +17,7 @@ import { reviewAuditHash } from '../lib/review-audit.mjs';
 import { REVIEW_AGENT_PROMPTS } from '../lib/review-command.mjs';
 import { reviewRerunMarkerPath } from '../lib/review-rerun.mjs';
 import { DEFAULT_REVIEW_PATHS, evaluateReview, saveReview, stageAuthoredDefinition } from '../lib/review-store.mjs';
-import { sha256 } from '../lib/run-contract.mjs';
+import { policyDigest, sha256 } from '../lib/run-contract.mjs';
 import {
   createUiPatternCandidate, createUiPatternVisualManifest, emptyUiPatternReview,
   parseUiPatternCandidate, parseUiPatternReview,
@@ -717,6 +717,134 @@ test('rerun audit and completion revalidate the explicit pattern archive and ori
   assert.match(done.err, /dependent artifacts were not rebuilt with journey context coverage/);
   assert.equal(read(marker), initial);
   assert.equal(read(selected), saved);
+});
+
+test('staged rerun verifies distinct historical and current pattern policies without replacing the saved review', async () => {
+  const priorPolicy = observationPolicy();
+  const currentPolicy = observationPolicy(['standard'], { rules: [] });
+  const policyPath = 'ux/journey-policy.json';
+  const reportPath = 'test-results/journeys.json';
+  const manifestPath = 'ux-guard/evidence/ui-patterns/manifest.json';
+  const defaults = 'ux-guard/ui-pattern-candidate.json';
+  const selectedCandidate = 'ux-guard/owner-bundle/ui-pattern-candidate.json';
+  const selectedReview = 'ux-guard/owner-bundle/ui-pattern-review.json';
+  const archive = 'ux-guard/prior-pack';
+  const bundle = 'ux-guard/current-pack';
+  const oldReport = createJourneyReport([measurement()], {
+    catalog: ['create-record'], policy: priorPolicy, run: runFor(priorPolicy, ['successful']),
+  });
+  const currentReport = createJourneyReport([measurement()], {
+    catalog: ['create-record'], policy: currentPolicy, run: runFor(currentPolicy, ['successful']),
+  });
+  const root = reviewRepo({
+    withConfig: false,
+    catalog: `${CATALOG}    requirements:\n      - "${REQUIREMENT}"\n`,
+    git: true,
+    extra: {
+      '.uxguard.json': config({ journeys: { policy: policyPath, report: reportPath } }),
+      [policyPath]: currentPolicy,
+      'src/Action.tsx': 'export const Action = () => <button>Continue</button>;\n',
+      'ux/patterns-baseline.json': { version: 1, controlValues: {},
+        debt: Object.fromEntries(['inline-style', 'hard-coded-color', 'px-literal',
+          'raw-button', 'icon-library'].map((key) => [key, {}])) },
+    },
+  });
+  const ctx = prepared(root);
+  saveReview(ctx, freshReview(ctx));
+  const read = path => readFileSync(join(root, path), 'utf8');
+  const put = (path, text) => {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), text);
+  };
+  const patterns = (...args) => run(['--root', root, 'patterns', ...args]);
+  const review = (sub, ...args) => run(['--root', root, 'review', sub, '--base', 'HEAD', '--format', 'json', ...args]);
+  const text = object => `${JSON.stringify(object, null, 2)}\n`;
+  const manifest = (policyText, reportText, reportPolicy, bindings = {}) =>
+    serializeUiPatternArtifact(createUiPatternVisualManifest({
+      source: {
+        producer: 'fixture', journeyPolicySha256: `sha256:${sha256(policyText)}`,
+        journeyReport: { path: reportPath, sha256: `sha256:${sha256(reportText)}`, policyDigest: policyDigest(reportPolicy) },
+        ...bindings,
+      },
+      patterns: [],
+      journeyCoverage: { version: 1, journeys: [{
+        useCaseId: 'create-record', journeyId: 'standard', variantId: 'standard',
+        status: 'observed-empty', checkpointCount: 0, observationCount: 0,
+      }], atomicCheckpoints: [] },
+    }));
+
+  assert.notEqual(policyDigest(priorPolicy), policyDigest(currentPolicy));
+  assert.equal((await patterns('prepare-review')).code, 0);
+  const newPolicyBytes = read(policyPath);
+  const oldPolicyBytes = text(priorPolicy);
+  const oldReportBytes = text(oldReport);
+  put(policyPath, oldPolicyBytes);
+  put(reportPath, oldReportBytes);
+  put(manifestPath, manifest(oldPolicyBytes, oldReportBytes, priorPolicy));
+  const attached = await patterns('attach-visuals');
+  assert.equal(attached.code, 0, attached.err);
+  const old = parseUiPatternCandidate(read(defaults));
+  const id = old.patterns.find(({ matcher }) => matcher.kind === 'debt-rule').id;
+  const decision = { status: 'tolerated-debt', rationale: 'Previously accepted debt.', allowedContexts: [] };
+  const selected = prepareUiPatternReviewDraft({
+    ...emptyUiPatternReview(selectedCandidate, old.canonicalHash), revision: 4, decisions: { [id]: decision },
+  }, old);
+  put(selectedCandidate, read(defaults));
+  put(selectedReview, serializeUiPatternArtifact(selected));
+  for (const path of [selectedCandidate, selectedReview, manifestPath, policyPath, reportPath]) {
+    put(`${archive}/${path}`, read(path));
+  }
+  const protectedPaths = [selectedCandidate, selectedReview, ...[selectedCandidate, selectedReview, manifestPath, policyPath, reportPath]
+    .map(path => `${archive}/${path}`)];
+  const frozen = protectedPaths.map(read);
+  put(policyPath, newPolicyBytes);
+  const newReportBytes = text(currentReport);
+  put(reportPath, newReportBytes);
+  const binding = { candidateCanonicalHash: old.canonicalHash, candidateSha256: `sha256:${sha256(read(selectedCandidate))}` };
+  const newManifest = manifest(newPolicyBytes, newReportBytes, currentPolicy, binding);
+  put(manifestPath, newManifest);
+  const refresh = (path = bundle) => patterns('attach-visuals', '--ui-pattern-review', selectedReview,
+    '--ui-pattern-prior-pack-root', archive, '--ui-pattern-output-dir', path, '--ui-pattern-manifest', manifestPath);
+  const first = await refresh();
+  assert.equal(first.code, 0, first.err);
+  assert.deepEqual(await refresh(), first);
+  const paths = JSON.parse(first.out).paths;
+  assert.deepEqual(parseUiPatternReview(read(paths.review), parseUiPatternCandidate(read(paths.candidate))).decisions, { [id]: decision });
+  const outputs = Object.values(paths).map(read);
+  const marker = reviewRerunMarkerPath(DEFAULT_REVIEW_PATHS.review);
+  assert.equal((await review('rerun-start')).code, 0);
+  const started = read(marker);
+  const flags = ['--ui-pattern-bundle', bundle, '--ui-pattern-review', selectedReview,
+    '--ui-pattern-prior-pack-root', archive];
+  const audit = await review('audit', ...flags);
+  assert.equal(audit.code, 0, audit.err);
+  for (const [path, invalid, error] of [
+    [`${archive}/${policyPath}`, newPolicyBytes, /Archived UI-pattern manifest.*exact journey policy bytes/],
+    [`${archive}/${manifestPath}`, `${read(`${archive}/${manifestPath}`)}\n`, /does not match the candidate binding/],
+    [policyPath, oldPolicyBytes, /Staged UI-pattern manifest.*exact journey policy bytes/],
+    [manifestPath, `${newManifest}\n`, /does not match the candidate binding/],
+  ]) {
+    const saved = read(path);
+    put(path, invalid);
+    const rejected = await review('rerun-complete', ...flags);
+    assert.equal(rejected.code, 2, rejected.err);
+    assert.match(rejected.err, error);
+    assert.equal(read(marker), started);
+    put(path, saved);
+  }
+  put(reportPath, oldReportBytes);
+  put(manifestPath, manifest(newPolicyBytes, oldReportBytes, priorPolicy, binding));
+  const falseBinding = await refresh('ux-guard/invalid');
+  assert.equal(falseBinding.code, 2, falseBinding.err);
+  assert.match(falseBinding.err, /journey report does not match the bound journey policy/);
+  assert.ok(!listFiles(root).some(path => path.startsWith('ux-guard/invalid/')));
+  put(reportPath, newReportBytes);
+  put(manifestPath, newManifest);
+  assert.deepEqual(protectedPaths.map(read), frozen);
+  assert.deepEqual(Object.values(paths).map(read), outputs);
+  const completed = await review('rerun-complete', ...flags);
+  assert.equal(completed.code, 0, completed.err);
+  assert.equal(JSON.parse(completed.out).marker.status, 'completed-with-gaps');
 });
 
 test('staged rerun rejects bypasses, partial outputs, substitutes and owner changes', async () => {

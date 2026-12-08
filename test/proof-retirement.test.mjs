@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -25,14 +26,18 @@ import {
 } from '../lib/ui-pattern-store.mjs';
 import { assessUiPatternEvidenceDraft, loadUiPatternEvidenceDispositions, writeUiPatternEvidenceReceipt } from '../lib/ui-pattern-evidence-draft.mjs';
 import { createAdvisoryPatternArtifacts } from '../lib/ui-pattern-advisory.mjs';
+import { createJourneyPolicy } from '../lib/journey-policy.mjs';
+import { createJourneyRecorder, createJourneyReport, parseJourneyReport } from '../lib/journeys.mjs';
+import { policyDigest, sha256 } from '../lib/run-contract.mjs';
 import { semanticPatternId } from '../lib/semantic-ui-patterns.mjs';
+import { definition, runFor } from './contract-helpers.mjs';
 import { tempRepo } from './helpers.mjs';
 
 const heading = semanticPatternId('heading-hierarchy');
 const accepted = { disposition: 'correct', rationale: null };
 const rect = { x: 4, y: 5, width: 40, height: 24 };
 
-function fixture(editCurrent = (assets) => assets, editOldReview = () => {}, refreshSource = {}) {
+function fixture(editCurrent = (assets) => assets, editOldReview = () => {}, refreshSource = {}, packs) {
   const build = (from) => createUiPatternCandidate({
     scan: {
       files: ['src/Example.tsx'],
@@ -100,13 +105,24 @@ function fixture(editCurrent = (assets) => assets, editOldReview = () => {}, ref
       },
     };
   };
-  const attach = (candidate, assets, digest) => applyUiPatternVisualManifest(
-    candidate,
-    createUiPatternVisualManifest({ source: {}, patterns: [{
-      patternId: variant.id, status: 'available', reason: null, contextReason: null, assets,
-    }] }),
-    { path: 'evidence/patterns.json', sha256: `sha256:${digest.repeat(64)}` },
-  );
+  const attach = (candidate, assets, digest) => {
+    const pack = packs?.[digest === '1' ? 'prior' : 'current'];
+    const dom = '<main><h3>Results</h3></main>';
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l3sAAAAASUVORK5CYII=', 'base64');
+    const path = 'evidence/patterns.json';
+    const manifest = createUiPatternVisualManifest({ source: pack?.source ?? {}, patterns: [{
+      patternId: variant.id, status: 'available', reason: null, contextReason: null,
+      assets: pack ? assets.map((asset) => {
+        pack.files[asset.path] = png;
+        pack.files[asset.source.domRef.path] = dom;
+        return { ...asset, sha256: `sha256:${createHash('sha256').update(png).digest('hex')}`,
+          source: { ...asset.source, domRef: { ...asset.source.domRef, sha256: sha256(dom) } } };
+      }) : assets,
+    }] });
+    const text = serializeUiPatternArtifact(manifest);
+    if (pack) pack.files[path] = text;
+    return applyUiPatternVisualManifest(candidate, manifest, { path, sha256: `sha256:${pack ? sha256(text) : digest.repeat(64)}` });
+  };
   const previous = attach(seed, [createAsset('before', '1', false), createAsset('after', '2', false)], '1');
   const current = attach(build(previous.canonicalHash),
     editCurrent([createAsset('before', '1', true), createAsset('after', '2', true)]), '2');
@@ -289,6 +305,71 @@ test('changed candidate revalidates replacement without rewriting receipt or gra
   const tampered = structuredClone(migrated);
   tampered.evidenceRetirementHistory[0].previous.imageSha256 = `sha256:${'0'.repeat(64)}`;
   assert.deepEqual(verify(prepareUiPatternReviewDraft(tampered, next)), []);
+});
+
+test('cross-policy retirement requires unchanged proof scope and both byte-bound reports', () => {
+  const policyPath = 'evidence/policy.json';
+  const reportPath = 'evidence/journeys.json';
+  const inspected = { ...definition('default'), useCaseId: 'inspect-results' };
+  const another = definition('another');
+  const policy = (changed, scopeChanged = false) => createJourneyPolicy([
+    scopeChanged ? { ...inspected, intent: { ...inspected.intent, summary: 'A new results flow.' } } : inspected,
+    changed ? { ...another, intent: { ...another.intent, summary: 'An unrelated new flow.' } } : another,
+  ]);
+  const pack = (policy, archived = false) => {
+    const recorder = createJourneyRecorder({ useCaseId: 'inspect-results', journeyId: 'default' });
+    recorder.beginStep('inspect');
+    recorder.endStep();
+    const report = createJourneyReport([recorder.finish({ status: 'successful' })], {
+      catalog: ['inspect-results', 'create-record'], policy, run: runFor(policy, ['successful']),
+    });
+    if (archived) {
+      report.run.tool.version = '0.9.3';
+      assert.throws(() => parseJourneyReport(JSON.stringify(report)), /tool is not this ux-guard version/);
+      const wrongSchema = structuredClone(report);
+      wrongSchema.run.tool.schemas.policy++;
+      assert.throws(() => parseJourneyReport(JSON.stringify(wrongSchema), { archivedJourneyReport: true }),
+        /incompatible schemas/);
+    }
+    const files = { [policyPath]: `${JSON.stringify(policy)}\n`, [reportPath]: `${JSON.stringify(report)}\n` };
+    return { files, source: {
+      contextCollector: 'fixture', producer: 'fixture',
+      journeyPolicySha256: `sha256:${sha256(files[policyPath])}`,
+      journeyReport: { path: reportPath, sha256: `sha256:${sha256(files[reportPath])}`, policyDigest: policyDigest(policy) },
+    } };
+  };
+  const check = (scopeChanged) => {
+    const packs = { prior: pack(policy(false), true), current: pack(policy(true, scopeChanged)) };
+    const { previous, current, prior, review, derive } = fixture(undefined, undefined, {}, packs);
+    const saved = finalizeUiPatternReview(review, current, derive());
+    const paths = DEFAULT_UI_PATTERN_PATHS;
+    const root = tempRepo({
+      ...packs.current.files, [paths.candidate]: serializeUiPatternArtifact(current), [paths.review]: serializeUiPatternArtifact(saved),
+    });
+    const historyRoot = tempRepo({
+      ...packs.prior.files, [paths.candidate]: serializeUiPatternArtifact(previous), [paths.review]: serializeUiPatternArtifact(prior),
+    });
+    for (const [dir, pack] of [[root, packs.current], [historyRoot, packs.prior]]) {
+      for (const [path, bytes] of Object.entries(pack.files)) {
+        if (Buffer.isBuffer(bytes)) writeFileSync(join(dir, path), bytes);
+      }
+    }
+    const context = loadUiPatternReviewContext(root, paths, { historyRoot, requireSaved: true, verifyHistory: false });
+    const verify = () => verifyUiPatternRefreshApprovals({ ...context, retirementPolicyPath: policyPath });
+    if (scopeChanged) {
+      assert.throws(verify, /capture journey or use-case policy changed/);
+    } else {
+      assert.equal(verify().length, 1);
+      assert.deepEqual(context.review.evidenceRetirementHistory, saved.evidenceRetirementHistory);
+      writeFileSync(join(historyRoot, policyPath), packs.current.files[policyPath]);
+      assert.throws(verify, /Archived retirement manifest.*exact journey policy bytes/);
+      writeFileSync(join(historyRoot, policyPath), packs.prior.files[policyPath]);
+      writeFileSync(join(historyRoot, reportPath), packs.current.files[reportPath]);
+      assert.throws(verify, /journey report does not match its manifest/);
+    }
+  };
+  check(false);
+  check(true);
 });
 
 test('staged refresh fails closed on missing archives and concurrent owner changes', () => {
