@@ -338,8 +338,20 @@ engine or a general audit dashboard, and recommended exits remain advisory.
 
 ## Review use cases
 
-The use-case catalog says which user workflows matter. To build or extend it,
-ask your agent:
+The use-case catalog says which user workflows matter. To define new product
+intent with Claude or Cursor, ask the bundled `ux-guard` Agent Skill:
+
+> Help me author a ux-guard use case. Interview me about the persona, the
+> customer outcome and how to recognize it, and the user journey. Stage it for
+> review without approving it.
+
+An outcome is what gets better for the customer; a journey is how a person
+gets there; a persona tells us whose problem we're solving. The local review
+app can also author this directly. Once approved in a saved review, use
+`npx ux-guard review export --docx docs/use-cases.docx` to share a Word
+document without activating the catalog.
+
+To discover use cases from an existing implementation, ask your agent:
 
 > Help me discover and review the important use cases in this repository.
 > Populate every required definition field that repository evidence supports.

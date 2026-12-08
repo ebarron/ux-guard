@@ -103,6 +103,9 @@ test('ux-guard skill preserves approval, evidence, and production-UI guardrails'
   }
   assert.doesNotMatch(source, new RegExp(['--no', 'install'].join('-')));
   assert.doesNotMatch(source, /discover write-candidate/);
+  assert.match(normalized, /\*\*outcome\*\* is what gets better for the customer; a \*\*journey\*\* is how a person gets there; a \*\*persona\*\* tells us whose problem we're solving/);
+  assert.match(normalized, /`review stage-definition --draft <path>`.*owner approves in the app/);
+  assert.match(normalized, /narrative journey is product intent, not an executable test/);
   assert.match(
     source,
     /Show me where ux-guard scoring comes from and explain every score/,

@@ -35,6 +35,95 @@ Other prompts the bundled skill understands:
 > Help me resolve the remaining unmapped workflows and exclusions. Do not
 > approve or activate anything.
 
+## Author a use case
+
+Ask Claude or Cursor, with the bundled `ux-guard` Agent Skill:
+
+> Help me author a ux-guard use case from this PRD. Ask me about the persona,
+> the customer outcome and how to recognize it, and the user journey. Stage
+> the definition for review without approving it.
+
+An **outcome** is what gets better for the customer; a **journey** is how a
+person gets there; a **persona** tells us whose problem we're solving. The
+skill interviews the author one use case at a time, starting from a PRD,
+an existing stable ID, or a rough idea. It asks about gaps and important
+variants, shows the proposed wording, and leaves unconfirmed targets open.
+The local Review app also supports direct authoring without a model.
+
+Authoring uses `persona` for the primary actor in context, `goal` for what
+they set out to do, and `success` for the observable customer outcome.
+`narrativeJourneys` contains one or more scenarios, each with a `title`,
+ordered `steps` that begin with the trigger, and a `success` end state. Use
+one line per step. A blocked or recovery variant can have its own scenario;
+a different primary user or goal may need a separate use case. These are
+product intent, not executable journeys, entry points, evidence, or targets.
+The assessment's `outcomes` grouping is separate from the per-case `success`.
+
+The skill writes a repository-relative single-definition JSON file, for example
+`ux-guard/authoring/export-records.json`:
+
+```json
+{
+  "id": "export-records",
+  "title": "Export a filtered record list",
+  "persona": "An analyst who shares filtered data with a colleague.",
+  "goal": "Share the current list without manually copying rows.",
+  "success": "The analyst can share a file containing exactly the filtered records.",
+  "tier": "secondary",
+  "effect": "read",
+  "narrativeJourneys": [{
+    "title": "Export the filtered list",
+    "steps": [
+      "The analyst filters the record list for a handoff.",
+      "They request an export and open the downloaded file."
+    ],
+    "success": "The file contains the same rows as the filtered list."
+  }]
+}
+```
+
+`rationale` is optional. For a revision, use the existing ID and send only
+the fields to change. New entries need a title; other unknowns may remain
+absent when staging work in progress. An empty journey list is a draft, and
+approval requires at least one complete journey. Existing definitions with
+no journey field remain valid.
+
+If a review candidate already exists, use its exact candidate, review, and
+preview paths. If none exists, prepare the repository's existing assessment
+draft first. If there is no assessment draft either, put the authored use case
+in `proposals` in a new assessment draft (see [draft format](#draft-format)),
+using the real `source.catalog` and any known `source.navigation`. Run
+`review prepare` and open review; the proposal is already pending, so no
+staging command is needed. Omit unobserved subjects; configured navigation
+outside that assessment is still visible as unresolved. To revise an active
+case when no candidate exists, prepare an assessment of the existing
+implementation first, then stage against the active ID.
+
+```sh
+npx ux-guard review stage-definition --draft ux-guard/authoring/export-records.json
+npx ux-guard review
+```
+
+Staging saves a pending addition or revision via the same review store as
+the app. It does not replace prior decisions or conflicting draft edits.
+Reopen the review app to see the staged ID and explicitly approve it there.
+Once approved, narrative journeys travel into the catalog preview with the
+rest of the definition; activation remains separate.
+
+### Export to Word
+
+```sh
+npx ux-guard review export --docx docs/use-cases.docx
+npx ux-guard review export --docx docs/export-records.docx --use-case export-records
+```
+
+The `.docx` organizes the exact saved review preview into **Customer
+outcomes**, **Personas**, and **Critical user journeys**. It includes approved
+and already active definitions, not pending additions or revisions. The
+document identifies the saved review revision and marks legacy definitions
+that have no narrative journey. Export writes a new repository-relative file,
+never activates the catalog, and never overwrites an existing document.
+
 ## Workflow
 
 1. **Assess.** An agent or a person writes an assessment draft to
@@ -128,6 +217,8 @@ the candidate; neither command changes the saved use-case review.
 | `ux-guard review --format json` | Nothing; reports status without starting the app |
 | `ux-guard review prepare` | The candidate only, never overwriting |
 | `ux-guard review refresh` | The candidate, review reference, and inactive preview; saved owner decisions and revision are preserved |
+| `ux-guard review stage-definition --draft <path>` | The saved review and preview, staging the single definition as pending |
+| `ux-guard review export --docx <path>` | The new Word document only |
 | `ux-guard review audit --base <ref> --format json\|markdown` | Nothing; audits approved definitions in the exact saved inactive preview against trusted policy |
 | `ux-guard review activate` | The active catalog only, after every consistency check passes |
 
@@ -445,7 +536,9 @@ Fields:
   required definition field is not supported by evidence, omit that content
   and declare `"definitionStatus": "draft"`. Prepare and the parser infer the
   same status for older files without the field, but reject an explicit status
-  that contradicts completeness. `starts` is
+  that contradicts completeness. New Agent Skill proposals include
+  `narrativeJourneys`; an empty or partial list keeps the proposal a draft.
+  `starts` is
   an optional implementation binding whose entries are `{ "nav_id", "route" }`
   for navigation, `{ "entry": "route", "route" }` for a direct application
   route, or `{ "entry": "assistant", "prompt" }`. Direct routes are canonical

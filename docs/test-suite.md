@@ -1,6 +1,6 @@
 # Test suite catalog
 
-ux-guard has exactly 337 generic tests. This catalog was built from the test
+ux-guard has exactly 339 generic tests. This catalog was built from the test
 names discovered by Node's test runner, not from a feature checklist. Run
 `npm test` to execute them and `npm run check:test-catalog` to verify that this
 page still matches the test files and names.
@@ -223,12 +223,14 @@ application.
 - `review source fingerprint is deterministic and changes with UI or model source` — Proves the source manifest is stable for unchanged files and changes for either review assets or model modules.
 - `served review build separates deterministic source identity from process identity` — Proves restarts retain source identity while exposing a distinct process ID and start time.
 
-## `test/review-cli.test.mjs` (16 tests)
+## `test/review-cli.test.mjs` (18 tests)
 
 - `review without a candidate explains what is missing, offers the agent prompt, and writes nothing` — Proves the default command explains the missing assessment, prints the copyable agent prompt in text and JSON, and leaves the repository untouched.
 - `an explicit candidate path that does not exist is an input error with guidance` — Proves a named but missing candidate fails with exit 2 and a next step instead of falling back silently.
 - `review --format json reports status without starting the app or writing files` — Proves automation can read review progress and the activation command without a server or any write.
 - `review app selects the exact staged pattern candidate and owner file` — Proves staging does not fall back to default paths and refuses missing, misbound or conflicting explicit selections.
+- `review stage-definition saves only pending additions and stable-ID revisions` — Proves staging preserves saved decisions, refuses conflicting edits, and excludes draft intent from the catalog preview.
+- `review export renders approved persona outcome and journeys to Word without activating` — Proves Word export reads the exact saved preview, escapes document text, excludes pending intent, and leaves active policy unchanged.
 - `review audit assesses the exact saved preview against an explicit trusted base without writing` — Proves canonical JSON and deterministic Markdown keep active policy separate from approved definitions in the exact saved inactive preview, expose compact use-case/control groups and synchronized hashes, report readiness and guard advice, and leave review artifacts byte-for-byte unchanged.
 - `review rerun commands own the validated in-progress and completion marker lifecycle` — Proves the package, not an agent-authored JSON file, writes the advisory marker, preserves review/preview bytes, and derives completed-with-gaps from the exact current audit.
 - `rerun stages a changed assessment and completes over the byte-exact owner review` — Proves refresh and completion use separately generated assessment files, preserve frozen owner bytes, and repeat without mutation.

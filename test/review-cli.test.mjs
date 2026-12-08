@@ -123,6 +123,129 @@ test('review app selects the exact staged pattern candidate and owner file', asy
   assert.match(conflicting.err, /Select either --ui-pattern-bundle or --ui-pattern-review/);
 });
 
+const AUTHORED_PATH = 'ux-guard/authored.json';
+const AUTHORED_CASE = {
+  id: 'share-activity',
+  title: 'Share activity',
+  persona: "An operator handing off a team's work.",
+  goal: 'Share the summary for the next shift.',
+  success: 'The next shift can see the activity and outstanding work.',
+  tier: 'secondary',
+  effect: 'read',
+  narrativeJourneys: [{
+    title: 'Hand off to the next shift',
+    steps: ['The operator opens the activity summary.', `They share the team's "open" & <flagged> items.`],
+    success: 'The next shift sees the outstanding work.',
+  }],
+};
+
+test('review stage-definition saves only pending additions and stable-ID revisions', async () => {
+  const ctx = prepared(reviewRepo({ extra: { [AUTHORED_PATH]: AUTHORED_CASE } }));
+  const { root } = ctx;
+  const read = (path) => readFileSync(join(root, path), 'utf8');
+  const write = (value) => writeFileSync(join(root, AUTHORED_PATH), JSON.stringify(value));
+  const stage = () => run(['--root', root, 'review', 'stage-definition', '--draft', AUTHORED_PATH, '--format', 'json']);
+  const beforeCatalog = read(ctx.activeCatalog.path);
+  const beforeCandidate = read(ctx.candidatePath);
+  saveReview(ctx, { ...freshReview(ctx), proposals: { 'review-dashboard': { action: 'approve' } } });
+  const previewFile = join(root, ctx.previewPath);
+  const beforePreview = read(ctx.previewPath);
+  writeFileSync(previewFile, '# Not a generated preview\n');
+  assert.match((await stage()).err, /nothing was staged/);
+  assert.equal(context(root).review.revision, 1);
+  writeFileSync(previewFile, beforePreview);
+
+  const staged = await stage();
+  assert.equal(staged.code, 0, staged.err);
+  assert.deepEqual(JSON.parse(staged.out), {
+    id: 'share-activity', changed: true, revision: 2, missingFields: [], status: 'pending', review: ctx.reviewPath,
+  });
+  let saved = context(root).review;
+  assert.deepEqual(saved.added, [{ ...AUTHORED_CASE, decision: 'pending', origin: 'added' }]);
+  assert.deepEqual(saved.proposals, { 'review-dashboard': { action: 'approve' } });
+  assert.doesNotMatch(read(ctx.previewPath), /share-activity/);
+  assert.equal(JSON.parse((await stage()).out).changed, false);
+  writeFileSync(previewFile, `${beforePreview.split('\n')[0]}\n`);
+  assert.equal(JSON.parse((await stage()).out).revision, 2);
+  assert.equal(read(ctx.previewPath), beforePreview);
+
+  write({ ...AUTHORED_CASE, decision: 'approved' });
+  assert.match((await stage()).err, /decision is not a recognized field/);
+  write({ ...AUTHORED_CASE, title: 'Different draft title' });
+  assert.match((await stage()).err, /different pending title/);
+  write({ id: 'review-dashboard', success: 'Replace an approved outcome.' });
+  assert.match((await stage()).err, /has a saved decision/);
+  write({ id: 'create-record', success: 'A new pending outcome.', narrativeJourneys: AUTHORED_CASE.narrativeJourneys });
+  assert.equal((await stage()).code, 0);
+  const revisionContext = context(root);
+  saved = revisionContext.review;
+  assert.equal(saved.existing['create-record'].action, 'pending');
+  assert.doesNotMatch(read(ctx.previewPath), /new pending outcome|narrativeJourneys/);
+  assert.match(read(ctx.previewPath), /The record appears/);
+  const next = structuredClone(saved);
+  next.existing['create-record'].action = 'revise';
+  saveReview(revisionContext, next);
+  assert.match(read(ctx.previewPath), /new pending outcome/);
+  assert.match(read(ctx.previewPath), /narrativeJourneys/);
+  assert.equal(read(ctx.activeCatalog.path), beforeCatalog);
+  assert.equal(read(ctx.candidatePath), beforeCandidate);
+});
+
+function storedDocxParts(bytes) {
+  const parts = new Map();
+  let offset = 0;
+  while (bytes.readUInt32LE(offset) === 0x04034b50) {
+    assert.equal(bytes.readUInt16LE(offset + 8), 0);
+    const size = bytes.readUInt32LE(offset + 18);
+    const nameSize = bytes.readUInt16LE(offset + 26);
+    const extraSize = bytes.readUInt16LE(offset + 28);
+    const nameStart = offset + 30;
+    const bodyStart = nameStart + nameSize + extraSize;
+    parts.set(bytes.toString('utf8', nameStart, nameStart + nameSize), bytes.toString('utf8', bodyStart, bodyStart + size));
+    offset = bodyStart + size;
+  }
+  assert.equal(bytes.readUInt32LE(offset), 0x02014b50);
+  assert.equal(bytes.readUInt32LE(bytes.length - 22), 0x06054b50);
+  assert.equal(bytes.readUInt32LE(bytes.length - 6), offset);
+  return parts;
+}
+
+test('review export renders approved persona outcome and journeys to Word without activating', async () => {
+  const ctx = prepared(reviewRepo());
+  const { root } = ctx;
+  const exportWord = (...args) => run(['--root', root, 'review', 'export', ...args]);
+  const one = ['--docx', 'one.docx', '--use-case', AUTHORED_CASE.id];
+  assert.match((await exportWord(...one)).err, /save the use-case review/);
+  const save = (decision) => saveReview(ctx, {
+    ...ctx.review,
+    added: [{ ...AUTHORED_CASE, origin: 'added', decision }],
+  });
+  save('pending');
+  assert.match((await exportWord(...one)).err, /not approved or active/);
+  save('approved');
+  const result = await exportWord(...one, '--format', 'json');
+  assert.equal(result.code, 0, result.err);
+  assert.deepEqual(JSON.parse(result.out), { path: 'one.docx', revision: 2, useCaseIds: ['share-activity'] });
+  const bytes = readFileSync(join(root, 'one.docx'));
+  const parts = storedDocxParts(bytes);
+  assert.match(parts.get('[Content_Types].xml'), /wordprocessingml\.document\.main\+xml/);
+  const text = parts.get('word/document.xml');
+  assert.match(text, /Saved review revision 2/);
+  assert.match(text, /Customer outcomes.*Personas.*Critical user journeys/);
+  assert.ok(text.includes(AUTHORED_CASE.persona));
+  assert.ok(text.includes(AUTHORED_CASE.success));
+  assert.match(text, /the team's "open" &amp; &lt;flagged&gt; items/);
+  assert.doesNotMatch(text, /Create a record/);
+  assert.match((await exportWord(...one)).err, /refusing to overwrite/);
+  assert.match((await exportWord('--docx', '../outside.docx')).err, /stay within the repository/);
+  const all = await exportWord('--docx', 'all.docx');
+  assert.equal(all.code, 0, all.err);
+  assert.match(storedDocxParts(readFileSync(join(root, 'all.docx'))).get('word/document.xml'), /No narrative journey recorded/);
+  assert.doesNotMatch(readFileSync(join(root, ctx.activeCatalog.path), 'utf8'), /share-activity/);
+  writeFileSync(join(root, ctx.previewPath), '# Changed preview\n');
+  assert.match((await exportWord('--docx', 'mismatch.docx')).err, /preview does not match/);
+});
+
 test('review audit assesses the exact saved preview against an explicit trusted base without writing', async () => {
   const root = reviewRepo({
     git: true,
@@ -1117,7 +1240,7 @@ test('review help and documentation describe authoritative approval and activati
   assert.equal(result.code, 0);
   assert.match(
     result.out,
-    /usage: ux-guard review \[prepare\|refresh\|audit\|rerun-start\|rerun-complete\|activate\]/,
+    /usage: ux-guard review \[prepare\|refresh\|stage-definition\|export\|audit\|rerun-start\|rerun-complete\|activate\]/,
   );
   assert.match(result.out, /review rerun-start\s+write an advisory in-progress marker/);
   assert.match(result.out, /review rerun-complete\s+validate preservation and audit inputs/);

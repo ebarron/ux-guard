@@ -105,6 +105,12 @@ safety model.
   selected candidate, saved review or original inactive preview. Audit and
   completion revalidate the refresh against the exact saved bytes and current
   draft rather than treating staged files as owner authority.
+- `review stage-definition --draft <path>` imports one authored use case into
+  the existing review as a pending addition or revision. It never makes an
+  approval or replaces conflicting saved edits.
+- `review export --docx <path> [--use-case <id>]` writes a new Word document
+  from the exact saved preview, including its customer outcomes, personas,
+  and narrative journeys. It does not activate anything.
 - `review audit --base <ref> --format json|markdown` evaluates the exact saved
   preview against trusted policy without activating it. Saved Approve decisions
   are authoritative shared use-case intent. `--journey-report
