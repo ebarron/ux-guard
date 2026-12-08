@@ -122,13 +122,13 @@ Offer these directly usable onboarding prompts:
    owner-approved fields, accepted conversation decisions, and explicit unknowns. Surface conflicts with saved intent.
 3. **Maintain one complete, versioned draft.** For review, staging, or approval, show ID/title, persona, goal, standalone
    observable `success`, tier/effect, scope and constraints, all requirements, and `narrativeJourneys` with each trigger,
-   ordered steps, and observable end state. Include existing rationale, starts, ownership, gaps, and coverage as
-   applicable. Label evidence separately; never invent evidence, targets, or bindings. Show kept, added, replaced,
-   removed, or conflicting requirements apart from audit evidence; preserve their wording and order unless explicitly revised.
-   Label each revision (for example, `<id> v2`) and show exact changes since the last shown version and, where useful,
-   against saved intent.
-   Never silently omit or reorder material content or move the actor or finish line. Freeze reviewed text; any edit
-   needs a new revision, explicit diff, and review of the revised text.
+   ordered steps, and observable end state. Include existing rationale, starts, ownership, gaps, and coverage as applicable.
+   Check each journey from the primary persona's perspective: how they encounter the trigger, what they receive, enter,
+   do or decide, what responses they get from the software, and how they hand off or learn the result, as applicable.
+   Keep requester choices, consumer verification, and automated work with their actual actors. Label evidence separately; never invent evidence, targets, or bindings.
+   Show kept, added, replaced, removed, or conflicting requirements apart from audit evidence; preserve wording and order unless explicitly revised.
+   Label each revision (e.g. `<id> v2`); show exact changes since the last shown version and, where useful, against saved intent.
+   Never silently omit or reorder material content or move the actor or finish line. Freeze reviewed text; edits need a new revision, explicit diff, and review.
 4. **Review inline or in the author's chosen medium.** A labeled diff can answer a follow-up, not replace the complete
    review draft. No app is needed for discussion. When ready, follow [Author a use case](../../docs/use-case-review.md#author-a-use-case)
    to prepare a first candidate or run `review stage-definition --draft <path>` for supported fields only. Use Review

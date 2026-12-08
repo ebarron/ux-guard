@@ -34,6 +34,9 @@ function assertAuthoringContinuity() {
   ]) assert.match(draft, field);
   assert.match(draft, /complete.*versioned/i);
   assert.match(draft, /review, staging, or approval/i);
+  assert.match(draft, /each journey.*primary persona.*(?:encounter|experience).*trigger/i);
+  assert.match(draft, /receive.*enter.*do.*decide.*responses.*software.*hand off.*result/i);
+  assert.match(draft, /requester choices.*consumer verification.*automated work.*actual actors/i);
   assert.match(draft, /kept.*replaced.*conflicting requirements.*audit evidence/i);
   assert.match(draft, /preserve.*wording and order.*unless explicitly revised/i);
   assert.match(draft, /exact changes.*last (?:shown )?version.*saved intent/i);

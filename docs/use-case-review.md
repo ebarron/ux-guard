@@ -65,7 +65,12 @@ Authoring uses `persona` for the primary actor in context, `goal` for what
 they set out to do, and `success` for the observable customer outcome.
 `narrativeJourneys` contains one or more scenarios, each with a `title`,
 ordered `steps` that begin with the trigger, and a `success` end state. Use
-one line per step. A blocked or recovery variant can have its own scenario;
+one line per step. Check each scenario from the primary persona's perspective:
+how they encounter the trigger, what they receive or enter, what they do or
+decide, how the software responds to them, and how they hand off or learn the
+result. Keep requester choices, consumer verification, and automated work
+with whoever actually performs them; the persona need not do every step.
+A blocked or recovery variant can have its own scenario;
 a different primary user or goal may need a separate use case. These are
 product intent, not executable journeys, entry points, evidence, or targets.
 The assessment's `outcomes` grouping is separate from the per-case `success`.
