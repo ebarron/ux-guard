@@ -1832,6 +1832,31 @@ body[data-use-case-revision] :is(#repo-line, .notice, .use-case-view-help) {
   display: none;
 }
 
+body[data-use-case-revision] #status[data-automatic] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+body[data-use-case-revision] #identity-banner {
+  margin-block: 0.35rem;
+  padding: 0.4rem 0.65rem;
+  overflow-wrap: anywhere;
+}
+
+#revision-stale-reasons ul {
+  margin-block: 0.35rem;
+}
+
+#revision-audit-slot .audit-refresh-banner {
+  margin: 0.7rem 0 0;
+  min-width: 0;
+}
+
 .revision-editor {
   background: var(--surface);
   max-width: 76rem;
@@ -2072,6 +2097,10 @@ body[data-use-case-revision] :is(#repo-line, .notice, .use-case-view-help) {
 
   body[data-use-case-revision] #panel-use-cases > .filters {
     margin-bottom: 0.55rem;
+  }
+
+  body[data-use-case-revision] :is(#identity-banner, #status, #error) {
+    margin-inline: 0.65rem;
   }
 
   .revision-actions {
