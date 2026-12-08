@@ -3979,10 +3979,31 @@ test('Review shows staged requirements and Critical User Journeys through owner 
   } }));
   const { root } = ctx;
   assert.equal(stageAuthoredDefinition(ctx, path).revision, 1);
+  writeFileSync(join(root, 'src/Records.tsx'), 'export const Records = () => null;\n');
   const initialRoute = `&tab=use-cases&use-case=${id}`;
-  const open = (phase) => loadApp(phase, { root, initialRoute, wrapFetch: (request) => (endpoint, init) => (
-    endpoint === '/api/audit' ? Promise.resolve(new Response(null, { status: 404 })) : request(endpoint, init)
-  ) });
+  const handoffBlocker = 'The selected audit inputs do not match the saved review.';
+  const open = (phase) => loadApp(phase, {
+    root,
+    initialRoute,
+    audit: () => { throw new Error(handoffBlocker); },
+    wrapFetch: (request) => (endpoint, init) => {
+      assert.notEqual(endpoint, '/api/audit', 'the revision editor does not run Audit');
+      return request(endpoint, init);
+    },
+  });
+  const assertBlockedBanner = (document) => {
+    const banner = document.getElementById('audit-refresh-banner');
+    assert.equal(banner.hidden, false);
+    assert.match(banner.textContent, /Audit refresh required.*Intent revision 2/s);
+    assert.ok(banner.textContent.includes(handoffBlocker));
+    assert.equal(banner.querySelector('button[data-focus-key="copy-audit-rerun-prompt-banner"]'), null);
+    assert.equal(banner.querySelector('details[id="audit-rerun-prompt-disclosure"]'), null);
+    const textNodes = banner.childNodes
+      .filter((node) => node instanceof FakeText)
+      .map((node) => node.textContent);
+    assert.deepEqual(textNodes, [], 'an unavailable handoff must not render a placeholder text node');
+    assert.match(document.getElementById('identity-banner').textContent, /catalog activation is blocked/);
+  };
   const previewEntry = () => parseYamlSubset(readFileSync(join(root, ctx.previewPath), 'utf8'))
     .use_cases.find((entry) => entry.id === id);
   await t.test('render the editor labels and approve the unchanged staged draft', async (phase) => {
@@ -4036,9 +4057,11 @@ test('Review shows staged requirements and Critical User Journeys through owner 
     assert.deepEqual(previewEntry().requirements, ['Existing requirement'], 'clicking Approve is not yet a save');
     document.getElementById('save').click();
     await until(() => /Saved revision 2/.test(document.getElementById('save-confirmation').textContent));
+    assertBlockedBanner(document);
   });
   await t.test('reopen without editing and retain exact approved intent', async (phase) => {
     const { document } = await open(phase);
+    assertBlockedBanner(document);
     assert.equal(document.getElementById('decision-revise-existing').checked, true);
     assert.equal(document.getElementById('field-success').value, success);
     assert.equal(previewEntry().success, success);
