@@ -1309,6 +1309,11 @@ test('UI patterns support deep-link detail, decision save feedback, and isolated
     document.getElementById('pattern-relevance-help').textContent,
     /Static source inventory.*approval without an observation do not qualify/,
   );
+  const filterRow = document.getElementById('pattern-search').parentNode.parentNode;
+  for (const id of ['type', 'category', 'status', 'relevance']) {
+    assert.equal(document.getElementById(`pattern-${id}`).parentNode.parentNode, filterRow);
+  }
+  assert.doesNotMatch(panel.textContent, /More filters/);
   const shownCount = () =>
     panel
       .querySelector('[data-scroll-key="pattern-inbox"]')
@@ -1326,14 +1331,18 @@ test('UI patterns support deep-link detail, decision save feedback, and isolated
   const status = document.getElementById('pattern-status');
   status.value = 'candidate';
   status.dispatchEvent(makeEvent('change'));
+  assert.match(shownCount(), /^1 shown · 1 total catalog patterns$/);
+  assert.match(window.location.hash, /pattern-status=candidate&pattern-relevance=seen/);
   relevance.value = 'not-seen';
   relevance.dispatchEvent(makeEvent('change'));
   assert.match(shownCount(), /^0 shown · 1 total catalog patterns$/);
   status.value = 'all';
   status.dispatchEvent(makeEvent('change'));
   assert.match(shownCount(), /^0 shown · 1 total catalog patterns$/);
-  relevance.value = 'all';
-  relevance.dispatchEvent(makeEvent('change'));
+  panel.querySelectorAll('button').find((button) => button.textContent === 'Reset filters').click();
+  assert.equal(document.getElementById('pattern-status').value, 'all');
+  assert.equal(document.getElementById('pattern-relevance').value, 'all');
+  assert.doesNotMatch(window.location.hash, /pattern-(status|relevance)=/);
   panel
     .querySelectorAll('button[data-list-item]')
     .find((button) => /Button: size=sm, variant=filled/.test(button.textContent))
@@ -2018,11 +2027,12 @@ test('utility reference disclosures keep original sightings, saved notes, and un
   const root = prepared(reviewRepo()).root;
   const utility = semanticPatternId('inline-utility-icon-action');
   const select = semanticPatternId('select-field');
+  const text = semanticPatternId('text-treatment');
   const candidate = createUiPatternCandidate({
     scan: {
       files: ['src/App.tsx'],
       occurrences: [],
-      componentUsages: ['ActionIcon', 'Select'].map((component, index) => ({
+      componentUsages: ['ActionIcon', 'Select', 'Text'].map((component, index) => ({
         component, props: { variant: 'subtle' }, file: 'src/App.tsx', line: index + 10, column: 3,
       })),
     },
@@ -2032,6 +2042,7 @@ test('utility reference disclosures keep original sightings, saved notes, and un
     } },
     baseline: { debt: {} },
     source: { test: true },
+    primitiveReferences: { layout: false, text: true },
   });
   const review = finalizeUiPatternReview(emptyUiPatternReview(DEFAULT_UI_PATTERN_PATHS.candidate, candidate.canonicalHash), candidate);
   const files = [DEFAULT_UI_PATTERN_PATHS.candidate, DEFAULT_UI_PATTERN_PATHS.review];
@@ -2060,7 +2071,7 @@ test('utility reference disclosures keep original sightings, saved notes, and un
     sighting('changed', 'Changed attachment', popup), sighting('excluded', 'Misclassified utility', popup)];
   const pickerSnapshot = uiPatternObservationSnapshot(picker);
   const excluded = uiPatternObservationSnapshot(assets.at(-1));
-  const { document } = await loadApp(t, {
+  const { document, window } = await loadApp(t, {
     root, initialRoute: `&tab=ui-patterns&pattern=${utility}`,
     // Classification and capture binding are tested separately. Inject only
     // the render payload and an already-saved review projection here.
@@ -2133,6 +2144,15 @@ test('utility reference disclosures keep original sightings, saved notes, and un
   assert.equal(pickerView.querySelectorAll('canvas').length, 2);
   assert.doesNotMatch(pickerView.textContent, /Accept this evidence/);
   assert.equal(document.getElementById('save').disabled, true, 'navigation and inspection are not decisions');
+  window.location.hash = `#tab=ui-patterns&pattern=${text}&pattern-view=catalog&pattern-status=candidate&pattern-relevance=seen`;
+  window.dispatchEvent(makeEvent('popstate'));
+  assert.equal(document.getElementById('pattern-detail-title').textContent, 'Text component');
+  assert.match(panel.textContent, /A shared component or size does not establish a typography rule/);
+  assert.match(window.location.hash, /pattern-view=references/);
+  assert.doesNotMatch(window.location.hash, /pattern-(status|relevance)=/);
+  assert.ok(document.getElementById('pattern-relevance').disabled);
+  assert.equal(panel.querySelector('fieldset'), null, 'the Text reference has no decision editor');
+  assert.equal(document.getElementById('save').disabled, true);
   assert.deepEqual(files.map((path) => readFileSync(join(root, path), 'utf8')), original);
 });
 

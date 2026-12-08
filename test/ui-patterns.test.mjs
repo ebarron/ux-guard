@@ -24,6 +24,7 @@ import {
   uiPatternUseCaseRelevance,
   uiPatternVisualProof,
   withUiPatternPrimitiveReferences,
+  uiPatternPrimitiveReferenceSelection,
 } from '../lib/ui-patterns.mjs';
 import { semanticPatternId } from '../lib/semantic-ui-patterns.mjs';
 import { sha256 } from '../lib/run-contract.mjs';
@@ -2595,8 +2596,8 @@ test('expanded design-system families classify deterministic source-backed fixtu
   assert.equal(candidate.membershipAccounting.complete, true);
 });
 
-function primitiveFixture() {
-  const components = ['Flex', 'Group', 'Stack', 'Paper', 'Box', 'Card', 'Radio', 'Modal', 'Switch', 'Grid'];
+function primitiveFixture(primitiveReferences) {
+  const components = ['Flex', 'Group', 'Stack', 'Paper', 'Box', 'Card', 'Radio', 'Modal', 'Switch', 'Grid', 'Text', 'Title'];
   const candidate = createUiPatternCandidate({
     scan: {
       files: ['src/Demo.tsx'],
@@ -2607,12 +2608,13 @@ function primitiveFixture() {
       occurrences: [],
     },
     config: { patterns: { components: { module: '@generic/ui' }, semantic: { profile: 'design-system-v1' } } },
-    baseline: { debt: {} }, source: {},
+    baseline: { debt: {} }, source: {}, primitiveReferences,
   });
   const template = booleanEvidenceFixture().assets[0];
   const kinds = new Map([
     ['Group', 'inline-layout'], ['Stack', 'stack-layout'], ['Paper', 'surface-layout'],
     ['Radio', 'radio-choice-group'], ['Modal', 'dialog-overlay'], ['Switch', 'switch-toggle'],
+    ['Text', 'text-treatment'], ['Title', 'heading-hierarchy'],
   ]);
   const manifest = createUiPatternVisualManifest({
     source: {},
@@ -2639,18 +2641,30 @@ function primitiveFixture() {
 
 test('implementation primitives are references, not approval, compliance, or relevance proof', () => {
   const base = primitiveFixture();
-  const next = withUiPatternPrimitiveReferences(base);
+  const layouts = withUiPatternPrimitiveReferences(base);
+  const textId = semanticPatternId('text-treatment');
+  const textOnly = { layout: false, text: true };
+  assert.equal(layouts.patterns.find(({ id }) => id === textId).primitiveReference, undefined);
+  const next = withUiPatternPrimitiveReferences(layouts, textOnly);
   assert.notEqual(next.canonicalHash, base.canonicalHash);
-  assert.deepEqual(withUiPatternPrimitiveReferences(next), next);
+  assert.deepEqual(withUiPatternPrimitiveReferences(next, textOnly), next);
+  const selection = uiPatternPrimitiveReferenceSelection(next);
+  assert.deepEqual(selection, { layout: true, text: true });
+  assert.deepEqual(primitiveFixture(selection), next, 'staged rediscovery can retain the same reference scope');
+  assert.deepEqual(primitiveFixture(textOnly).patterns.filter(({ primitiveReference }) => primitiveReference).map(({ id }) => id), [textId]);
+  assert.deepEqual(next.visualManifest, layouts.visualManifest);
   const review = emptyUiPatternReview(DEFAULT_UI_PATTERN_PATHS.candidate, next.canonicalHash);
   const catalog = createUiPatternCatalog(next, review);
   const evaluation = evaluateUiPatternReview(next, review);
   const relevance = uiPatternUseCaseRelevance(next, { approvedUseCases: [{ id: 'edit-settings', title: 'Settings' }], review });
   const before = uiPatternUseCaseRelevance(base, { approvedUseCases: [{ id: 'edit-settings', title: 'Settings' }] });
   const compliance = uiPatternCompliance(catalog, base);
-  assert.equal(catalog.primitiveReferences.length, 3);
+  assert.equal(catalog.primitiveReferences.length, 4);
   assert.deepEqual(next.implementationVariants, base.implementationVariants);
   assert.equal(next.semanticCoverage.families.find(({ id }) => id === 'layout-spacing').referenceCount, 3);
+  const typography = (candidate) => candidate.semanticCoverage.families.find(({ id }) => id === 'typography');
+  assert.equal(typography(next).referenceCount, 1);
+  assert.equal(typography(next).candidateCount, typography(layouts).candidateCount - 1);
   for (const reference of catalog.primitiveReferences) {
     const original = base.patterns.find(({ id }) => id === reference.id);
     assert.ok(original.visualEvidence.assets.length > 0);
@@ -2662,22 +2676,23 @@ test('implementation primitives are references, not approval, compliance, or rel
     assert.ok(!catalog.patterns.some(({ id }) => id === reference.id));
     assert.ok(!compliance.results.some(({ patternId }) => patternId === reference.id));
   }
-  for (const key of ['radio-choice-group', 'dialog-overlay', 'switch-toggle', 'grid-layout']) {
+  for (const key of ['radio-choice-group', 'dialog-overlay', 'switch-toggle', 'grid-layout', 'heading-hierarchy']) {
     const id = semanticPatternId(key);
     assert.deepEqual(relevance.byPattern[id], before.byPattern[id], key);
+    assert.deepEqual(next.patterns.find((p) => p.id === id), layouts.patterns.find((p) => p.id === id), key);
     assert.ok(compliance.results.some(({ patternId }) => patternId === id), key);
   }
   assert.deepEqual(relevance.correctionItems, before.correctionItems);
 });
 
 test('implementation reference history survives migration and cannot be changed by review saves', () => {
-  const base = primitiveFixture();
-  const original = base.patterns.find(({ id }) => id === semanticPatternId('surface-layout'));
+  const base = withUiPatternPrimitiveReferences(primitiveFixture());
+  const original = base.patterns.find(({ id }) => id === semanticPatternId('text-treatment'));
   const asset = original.visualEvidence.assets.find(({ kind }) => kind === 'context');
   const evidence = uiPatternObservationSnapshot(asset);
   assert.ok(evidence, 'fixture must contain a distinct historical element');
   const old = emptyUiPatternReview(DEFAULT_UI_PATTERN_PATHS.candidate, base.canonicalHash);
-  const decision = { status: 'approved', rationale: 'Original owner surface notes', allowedContexts: ['Surface use'] };
+  const decision = { status: 'approved', rationale: 'Original owner Text notes', allowedContexts: ['Text use'] };
   old.decisions[original.id] = decision;
   old.evidenceReviews[original.id] = {
     familyDefault: { disposition: 'correct', rationale: 'Owner default' },
@@ -2688,7 +2703,7 @@ test('implementation reference history survives migration and cannot be changed 
   old.legacyImplementationDecisions = {
     [asset.source.patternVariantId]: { ...decision, rationale: 'Original implementation note' },
   };
-  const next = withUiPatternPrimitiveReferences(base);
+  const next = withUiPatternPrimitiveReferences(base, { layout: false, text: true });
   const review = migrateUiPatternReview(prepareUiPatternReviewDraft(old, base), base, next);
   assert.deepEqual(review.decisions, old.decisions);
   assert.deepEqual(review.evidenceReviews, old.evidenceReviews);

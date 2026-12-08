@@ -862,14 +862,15 @@ body[data-review-tab="ui-patterns"] #status {
 
 .pattern-filters {
   display: grid;
-  grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.25fr) repeat(4, minmax(0, 1fr)) minmax(0, 1.45fr);
   gap: 0.45rem 0.7rem;
-  margin: 0.55rem 0;
+  margin: 0.45rem 0 0.25rem;
 }
 
-.pattern-filters-secondary {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  max-width: 38rem;
+@media (max-width: 66rem) {
+  .pattern-filters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .pattern-filter-field,
@@ -892,7 +893,8 @@ body[data-review-tab="ui-patterns"] #status {
 }
 
 .pattern-filter-help {
-  max-width: 80ch;
+  margin: 0.15rem 0 0;
+  font-size: 0.78rem;
 }
 
 .pattern-master-detail {
@@ -1106,12 +1108,16 @@ body[data-review-tab="ui-patterns"] #status {
   }
 
   .pattern-filters {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
   }
 
   .pattern-filter-field > :is(input, select),
   .pattern-queue-picker > select {
     min-height: 2.45rem;
+  }
+
+  .pattern-filter-field > select {
+    font-size: 0.85rem;
   }
 
   .pattern-detail,

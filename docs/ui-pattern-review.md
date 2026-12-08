@@ -589,6 +589,19 @@ and evidence notes remain read-only history, with no transfer. The reference
 projection preserves the archived producer's original manifest and does not
 recollect runtime evidence.
 
+Use `patterns attach-visuals --ui-pattern-bundle <selected> --ui-pattern-output-dir <new> --ui-pattern-text-reference`
+to stage the broad **Text treatment** record as **Text component**, an
+implementation reference. Its stable ID, source memberships, matchers, and
+bounded and context-only captures remain inspectable. A shared text component
+or size does not establish a typography rule: prose, metadata, numbers, links,
+and IDs can use the same primitive for different purposes. This projection
+does not create narrower patterns or change Heading hierarchy or other
+independently reviewed patterns. Any earlier Text decisions or evidence
+notes remain read-only history on the original ID, not approval, relevance,
+or compliance evidence. Existing layout references stay in place; both
+reference flags can also be used together. Subsequent staged discovery
+preserves the selected reference scope.
+
 `patterns attach-visuals` validates
 `ux-guard/evidence/ui-patterns/manifest.json`, reconciles entries
 by stable pattern ID, and refreshes the generated candidate and inactive
