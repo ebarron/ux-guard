@@ -3208,6 +3208,24 @@ test('incomplete discovery drafts lead with completion and require explicit appr
     control.dispatchEvent(makeEvent('change'));
   }
   await until(
+    () => document.querySelector('button[data-focus-key="missing:narrativeJourneys"]'),
+    'journey is required for a newly authored definition',
+  );
+  assert.equal(document.getElementById('decision-approve').disabled, true);
+  assert.match(document.getElementById('field-persona-help').textContent, /Whose problem/);
+  assert.match(document.getElementById('field-success-help').textContent, /What gets better/);
+  assert.match(document.getElementById('field-narrativeJourneys-help').textContent, /How does the person reach the outcome/);
+  document.querySelector('button[data-focus-key="add-narrative-journey"]').click();
+  for (const [key, value] of [
+    ['title', 'Publish an offering'],
+    ['steps', 'The administrator selects an offering.\nThe administrator publishes it.'],
+    ['success', 'The offering is visible to application teams.'],
+  ]) {
+    const control = document.getElementById(`field-narrativeJourneys-0-${key}`);
+    control.value = value;
+    control.dispatchEvent(makeEvent('input'));
+  }
+  await until(
     () => document.getElementById('decision-approve')?.disabled === false,
     'complete owner-added draft',
   );
@@ -3243,9 +3261,14 @@ test('incomplete discovery drafts lead with completion and require explicit appr
     readFileSync(join(root, DEFAULT_REVIEW_PATHS.review), 'utf8'),
   );
   assert.equal(saved.added[0].decision, 'approved');
+  assert.deepEqual(saved.added[0].narrativeJourneys, [{
+    title: 'Publish an offering',
+    steps: ['The administrator selects an offering.', 'The administrator publishes it.'],
+    success: 'The offering is visible to application teams.',
+  }]);
   assert.match(
     readFileSync(join(root, DEFAULT_REVIEW_PATHS.preview), 'utf8'),
-    /new-use-case-1/,
+    /narrativeJourneys:\n\s+- title: Publish an offering/,
   );
 });
 

@@ -1,6 +1,6 @@
 ---
 name: ux-guard
-description: Uses ux-guard when users ask to set up ux-guard, audit UX, update or rerun a post-approval audit, provide UX_GUARD_AUDIT_RERUN_CONTEXT_V1, explain ux-guard results, detect UX regression from main, recommend UX improvements, prepare a reviewed policy or baseline, or discover and review use cases, continue a use-case review, open the ux-guard review app, or resolve unmapped workflows and exclusions.
+description: Uses ux-guard to author or revise a use case through an interview, define its persona, outcome and user journeys, set up ux-guard, audit UX, update or rerun a post-approval audit, handle UX_GUARD_AUDIT_RERUN_CONTEXT_V1, explain ux-guard results, detect UX regression from main, recommend UX improvements, prepare a reviewed policy or baseline, discover and review use cases, continue a use-case review, open the ux-guard review app, or resolve unmapped workflows and exclusions.
 ---
 
 # ux-guard
@@ -111,40 +111,42 @@ Offer these directly usable onboarding prompts:
 - `Prepare ux-guard's baseline review work for the approved use cases and UI conventions. Use only real repository evidence: the setup proposal for static patterns and the existing browser harness for configured journeys or visuals. Show what each proposed baseline would tolerate, keep every artifact unapproved, and stop before promotion.`
 - `These exact ux-guard review artifacts and resulting files are approved: [list paths]. Activate only those approvals. Run ux-guard check and, if journey reporting is configured, ux-guard report. Explain the first result as good, needs attention, and unknown. Separate enforceable policy findings from advisory UX findings. Do not add waivers or change policy or baselines.`
 
-## Review use cases
-Use this flow when the user asks to discover or review use cases, continue a
-use-case review, open the review app, or resolve unmapped workflows and
-exclusions. The package's `docs/use-case-review.md` defines the draft format.
+## Author or revise a use case
+Interview the author using their PRD, rough idea, or existing definition.
+An **outcome** is what gets better for the customer; a **journey** is how a person
+gets there; a **persona** tells us whose problem we're solving.
+1. Draft one case: primary persona in context, goal, observable `success`, and
+   one or more `narrativeJourneys` with trigger, ordered steps, and observable end state.
+   Ask focused follow-ups about success and variants. Separate distinct users/goals; never invent targets, delivery, or bindings.
+2. Read `review --format json` and consider existing IDs. Show the draft and open
+   questions. When the author is ready, use the **Author a use case** instructions in `docs/use-case-review.md`
+   to prepare a first candidate or run `review stage-definition --draft <path>`. Preserve saved decisions.
+3. Open or reopen review with the same paths and point to the pending ID. The owner approves in the app.
+   A narrative journey is product intent, not an executable test, evidence, or target.
 
-1. Run the local `review` command in JSON mode to learn the current state.
-   It writes nothing.
+## Review use cases
+Use this flow for discovery, review, and unresolved mappings. The package's
+`docs/use-case-review.md` defines the draft format.
+
+1. Run the read-only local `review --format json` to learn the current state.
 2. If it reports `no-candidate` and no draft exists, assess the repository:
    read the navigation sources and UI workflows, then write
    `ux-guard/use-case-draft.json` with surfaces, workflows, proposed use cases
    grouped by user outcome, and a proposed mapping or exclusion for each item.
-   Define each use case with an id/title, persona, goal, success outcome, tier,
-   and effect. Set `definitionStatus` to `proposal` only when all of those
-   fields are evidence-supported. Otherwise set it to `draft` and add a
-   question with `useCaseId` and `missingFields` that asks only for the missing
-   content. Add `starts` only for known implementation bindings. Use
+   Define each new use case with id/title, persona, goal, success outcome, tier,
+   effect, and `narrativeJourneys` (`[]` when unsupported). Set `definitionStatus`
+   to `proposal` only when evidence supports every field; otherwise use `draft`
+   and add a focused unresolved question with `useCaseId` and `missingFields`.
+   Add `starts` only for known implementation bindings. Use
    `{ "nav_id", "route" }` for a mapped navigation surface,
    `{ "entry": "route", "route": "/path" }` for an evidence-backed direct
    application route, and `{ "entry": "assistant", "prompt": "..." }` for an
-   assistant start. Treat a workflow action as a start only when evidence shows
-   it is an actual entry into the use case. Never invent a navigation id for a
-   direct route. Missing
-   bindings must remain visible as not delivered or unbound rather than hiding
-   the use case or making its approved intent unknown. Mark anything with unclear scope as `unresolved` and
-   record open questions; never guess to make coverage look complete. Never
-   write repository identity or hashes yourself.
-   Normally provide every required definition field supported by evidence so
-   proposals arrive directly approvable: id/title, persona, goal, success
-   outcome, tier, and effect. Never invent a goal or success statement to make
-   a proposal complete; emit an incomplete draft and its focused unresolved
-   question instead. Use rationale only for durable product intent and scope;
-   preserve implementation and editorial observations separately in
-   `assessmentNotes`. If every definition is incomplete, call that out before
-   opening the app rather than presenting the assessment as proposal-ready.
+   assistant start. Require evidence of actual entry; never invent navigation
+   IDs. Missing bindings remain not delivered or unbound. Mark unclear scope
+   `unresolved`; never guess to make coverage look complete. Never write repository identity or hashes yourself.
+   Never invent a goal or success statement to make a proposal complete. Use rationale only for durable product intent and scope;
+   preserve implementation and editorial observations in `assessmentNotes`.
+   If every definition is incomplete, call it out before opening the app.
 3. Run the local `review prepare`. It refuses to overwrite an existing
    candidate; report that instead of choosing another path silently.
 4. If the candidate is stale, explain which assessed files changed. After

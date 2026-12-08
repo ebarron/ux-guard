@@ -85,6 +85,7 @@ const LIBRARY_FILES = [
   'review-audit.mjs',
   'review-build.mjs',
   'review-command.mjs',
+  'review-docx.mjs',
   'review-rerun.mjs',
   'review-server.mjs',
   'review-session.mjs',
@@ -100,6 +101,7 @@ const LIBRARY_FILES = [
   'ui-pattern-collector.mjs',
   'ui-pattern-store.mjs',
   'ui-patterns.mjs',
+  'use-case-intent.mjs',
   'verdicts.mjs',
   'visuals.mjs',
   'yaml.mjs',
@@ -274,7 +276,7 @@ function verifyRepositoryBoundary() {
     const source = readFileSync(join(ROOT, 'test', name), 'utf8');
     return count + [...source.matchAll(/^test\(/gm)].length;
   }, 0);
-  assert.equal(testCount, 282);
+  assert.equal(testCount, 284);
 }
 
 function verifyPackedBoundary() {

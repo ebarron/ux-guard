@@ -20,6 +20,17 @@ rules decide structure. No model is called. The optional agent explains the
 proposals in plain language and stops before activation, check-in, and
 enforcement.
 
+Authoring can begin before any implementation exists. The Agent Skill
+interviews the author outside ux-guard; the local app also supports direct
+editing. The persona and observable customer outcome use the existing
+`persona` and `success` fields. `narrativeJourneys` captures how that persona
+gets there, separately from implementation bindings, executable journey
+policy, and runtime evidence. When present it must contain complete scenarios
+before approval. Older definitions without the field still load and review.
+`review stage-definition` can save pending intent but cannot replace saved
+decisions or conflicting edits. Pending revisions leave the active definition
+in the preview; a Word export renders the exact saved preview only.
+
 ## Compatibility
 
 This is an added command. `setup`, `check`, `report`, and the policy

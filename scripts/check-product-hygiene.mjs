@@ -51,6 +51,13 @@ const ALLOWED_LINK_HOSTS = new Set([
   'www.contributor-covenant.org',
   'www.apache.org',
 ]);
+// Standards identifiers written into Office Open XML, not outbound links.
+const XML_NAMESPACES = new Set([
+  'http://schemas.openxmlformats.org/wordprocessingml/2006/main',
+  'http://schemas.openxmlformats.org/package/2006/relationships',
+  'http://schemas.openxmlformats.org/officeDocument/2006/relationships',
+  'http://schemas.openxmlformats.org/package/2006/content-types',
+]);
 const REAL_HASH = /\b[a-f0-9]{40}(?:[a-f0-9]{24})?\b/g;
 const URL_PATTERN = /https?:\/\/[^\s"'`)]+/g;
 const RUN_LINK = /actions\/runs\/\d+/g;
@@ -70,7 +77,7 @@ export function scanProductStrings(root = PACKAGE_ROOT) {
         }
       }
       for (const match of line.matchAll(URL_PATTERN)) {
-        if (match[0].includes('${')) continue;
+        if (match[0].includes('${') || XML_NAMESPACES.has(match[0])) continue;
         let host;
         try {
           host = new URL(match[0]).hostname;

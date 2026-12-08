@@ -82,6 +82,18 @@ test('use-case candidates validate strictly and reject approval, forged identity
   );
   assert.equal(ownerless.proposals[0].owner, undefined);
   assert.equal(ownerless.proposals[0].starts, undefined);
+  const authored = candidate({
+    proposals: [{ ...draft().proposals[0], narrativeJourneys: [] }],
+  });
+  assert.equal(authored.proposals[0].definitionStatus, 'draft');
+  assert.deepEqual(item(evaluate(authored), 'review-dashboard').draftCompleteness.missing, ['narrativeJourneys']);
+  const newReview = { ...emptyReview('ux-guard/use-case-candidate.json', SHA), proposals: {
+    'review-dashboard': { action: 'approve' },
+  } };
+  assert.throws(() => validateReviewDecisionCompleteness(authored, newReview), /complete User journeys/);
+  assert.throws(() => candidate({
+    proposals: [{ ...draft().proposals[0], narrativeJourneys: [{ title: 'Monitor work', route: '/dashboard' }] }],
+  }), /narrativeJourneys\[0\]\.route is not a recognized field/);
 
   const cases = [
     [{ approval: { status: 'approved', activatesCatalog: true } }, /inactive activation envelope/],
@@ -774,7 +786,7 @@ test('the generated catalog diff is exact, deterministic, and keeps the active e
 test('catalog YAML emission round-trips through the strict parser or refuses to write', () => {
   const entry = {
     id: 'tricky',
-    title: 'Create: a "quoted" record',
+    title: `Create: a "quoted" customer's record #1`,
     persona: "Owner's delegate",
     tier: 'primary',
     effect: 'create',
@@ -785,10 +797,6 @@ test('catalog YAML emission round-trips through the strict parser or refuses to 
   };
   const text = emitCatalog({ version: 1, inventory: 'partial', use_cases: [entry] });
   assert.deepEqual(parseYamlSubset(text).use_cases[0], entry);
-  assert.throws(
-    () => emitCatalog({ version: 1, inventory: 'partial', use_cases: [{ ...entry, title: `It's "both"` }] }),
-    /both single and double quotes/,
-  );
   assert.throws(
     () => emitCatalog({ version: 1, inventory: 'partial', use_cases: [{ ...entry, goal: 'two\nlines' }] }),
     /line breaks/,
