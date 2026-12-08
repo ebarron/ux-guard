@@ -64,6 +64,13 @@ therefore includes:
 - source membership coverage, visual specimens, raw matcher relationships,
   migration order, confidence, and unresolved decisions.
 
+Owner-facing names use plain language for what the evidence demonstrates.
+For example, the shared dialog record reads **Modal dialogs** when only modal
+dialogs are verified. A source matcher or a generic dialog role does not
+establish a drawer; a verified drawer is labelled separately in the evidence.
+Product-authored names and captions are retained, and display copy does not
+change pattern IDs, decisions, or evidence provenance.
+
 Size and density are modifiers, not separate intent patterns. The supported
 modifiers are `standard`, `compact`, and `dense-row`. Normal, hover,
 keyboard-focus, selected, loading, disabled, and responsive behavior are
@@ -83,6 +90,21 @@ action patterns. It never turns the proposal into policy:
 8. Row action button
 9. Inline utility button
 10. Panel toggle
+
+For Quiet, a raw `Button` variant such as `light` is an implementation sighting,
+not evidence of appropriate low emphasis. The specimen illustrates an
+implementation and its states; it does not prescribe a product palette.
+Producers that already have a Quiet design recipe may declare the applied
+treatment on the actual rendered button (`data-uxguard-action-treatment="quiet"`;
+`"other"` records a known different treatment) and its source-confirmed purpose
+(`data-uxguard-action-purpose="supporting"`; `"main"`, `"embedded"`, or
+`"destructive"` record a mismatch when Quiet treatment is declared). These
+optional declarations describe existing design and workflow facts; do not
+generate them from a vendor variant, color, label, icon, or screenshot. The
+checker requires the exact DOM node, stable native/ARIA state, paint, and a
+verified archive. Disabled controls qualify only with the same treatment and
+purpose evidence. Missing facts stay diagnostic; prior associations and
+dispositions remain recorded and cannot substitute for qualification.
 
 The broader `design-system-v1` profile preserves those stable action IDs and
 adds source-backed families only when their configured components, explicit
@@ -194,11 +216,87 @@ audit compatibility, but they do not silently decide the semantic candidates.
 The migration refuses raw matcher loss without a provenance-linked alias and
 does not increment a human review revision or activate policy.
 
+### Staged pattern refresh
+
 For an advisory working-tree verification that must not rewrite the saved owner
-review, pass `--ui-pattern-review-output <path>` to write the migrated binding
-to a clearly separate shadow artifact. Open that candidate with
-`review --ui-pattern-review <path>`. Saving from that session writes only the
-named shadow review; the default owner review remains untouched.
+review **or its candidate and preview**, select the exact saved review and
+stage a separate bundle. The directory's parent must already exist inside the
+repository. Use `attach-visuals` when source discovery is unchanged, and
+`migrate-semantic-review` when discovery also needs reconciliation.
+
+```sh
+ux-guard patterns migrate-semantic-review \
+  --ui-pattern-review ux-guard/owner-staged.json \
+  --ui-pattern-history-root /path/to/verified-prior-pack \
+  --ui-pattern-output-dir ux-guard/pattern-refresh
+```
+
+The bundle contains a generated candidate, a rebound copy of the saved review
+at the same revision, and an inactive preview. Explicit selection requires
+that review to exist and bind the selected candidate, even if the default
+review file exists. Identical retries do not rewrite files; different or
+incomplete output needs a new directory. Neither command makes decisions,
+appends retirement receipts, changes policy, or promotes the bundle.
+
+`--ui-pattern-manifest <path>` selects separately generated visual evidence.
+Keep the input candidate's existing manifest, images, DOM, and report intact.
+A new runtime manifest must bind the exact discovery candidate bytes as well
+as its canonical identity and its executed journey report. Use
+`--ui-pattern-bundle ux-guard/pattern-refresh` to consume the bundle in
+`patterns`, `review audit`, or `review rerun-*`; pass the same history root.
+Normally this replaces `--ui-pattern-review`. If an audit supplies a journey report, it must
+match the staged visual manifest's report. The CLI revalidates the historical
+pack and current replacement independently; a receipt is history, not proof.
+Missing or mismatched evidence cannot keep an approval valid.
+
+After staging from the latest saved choices and closing any old writer, open the
+bundle with `ux-guard review --ui-pattern-bundle ux-guard/pattern-refresh` and
+the same history root. Save updates only that bundle's UI-pattern review and
+preview; the existing use-case selection and the original UI-pattern files
+are independent. Do not start a second owner review from the same snapshot
+while the original is still accepting edits.
+
+On new attachments, an archived Text entry claim backed by an exact attested
+native radio node is retained as context, not text-entry proof. The raw
+manifest, checkpoint and evidence identity remain immutable; this qualification
+does not attest a replacement radio-family observation. Previously bound
+candidates still rebuild under their original proof rules.
+
+For a collector with fixed output paths, set `--ui-pattern-prior-pack-root
+<repo-relative-dir>` with an explicit `--ui-pattern-manifest` and
+`--ui-pattern-output-dir`. Before collection, preserve the current selected
+candidate, its manifest, images, DOM snapshots and bound report in that
+directory at their original repository-relative paths. The refresh reads this
+prior pack separately and checks its exact candidate bytes and evidence
+hashes. It verifies the new pack in the workspace at its original logical
+paths. Neither pack is rewritten. This archive is not the (possibly older)
+`--ui-pattern-history-root` used to verify retirement receipts, and it does
+not permit new or changed observations to inherit approval.
+
+When both packs prove a passive element's unchanged local accessibility
+relationship, the refresh can reconcile a regenerated ID for the same
+reviewed observation. The runtime captures must bind the same report and
+policy and the new capture must name the exact selected prior candidate.
+The same route, journey, checkpoint, classification, visible geometry,
+paint qualification, role, content and DOM structure are required. The
+captured IDREF must uniquely resolve within the element's subtree in each
+pack, to the corresponding node with the same meaning. Bare IDs, dangling
+or multiple targets, other references to the renamed IDs, and unqualified
+captures are not accepted. The proof is output as
+`verifiedLocalIdContinuities`; it does not remap that saved snapshot,
+record a retirement, or approve a new observation.
+
+To revalidate such a bundle, supply `--ui-pattern-bundle <dir>`,
+`--ui-pattern-prior-pack-root <dir>` and the original
+`--ui-pattern-review <path>` together to `review audit` and
+`review rerun-complete`. The CLI reconstructs the staged review from that
+exact saved authority and checks both packs again. A proof printed by a
+previous command is not an input and cannot substitute for either pack.
+
+Legacy in-place refresh and `--ui-pattern-review-output <path>` keep their
+original behavior for reviews without retirement receipts. The legacy shadow
+option alone does not stage the candidate or preview and is not the path for
+receipt-bearing reviews.
 
 When a broad semantic family is superseded, its stable compatibility record
 and any exact saved decision remain read-only and visible for reconciliation.
@@ -259,12 +357,19 @@ fails closed. Records below threshold remain no-action context labelled
 `element-mostly-occluded`.
 
 The review renders the element crop as the proof tile when it is large enough
-to inspect. If either crop dimension is below 24 CSS pixels, it instead renders
-at least a 96 × 72 checkpoint context crop with 24 pixels of padding, clipped
-to the image bounds, and highlights the exact attested element rectangle. This
-display rule applies to thin dividers, rules, icons, badges, and other tiny
-elements without changing their proof eligibility or creating a nested-control
-`focusRect`.
+to inspect. If either crop dimension is below 24 CSS pixels, it shows a
+magnified, unmarked crop of the verified element alongside a checkpoint
+context crop (at least 96 × 72, with 24 pixels of padding, subject to image
+bounds). An outline locates the element in context without painting over its
+pixels. Nearby controls are not part of the proof. The recorded label is
+reported separately from the pixels; a clipped label in the original capture
+remains clipped. This display rule does not change proof eligibility or
+create a nested-control `focusRect`.
+
+In the enlarged runtime preview, **Show full screenshot** keeps the original
+checkpoint image and outlines the verified crop. The preview names the
+recorded target when text is available. Context-only captures show that
+label without an outline or a claim that the target was verified.
 
 The review may magnify an attested `focusRect` only when its identity and
 purpose belong to the observed atomic control. Table,
@@ -293,6 +398,196 @@ edits them.
 Observations are grouped
 by checkpoint without discarding their individual captions or provenance;
 identical checkpoint bytes may still share one hash-bound server asset.
+
+New visual attachments qualify **Stack layout** from the observed column
+adapter, a fully contained paint-attested container, and two or more distinct
+content branches in its exact hash-bound DOM. A single wrapped widget, a field
+with its own help text, and an ungapped plain-text cluster such as a KPI value
+and unit remain checkpoint context. The same applies when the crop cannot show
+the whole composition and there are no independently measured child bounds.
+This is composite layout evidence, not proof of any nested control. Existing
+candidate attachments retain their original proof rules; applying the new rule
+to an existing capture is a staged reattachment, not a rewrite or a new
+approval. The original observation ID, crop, image, DOM and any owner history
+are kept for inspection.
+
+Use **Pattern family → Tabs / Tab navigation** in a concrete Tabs review.
+The family groups two independent patterns, with no parent decision:
+**Fixed in-page section tabs** (`ui-pattern.semantic.section-tabs`) switch
+between predefined sections of the same page or item, and **Closable workspace
+tabs** (`ui-pattern.semantic.workspace-tabs`) switch between open work areas
+and let people dismiss a view without implying that its work is lost.
+Selection, hover and the visible close affordance are states, not patterns.
+
+Stage a copy from the latest saved bundle:
+
+```sh
+ux-guard patterns attach-visuals \
+  --ui-pattern-bundle ux-guard/current-review \
+  --ui-pattern-output-dir ux-guard/staged-tabs-review \
+  --ui-pattern-tabs-model
+```
+
+Provide the same `--ui-pattern-history-root` if the saved review requires it.
+Open the output with `review --ui-pattern-bundle ux-guard/staged-tabs-review`
+and the same other review bindings. This option is staged-only; existing
+unversioned reviews still show the original combined gallery. Later staged
+refreshes keep the concrete model for this selection.
+
+Classification uses exact captured DOM, an attested tab strip and selected
+tab, reciprocal tab-to-panel relationships, and the checkpoint inventory
+of painted close controls where workspace ownership is present. It does not
+use a route, caption, or raw component name as proof of the concrete pattern.
+Captures that do not establish either variant are inspectable as **Unclassified
+Tabs evidence**, without a decision control. The original observation IDs,
+images, DOM, source matcher and manifest are unchanged. A classified projection
+uses the concrete semantic ID with lineage to the original semantic ID; it
+does not assert whether that pattern is appropriate for the placement.
+
+The earlier combined review remains accessible as read-only history, with
+its exact explicit decision, evidence snapshots, dispositions, and notes
+when present. None transfers to either concrete pattern. An existing
+decision on an equivalent concrete ID stays with that ID on refresh.
+
+**Pattern family → Text entry** likewise groups three separate decisions:
+**Search field** finds or narrows items, **Single-line form field** collects
+a short task value, and **Multiline text entry** collects longer form text.
+Size, add-ons, focus, and validation are not separate patterns. A textarea
+alone does not establish a form or a message composer.
+
+Use `patterns attach-visuals --ui-pattern-text-entry-model` with a saved
+bundle and a new `--ui-pattern-output-dir`. Classification requires an
+identified, paint-attested editable control in the exact captured DOM.
+Native search semantics establish Search purpose. When a plain textbox is
+known from a separate source-to-capture check to control search results, add
+`--ui-pattern-search-observation <observation-id>@<manifest-sha256>` for
+that exact capture (repeatable, digest without the `sha256:` prefix). Do not
+add this binding based on placeholder wording, an icon, or a route alone.
+Source can establish intended use, not that typing or filtering was observed.
+Controls without qualified purpose, including retained radio context, remain
+inspectable apart from decisions. The read-only combined Text entry decision
+and its evidence notes are kept by ID; no concrete approval is inherited.
+
+For missing Badge source-variant links, staged `--ui-pattern-badge-match`
+requires an attested, text-backed Badge with consistent `light` color
+tokens in its exact DOM and a unique compatible static variant. It changes
+derived review association only: it preserves raw capture, original
+observation identity and existing owner dispositions. When a verified exact
+source occurrence uses a dynamic color and a literal match is unavailable,
+use `--ui-pattern-badge-source-variant
+<observation-id>@<manifest-sha256>=<variant-id>#<occurrence-id>` (repeatable).
+This binds a single verified observation to an existing static source member;
+`dynamic` is not a wildcard for unverified captures. Unresolved Badge links
+remain approval blockers, grouped as a matching issue with a jump to the
+filtered evidence. These staged options neither approve any pattern nor
+rewrite the archive, and observation bindings do not carry to a new manifest.
+
+**Inline action** also remains one family. **Expand/collapse** describes
+explicit `aria-expanded` and `aria-controls` on the exact attested button
+in the hash-bound DOM, not evidence that a click occurred. The same collapsed
+row control template can share one tile within a checkpoint image while
+every row target and its individual editor remain available on expansion.
+Open states, different templates, and individually reviewed or conflicting
+observations remain separate.
+
+A plain button does not establish what its handler does. For already verified
+commands, pass `review --ui-pattern-command <observation-id>@<manifest-sha256>`
+once per observation (the 64 lowercase hex characters, without `sha256:`).
+Only matching, paint-attested Inline action buttons in the exact attached
+pack appear under **Commands**. Without matching evidence or an annotation,
+the button remains under **Behavior not established**. Labels and grouping
+are display only; no candidate, saved decisions, or scoring rules change.
+
+For independent review, stage `patterns attach-visuals` with
+`--ui-pattern-inline-model`, `--ui-pattern-output-dir`, and the repeatable
+`--ui-pattern-command <observation-id>@<manifest-sha256>` for exact verified
+commands. **Inline controls** is a filter, not an approval. It lists **Inline
+command** and **Inline expand/collapse** as separate patterns, even when both
+use a subtle button. Details and Close are two states of expand/collapse.
+Captured button style tokens distinguish implementation choices such as `xs`
+and `compact-xs` within a pattern; they do not establish behavior or add an
+approval.
+Captures with no established behavior stay inspectable as unclassified context
+and never support or block either pattern's approval. Earlier combined
+decisions and all their evidence dispositions remain read-only history;
+nothing is inherited by either new pattern.
+
+The staged candidate records command annotations against the manifest they
+qualify. Same-pack reattachment and normal review startup reuse the exact
+annotations; a different pack does not inherit them. No capture, audit,
+policy activation, or new approval is part of staging.
+
+Each verified Inline action evidence group shows its own proposed
+**When to use** and **When not to use**. Commands act on nearby items;
+disclosures show or hide related content. Unverified groups get no
+behavior-specific guidance. Usage guidance does not set product policy or
+check whether a pattern is used in the intended place.
+
+For an archive-backed **Inline utility button** review, prefix the observation
+ID in `--ui-pattern-command` with `picker-trigger:` or `chat-reset:` when
+independently verified intent is needed. The bound manifest, successful
+journey, checkpoint image, paint, and exact DOM must still agree. A Select
+adornment needs the closed button and its associated listbox input. A button
+advertising a collapsed dialog is shown as a closed trigger of unknown
+purpose unless there is independent evidence of intent. The reset annotation
+identifies the command, not a recorded activation.
+
+The utility view keeps the original crops, dispositions, and notes
+inspectable without a generic family approval control. Qualified closed
+utility triggers appear under the optional **Reference evidence** disclosure;
+inspecting them requires no action. Unknown purpose and recorded evidence
+issues remain visible, and the Clear chat design note does not request a
+decision.
+
+To correct a verified Select picker association in the exact selected archive,
+pass `--ui-pattern-select-picker-reference <repo-relative-witness.json>` to
+staged `patterns attach-visuals` or staged `patterns migrate-semantic-review`.
+The witness binds the original trigger, separately attested Select field, and
+one provisional source occurrence to the selected manifest and exact source
+digests. The trigger no longer counts as utility evidence or membership. It is
+an optional reference with its original disposition on **Select field**, not
+proof for Select, an opened list, or a transferred decision. Same-archive
+staging does not infer a new association from a legacy display annotation.
+
+For independently confirmed popup purpose, add a repeated
+`--ui-pattern-popup-purpose (field-help|utility):<id>@<manifest-sha256>` to
+`patterns attach-visuals --ui-pattern-output-dir <dir>`. Bind the exact
+observation after checking its implementation or behavior, not by icon,
+name, or position alone. The closed button must match the executed archive,
+including DOM, paint, and image; field help also requires a unique captured
+field association. Utility triggers remain supporting context. Field help
+gets a separate **Field help button** candidate with its own usage guidance
+and only its qualified trigger sightings. Those sightings do not prove
+anything about the opened popup. The raw observations and saved review
+history remain intact; no disposition or approval moves to the new pattern.
+On a new manifest the candidate ID remains stable, but purpose annotations
+and sightings must qualify again.
+
+Pass `--ui-pattern-inline-layout-proof` to a staged pattern refresh with a
+saved bundle and a new `--ui-pattern-output-dir` to qualify the selected
+archive's **Inline and flexible layout** and **Inline utility button**
+evidence. Layout needs an exact captured DOM node, a fully bounded painted
+flex row, and independent content branches. A navigation child or a control
+label is context, not a second layout observation. Arrangement captions
+describe the wrapper; they do not prove child paint, behavior, or usage.
+Inline utility requires independent purpose evidence tied to the exact
+bounded button capture. Pickers, state controls, row actions, unknown
+popups, and annotated but unreviewed reset commands are not interchangeable
+utility proof. Original captures, raw matcher membership, source inventory,
+and saved review history remain separate. This does not collect new evidence
+or make new decisions.
+
+For an existing, verified visual archive, run
+`patterns attach-visuals --ui-pattern-bundle <selected> --ui-pattern-output-dir <new> --ui-pattern-layout-references`
+to stage the same observations as **Implementation references**. Flex/Group
+are inline arrangement and Stack is vertical arrangement; Box/Paper/Card
+are surfaces or shells. Their bounded sightings and context remain
+inspectable under the same IDs, but do not enter pattern approval, use-case
+relevance, or advisory compliance. A wrapper cannot supply evidence for a
+child control or inherit a concrete pattern's approval. Previous decisions
+and evidence notes remain read-only history, with no transfer. The reference
+projection preserves the archived producer's original manifest and does not
+recollect runtime evidence.
 
 `patterns attach-visuals` validates
 `ux-guard/evidence/ui-patterns/manifest.json`, reconciles entries
@@ -368,6 +663,13 @@ requires rationale, and a misclassification may name a corrected semantic
 target. The family policy decision `prohibited` remains separate and must not
 be used to report bad evidence.
 
+For an unreviewed, unflagged element, **Accept this evidence** adds an
+observation-only draft decision directly on its evidence card. **Save pattern
+review** persists it; accepting evidence does not approve the pattern.
+**Notes and other decisions** still offers notes, other dispositions, and
+reset to the inherited decision. Changed identities and flagged or already
+decided observations stay in this detailed review flow.
+
 Each runtime observation is reconciled by its asset ID plus a snapshot of its
 semantic and implementation IDs, element fingerprint, journey/checkpoint,
 component/adapter, route, and evidence mode. A future rerun preserves exact
@@ -384,6 +686,32 @@ evaluating the draft preserves the saved decision and shows its blockers.
 Saving runs the stricter proof and reconciliation checks and will not persist
 the draft while those blockers remain.
 
+After a verified refresh, an occluded sighting can stop counting as current
+proof without requiring acknowledgement. The original observation must still
+be identifiable, and a unique, already-reviewed current proof must cover the
+same passive element, implementation variant, route, journey, and state. A
+different checkpoint can supply that proof only when the reviewed scope is
+unchanged and neither sighting carries an individual decision. A new, changed,
+ambiguous, or interactive observation cannot stand in for the old proof.
+Candidate remains Candidate unless the owner explicitly approves it.
+
+Existing observation snapshots do not contain runtime state. To verify the
+comparison, open the review with `--ui-pattern-history-root <archive>`. Use the
+exact prior `ux-guard/ui-pattern-candidate.json` and approved
+`ux-guard/ui-pattern-review.json`, their bound visual manifest, and the original
+screenshot and DOM files at their recorded paths. The current pack must also
+have its bound executed journey report. An older archive without its report
+bytes must still have the original manifest report/policy binding and the
+matching saved observations and assets. The archive is never written. If the
+comparison cannot be verified, the historical gap still blocks approval but
+does not prevent saving other decisions with that family left Candidate.
+
+The review shows non-blocking retirements separately from actionable historical
+gaps. An explicit approval and Save preserves the old observation snapshot and
+adds a receipt naming the archived and current evidence and the remaining
+proof. A receipt is history, not proof: future reviews still verify coverage
+against the current pack. Keep the original archive for that verification.
+
 The review UI explains semantic-family, implementation-variant, and individual
 observation scope. It exposes component/adapter, variant, use-case/journey,
 checkpoint, and evidence-status filters, plus expand/collapse controls for the
@@ -394,7 +722,8 @@ Equivalence requires matching stable element identity, recorded interaction
 state, screenshot bytes, crop, and review state. Different pixels or states,
 individual decisions, and conflicts remain separate. Filtering still matches
 the original sightings. Only expanded groups create crop canvases, and checkpoint
-pagination is bounded. Missing observations and variants require explicit acknowledgement.
+pagination is bounded. Uncovered missing observations and variants require
+explicit reconciliation for approval.
 This keeps bulk acceptance practical while preserving stable exceptions.
 
 ## Compliance semantics
@@ -426,6 +755,32 @@ status card never replaces or hides review actions.
 
 Saving review intent does not activate the preview, enable enforcement,
 establish a floor, create a waiver, or alter a baseline.
+
+### Advisory reporting for explicitly misclassified proof
+
+The framework component or accessibility role alone does not establish a
+product convention. For example, an informational callout implemented with an
+Alert component may be outside the scope of a reviewed alert pattern. Keep
+the recorded observation and the owner's explanation; do not infer a new
+classification or approval from a component name or free-text note.
+
+For a complete staged pack, provide the existing evidence draft together
+with `--advisory-pattern-receipt-sha256 <hash>` and one `--context-envelope`
+per successful Browser journey to `patterns migrate-semantic-review`. This
+opts into separate advisory catalog and compliance outputs. A saved approval
+is shown as **not rated — no qualifying current proof** only when its missing
+prior proof has exact, qualified, uniquely paired replacement candidates that
+the owner explicitly marked misclassified, and no other qualified proof or
+unexplained blockers remain in that scope. The original snapshots, decisions
+and proof requirements are unchanged. Strict attachment cannot use this
+advisory catalog.
+
+Use the same receipt and envelope arguments with `review audit` and
+`review rerun-complete`, plus the original assessment stage, current journey
+report and all three independent interface reports. Both commands rederive
+and verify the dependent artifacts byte-for-byte. The gap contributes to
+`completed-with-gaps`; this means the advisory audit executed, not that the
+old pattern has current proof or is eligible for promotion.
 
 ## Ratchet migration
 

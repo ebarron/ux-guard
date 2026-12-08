@@ -420,6 +420,11 @@ test('pattern visual endpoint serves only token-authorized declared hash-verifie
 test('pattern review API presents unresolved granular approval but rejects saving it', async (t) => {
   const { ctx, server } = await startedWithPatternVisual();
   t.after(() => server.close());
+  const oldBinding = structuredClone(ctx.uiPatterns.review);
+  oldBinding.candidate.path = 'ux-guard/other/ui-pattern-candidate.json';
+  const staleSave = await api(server, '/api/patterns/save', { review: oldBinding });
+  assert.equal(staleSave.status, 400);
+  assert.match(staleSave.json.error, /different candidate path.*reload/);
   const pattern = ctx.uiPatterns.candidate.patterns.find(
     ({ id }) => id === 'ui-pattern.semantic.primary-action',
   );

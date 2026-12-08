@@ -44,6 +44,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PACKAGE_NAME = '@edjbarron/ux-guard';
 const PACKAGE_VERSION = '0.9.5';
 const TYPESCRIPT_VERSION = '5.9.3';
+const PARSE5_VERSION = '8.0.1';
 const RELEASE_WORKFLOW_PATH = '.github/workflows/release.yml';
 const EXPORTS = {
   './authoritative': './lib/authoritative.mjs',
@@ -67,6 +68,7 @@ const EXPORTS = {
 };
 const LIBRARY_FILES = [
   'authoritative.mjs',
+  'badge-evidence.mjs',
   'baselines.mjs',
   'catalog.mjs',
   'cli.mjs',
@@ -81,8 +83,10 @@ const LIBRARY_FILES = [
   'pattern-review-diagnostics.mjs',
   'patterns.mjs',
   'playwright.mjs',
+  'quiet-button-review.mjs',
   'ratchet.mjs',
   'review-app',
+  'review-assessment-stage.mjs',
   'review-audit.mjs',
   'review-build.mjs',
   'review-command.mjs',
@@ -98,14 +102,21 @@ const LIBRARY_FILES = [
   'shards.mjs',
   'table-evidence.mjs',
   'targets.mjs',
+  'text-entry-evidence.mjs',
+  'ui-pattern-advisory.mjs',
+  'ui-pattern-captured-dom.mjs',
   'ui-pattern-collector.mjs',
+  'ui-pattern-evidence-draft-server.mjs',
+  'ui-pattern-evidence-draft.mjs',
+  'ui-pattern-local-id.mjs',
   'ui-pattern-store.mjs',
+  'ui-pattern-utility-review.mjs',
   'ui-patterns.mjs',
   'verdicts.mjs',
   'visuals.mjs',
   'yaml.mjs',
 ];
-const REVIEW_APP_FILES = ['app.css', 'app.js', 'evidence-groups.js', 'index.html'];
+const REVIEW_APP_FILES = ['app.css', 'app.js', 'evidence-groups.js', 'index.html', 'proof-retirement.js', 'staged-evidence.js'];
 const PACKED_FILES = [
   'docs/cli-reference.md',
   'docs/ratchet-model.md',
@@ -173,7 +184,7 @@ function verifyMetadata() {
     'NOTICE',
   ]);
   assert.deepEqual(pkg.exports, EXPORTS);
-  assert.deepEqual(pkg.dependencies, { typescript: TYPESCRIPT_VERSION });
+  assert.deepEqual(pkg.dependencies, { parse5: PARSE5_VERSION, typescript: TYPESCRIPT_VERSION });
   assert.deepEqual(pkg.publishConfig, {
     access: 'public',
     provenance: true,
@@ -185,8 +196,10 @@ function verifyMetadata() {
   assert.equal(lock.packages[''].name, PACKAGE_NAME);
   assert.equal(lock.packages[''].version, PACKAGE_VERSION);
   assert.deepEqual(lock.packages[''].dependencies, {
+    parse5: PARSE5_VERSION,
     typescript: TYPESCRIPT_VERSION,
   });
+  assert.equal(lock.packages['node_modules/parse5'].version, PARSE5_VERSION);
   assert.equal(
     lock.packages['node_modules/typescript'].version,
     TYPESCRIPT_VERSION,
@@ -275,7 +288,7 @@ function verifyRepositoryBoundary() {
     const source = readFileSync(join(ROOT, 'test', name), 'utf8');
     return count + [...source.matchAll(/^test\(/gm)].length;
   }, 0);
-  assert.equal(testCount, 290);
+  assert.equal(testCount, 337);
 }
 
 function verifyPackedBoundary() {

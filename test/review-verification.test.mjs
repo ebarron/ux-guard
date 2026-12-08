@@ -26,10 +26,11 @@ function browserResult(fingerprint) {
       assessmentNotes: ['Observed route diagnostic.'],
     },
     useCaseMaster: {
+      defaultView: 'needs-review',
+      views: ['needs-review', 'approved', 'closed', 'all'],
       groupVisible: true,
-      groupTitle: 'Existing catalog (1 shown)',
-      countText:
-        '1 of 1 proposal decisions complete · 1 existing catalog definitions · showing 2 of 2 (1 existing, 1 proposals/additions)',
+      groupTitle: 'Existing catalog (1)',
+      countText: '2 of 2 shown',
       existingTitles: ['Define Sites'],
       proposalTitles: ['Review dashboard'],
       allTitles: ['Define Sites', 'Review dashboard'],

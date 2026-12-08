@@ -96,6 +96,15 @@ safety model.
   preserving saved owner decisions, owner-authored definition intent, and the
   review revision. It updates only the inactive candidate reference and
   preview; it refuses to remove a reviewed proposal.
+- For a rerun with a byte-exact saved-review anchor, reserve a fresh
+  repository-relative `--rerun-stage <dir>` at `review rerun-start`, then pass
+  that same flag to `review refresh`, `review audit` and `review rerun-complete`.
+  Pass the same explicit `--base`, `--candidate`, `--review`, `--preview` and
+  (if nondefault) `--rerun-marker` on each command. Refresh creates only the
+  staged candidate, inactive preview and receipt; it does not rewrite the
+  selected candidate, saved review or original inactive preview. Audit and
+  completion revalidate the refresh against the exact saved bytes and current
+  draft rather than treating staged files as owner authority.
 - `review audit --base <ref> --format json|markdown` evaluates the exact saved
   preview against trusted policy without activating it. Saved Approve decisions
   are authoritative shared use-case intent. `--journey-report
@@ -127,6 +136,11 @@ safety model.
   completion. The marker is canonical, advisory-only, idempotent for the same
   run, and has no catalog, policy, baseline, target, waiver, or enforcement
   effect.
+- When a staged pattern bundle relies on verified local-ID continuity, pass
+  `--ui-pattern-bundle <dir>`, `--ui-pattern-prior-pack-root <dir>` and the
+  original `--ui-pattern-review <path>` together to both `review audit` and
+  `review rerun-complete`. Both commands recheck the archived and current
+  evidence; neither reads a saved alias as proof. See [UI pattern review](ui-pattern-review.md).
 - `review activate` writes the active catalog from a saved, current,
   conflict-free review and exact preview. It does not collect a second
   approval. `--replace-catalog-sha256` is required when a catalog exists.
@@ -239,6 +253,15 @@ reviewed policy. They are not required for first results.
 - `patterns attach-visuals` validates the consumer-owned UI-pattern visual
   manifest and hash-bound images, then refreshes generated candidate/preview
   evidence without changing the authoritative pattern review or its decisions.
+- Both pattern refresh commands accept
+  `--ui-pattern-review <path> --ui-pattern-output-dir <dir>` to bind a specific
+  saved review and keep authority untouched. Select separately generated
+  visuals with `--ui-pattern-manifest <path>`. For saved proof retirements,
+  provide `--ui-pattern-history-root <dir>`: the verified prior candidate,
+  saved review, manifest, and their referenced evidence. A subsequent
+  `review audit` or `review rerun-*` can explicitly consume the result with
+  `--ui-pattern-bundle <dir>` and the same history root. See
+  [staged pattern refresh](ui-pattern-review.md#staged-pattern-refresh).
 - `collector doctor --candidate <path> --context-envelope <path>` validates a
   repository adapter's static-discovery, checkpoint-context, and element-proof
   capability. Repeat `--context-envelope` for multiple journeys. Claimed

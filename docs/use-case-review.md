@@ -316,6 +316,22 @@ rerun-complete` reruns the advisory evaluator and finalizes the marker as
 while preserving missing mappings, missing bindings, unobserved evidence,
 unscored interfaces, unbound catalog entries, and pending patterns as gaps.
 
+For a rerun that refreshes candidate assessment, use the same explicit
+candidate, saved review, preview and base with all four commands. Select a
+fresh repository-local generated directory at start and reuse it:
+
+1. `review rerun-start --rerun-stage <dir> --format json`
+2. `review refresh --rerun-stage <dir> --draft <path> --format json`
+3. `review audit --rerun-stage <dir> --format json` with the regenerated evidence
+4. `review rerun-complete --rerun-stage <dir> --format json` with the same evidence
+
+The generated candidate, inactive preview and receipt belong to that run
+only. Keep the saved selections at their original paths. An identical
+refresh can safely retry an interrupted write while the marker is in
+progress; altered files, a different stage, or changed saved authority are
+rejected. For the app audit to follow this run, include the same stage and
+selection in the app launch.
+
 The default marker path is derived from the exact review path:
 `<review-name>.audit-rerun.json`; `--rerun-marker <path>` may select another
 repository-local generated path. Its canonical schema binds the starting and
@@ -484,26 +500,26 @@ Fields:
 ## What the app shows
 
 - **Summary**: discovered, mapped, awaiting decision, excluded, and unresolved
-  totals; separate complete-proposal, incomplete-draft, and decisions-needed
-  progress; every unresolved decision with a link to it;
+  coverage totals; links with **Needs review**, **Approved**, and **Closed**
+  use-case counts; every unresolved decision with a link to it;
   blocking issues and warnings; open questions from the assessment.
-- **Use cases**: active definitions in **Existing catalog** plus proposals and
-  owner additions, searchable together with semantic-status filters; active
-  intent shows **Active catalog** and has no Approve button because it is
-  already authoritative. Separate reconciliation shows **Coverage adequate**,
-  **Revision proposed/saved**, or
-  **Needs reconciliation**, and offer **Revise this use case** without changing
-  their stable IDs or mappings. Evidence-backed overlap offers explicit
+- **Use cases**: opens to **Needs review**, the owner queue for undecided
+  proposals, pending revisions or reconciliation, and decisions still to save.
+  **Approved** shows saved approvals and active definitions with no open work.
+  **Closed** keeps rejected proposals and originals superseded by a saved merge
+  or split, with the reason and links to the destination or parts. **All** makes
+  every row searchable together. Surface and workflow exclusions belong to
+  Coverage, not proposal rejection. Coverage observations stay in details and
+  do not create review work. Active definitions offer **Revise this use case**
+  without changing their stable IDs or mappings. Evidence-backed overlap offers explicit
   **Revise existing** and **Keep as distinct proposal** choices. The same view
   also provides draft-first editable definition fields, a leading
   **Complete this draft** path with field links, one approval choice for the
   complete definition currently shown, **Approve completed use case**, reset
   controls, searchable merge targets with movement previews, split controls,
   and the source surfaces and workflows beside the resulting catalog entry.
-  The existing-catalog group renders first. Its heading reports the number
-  shown, while the progress line separately reports proposal decisions,
-  existing catalog definitions, and the visible/total card split. A search
-  that hides the current detail selects its first matching card; plural
+  Each view shows the number of matching cards. A search that hides the
+  current detail selects its first matching card; plural
   searches such as `Sites` and `Blueprints` match their active definitions.
 - **Surfaces and workflows**: each item with its route, sources, and the
   assessment's proposal; mark it as covered by use cases, a supporting

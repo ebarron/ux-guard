@@ -992,9 +992,12 @@ textarea[readonly] {
   max-height: 72vh;
 }
 
-.pattern-element-context-label {
-  flex-basis: 100%;
-  text-align: center;
+.pattern-element-crop-view {
+  display: grid;
+  justify-items: center;
+  gap: 0.2rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .pattern-element-crop-canvas[data-render-mode="context-highlight"] {
@@ -1039,6 +1042,20 @@ textarea[readonly] {
 .pattern-context-groups {
   display: grid;
   gap: 0.65rem;
+}
+
+.pattern-evidence-variant-heading {
+  margin: 0.5rem 0 0;
+  font-size: 0.95rem;
+}
+
+.pattern-variant-guidance {
+  padding: 0.25rem 0.65rem;
+  border-inline-start: 2px solid var(--border);
+}
+
+.pattern-variant-guidance p {
+  margin: 0.25rem 0;
 }
 
 .pattern-evidence-navigation {
@@ -1126,8 +1143,19 @@ textarea[readonly] {
   background: var(--muted-bg);
 }
 
-.pattern-evidence-disposition > summary {
+.pattern-evidence-disposition summary {
   cursor: pointer;
+}
+
+.pattern-evidence-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.pattern-evidence-save-hint {
+  margin: 0.3rem 0;
 }
 
 .pattern-evidence-disposition label,
@@ -1225,6 +1253,15 @@ textarea[readonly] {
   margin-top: 0;
 }
 
+.pattern-lightbox-target {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.pattern-checkpoint-frame {
+  position: relative;
+}
+
 .pattern-lightbox-media img {
   display: block;
   max-width: 100%;
@@ -1233,6 +1270,30 @@ textarea[readonly] {
   height: auto;
   margin: auto;
   object-fit: contain;
+}
+
+.pattern-checkpoint-outline {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.pattern-checkpoint-outline[hidden] {
+  display: none;
+}
+
+.pattern-checkpoint-outline rect {
+  fill: none;
+  stroke: #17191c;
+  stroke-width: 6px;
+}
+
+.pattern-checkpoint-outline rect + rect {
+  stroke: #ffda44;
+  stroke-width: 2px;
 }
 
 .save-issues ul {

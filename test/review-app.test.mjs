@@ -14,6 +14,7 @@ import { sha256 } from '../lib/run-contract.mjs';
 import {
   applyUiPatternVisualManifest,
   createUiPatternCandidate,
+  createUiPatternReviewPayloadCandidate,
   createUiPatternVisualManifest,
   emptyUiPatternReview,
   finalizeUiPatternReview,
@@ -25,10 +26,10 @@ import {
   loadUiPatternReviewContext,
 } from '../lib/ui-pattern-store.mjs';
 import { semanticPatternId } from '../lib/semantic-ui-patterns.mjs';
-import { groupEquivalentEvidence } from '../lib/review-app/evidence-groups.js';
+import { evidenceReviewVariantGroups, groupEquivalentEvidence } from '../lib/review-app/evidence-groups.js';
 import { reviewAuditFixture } from './review-audit-helpers.mjs';
 import { CATALOG } from './helpers.mjs';
-import { context, freshReview, listFiles, prepared, reviewRepo } from './review-helpers.mjs';
+import { context, draft, freshReview, listFiles, prepared, reviewRepo } from './review-helpers.mjs';
 
 const APP = fileURLToPath(new URL('../lib/review-app/', import.meta.url));
 const VOID = new Set(['meta', 'link', 'input', 'br', 'img']);
@@ -98,6 +99,73 @@ test('review app bounds repeated checkpoint rendering while preserving expansion
   assert.deepEqual(groups[0].occurrences, [asset, second]);
   assert.deepEqual(groups.flatMap(({ occurrences }) => occurrences), inputs);
   assert.equal(groupEquivalentEvidence(inputs, decision, { revealId: second.id }).length, 9);
+});
+
+test('Tabs review sections group by observed variant without merging proof or inventing a family', () => {
+  const observation = {
+    sha256: `sha256:${'a'.repeat(64)}`,
+    crop: { x: 1, y: 1, width: 10, height: 10 },
+    paintAttestation: { identityHash: 'a'.repeat(24) },
+    source: {
+      elementFingerprint: 'same-node',
+      semanticPatternId: 'ui-pattern.semantic.tabs-navigation',
+      runtime: { state: { selected: true } },
+    },
+  };
+  const workspace = { key: 'workspace-tabs', label: 'Closable workspace tabs' };
+  const section = { key: 'section-tabs', label: 'Fixed in-page section tabs' };
+  const items = [
+    { ...observation, id: 'one', reviewVariant: workspace },
+    { ...observation, id: 'two', reviewVariant: section },
+    { ...observation, id: 'later', reviewVariant: workspace, source: { ...observation.source, checkpoint: 'later' } },
+  ];
+  assert.deepEqual(groupEquivalentEvidence(items, () => ({ status: 'new' }))
+    .map(({ occurrences }) => occurrences.map(({ id }) => id)), [['one', 'later'], ['two']]);
+  const sections = evidenceReviewVariantGroups(items.map((checkpoint) => ({ checkpoint })));
+  assert.deepEqual(sections.map(({ variant, checkpoints }) => [
+    variant.label, checkpoints.map(({ checkpoint }) => checkpoint.id),
+  ]), [['Closable workspace tabs', ['one', 'later']], ['Fixed in-page section tabs', ['two']]]);
+});
+
+test('Repeated row disclosures retain each target and do not collapse different states, styles or decisions', () => {
+  const observation = (id, y, overrides = {}) => ({
+    id, sha256: `sha256:${'a'.repeat(64)}`,
+    crop: { x: 1, y, width: 10, height: 10 },
+    paintAttestation: { identityHash: id, semanticFacts: { interactionStable: true } },
+    source: {
+      elementFingerprint: id,
+      checkpoint: 'initial',
+      semanticPatternId: 'ui-pattern.semantic.inline-action',
+      runtime: { state: { expanded: false } },
+    },
+    reviewVariant: { key: 'inline-disclosure', label: 'Expand/collapse' },
+    reviewDisclosure: { state: 'Collapsed', targetId: id, repeatKey: 'same captured row template' },
+    ...overrides,
+  });
+  const rows = [
+    observation('case-one', 1),
+    observation('case-two', 11),
+    observation('case-three', 21),
+    observation('expanded', 31, { reviewDisclosure: { state: 'Expanded', targetId: 'case-one' } }),
+    observation('other-style', 41, {
+      reviewDisclosure: { state: 'Collapsed', targetId: 'case-four', repeatKey: 'different markup' },
+    }),
+    observation('other-image', 51, { sha256: `sha256:${'b'.repeat(64)}` }),
+    observation('flagged', 61),
+    observation('conflict', 71),
+  ];
+  const decision = ({ id }) => ({
+    status: id === 'conflict' ? 'conflict' : 'inherited',
+    individual: id === 'case-three', flagged: id === 'flagged',
+  });
+  const before = structuredClone(rows);
+  const groups = groupEquivalentEvidence(rows, decision);
+  assert.deepEqual(groups.map(({ occurrences }) => occurrences.map(({ id }) => id)), [
+    ['case-one', 'case-two'], ['case-three'], ['expanded'], ['other-style'], ['other-image'], ['flagged'], ['conflict'],
+  ]);
+  assert.deepEqual(groups.flatMap(({ occurrences }) => occurrences), before);
+  assert.deepEqual(rows, before);
+  assert.equal(groupEquivalentEvidence(rows, decision, { revealId: 'case-two' }).length, rows.length);
 });
 
 // A deliberately small DOM: enough of the standard API for the review app to
@@ -205,6 +273,17 @@ class FakeElement extends FakeNode {
   }
   removeAttribute(name) {
     this.attributes.delete(name);
+  }
+  get content() {
+    return this.tagName === 'TEMPLATE' ? this : undefined;
+  }
+  cloneNode(deep) {
+    const clone = new FakeElement(this.ownerDocument, this.tagName);
+    for (const [name, value] of this.attributes) clone.setAttribute(name, value);
+    if (deep) clone.append(...this.childNodes.map((child) =>
+      child instanceof FakeElement ? child.cloneNode(true) : child.textContent,
+    ));
+    return clone;
   }
   get id() {
     return this.getAttribute('id') ?? '';
@@ -351,6 +430,7 @@ async function loadApp(
     wrapFetch = (request) => request,
     audit = null,
     initialRoute = '',
+    waitForInitialRender = true,
   } = {},
 ) {
   const reviewContext = (await import('./review-helpers.mjs')).context(root);
@@ -459,11 +539,15 @@ async function loadApp(
   });
   runs += 1;
   await import(`${pathToFileURL(join(APP, 'app.js')).href}?run=${runs}`);
-  await until(
-    () => document.getElementById('panel-summary').childNodes.length > 0 || !document.getElementById('error').hidden,
-    'the first render',
-  );
-  assert.equal(document.getElementById('error').hidden, true, document.getElementById('error').textContent);
+  if (waitForInitialRender) {
+    await until(
+      () => !document.getElementById('main').hidden || !document.getElementById('review-load-failure').hidden,
+      'the first render',
+    );
+    assert.equal(document.getElementById('review-load-failure').hidden, true,
+      document.getElementById('review-load-error').textContent);
+    assert.equal(document.getElementById('error').hidden, true, document.getElementById('error').textContent);
+  }
   return {
     document,
     window,
@@ -515,6 +599,62 @@ function key(target, name, extra = {}) {
   target.dispatchEvent(event);
   return event;
 }
+
+function showUseCases(document, view) {
+  const filter = document.getElementById('use-case-status');
+  filter.value = view;
+  filter.dispatchEvent(makeEvent('change'));
+}
+
+function useCaseCard(document, id) {
+  return document.querySelector(`button[data-focus-key="use-case:${id}"]`);
+}
+
+test('review startup shows static loading feedback and can retry a failed state request', async (t) => {
+  const shell = createDocument(readFileSync(join(APP, 'index.html'), 'utf8'));
+  assert.match(shell.getElementById('review-loading').textContent, /Loading review data/);
+  assert.equal(shell.getElementById('review-loading').getAttribute('role'), 'status');
+  assert.equal(shell.getElementById('main').getAttribute('aria-busy'), 'true');
+  assert.equal(shell.getElementById('review-navigation').hidden, true);
+
+  let releaseFirstAttempt;
+  const firstAttempt = new Promise((resolve) => { releaseFirstAttempt = resolve; });
+  let stateRequests = 0;
+  const { document } = await loadApp(t, {
+    waitForInitialRender: false,
+    wrapFetch: (request) => async (path, init) => {
+      if (path === '/api/state' && ++stateRequests === 1) {
+        await firstAttempt;
+        return new Response(JSON.stringify({ error: 'Transient failure' }), { status: 503 });
+      }
+      return request(path, init);
+    },
+  });
+  const loading = document.getElementById('review-loading');
+  const failure = document.getElementById('review-load-failure');
+  const retry = document.getElementById('review-load-retry');
+  const main = document.getElementById('main');
+  assert.equal(stateRequests, 1);
+  assert.equal(loading.hidden, false);
+  assert.equal(failure.hidden, true);
+  assert.equal(document.getElementById('save').disabled, true);
+  releaseFirstAttempt();
+  await until(() => !failure.hidden, 'the startup failure');
+  assert.equal(loading.hidden, true);
+  assert.equal(main.hidden, true);
+  assert.match(document.getElementById('review-load-error').textContent, /Transient failure/);
+  assert.equal(retry.hidden, false);
+
+  retry.click();
+  retry.click();
+  assert.equal(loading.hidden, false);
+  assert.equal(failure.hidden, true);
+  await until(() => !main.hidden, 'the retried review');
+  assert.equal(stateRequests, 2);
+  assert.equal(document.getElementById('review-startup').hidden, true);
+  assert.equal(document.getElementById('review-navigation').hidden, false);
+  assert.equal(main.getAttribute('aria-busy'), null);
+});
 
 function auditLabels(document) {
   const problems = [];
@@ -603,9 +743,11 @@ test('every rendered control is labelled and every reference resolves across vie
   );
   assert.match(
     document.getElementById('panel-summary').textContent,
-    /2 complete proposals · 1 incomplete draft · 3 decisions still needed/,
+    /Use-case reviewNeeds review \(3\)Approved \(1\)Closed \(0\)/,
   );
   assert.equal(document.getElementById('decision-approve').disabled, false, 'a complete proposal supports direct approval');
+  assert.equal(document.querySelector('label[for="decision-pending"]').textContent, 'Keep as candidate');
+  assert.match(useCaseCard(document, 'review-dashboard').textContent, /Decide on candidate/);
   assert.equal(document.querySelector('label[for="decision-approve"]').textContent, 'Approve this use case');
   assert.equal(document.getElementById('decision-revise'), null, 'complete proposals expose one approval choice');
   const items = document.getElementById('panel-use-cases').querySelectorAll('button[data-list-item]');
@@ -1029,7 +1171,15 @@ test('UI patterns support deep-link detail, decision save feedback, and isolated
   );
   assert.match(
     panel.textContent,
-    /Context crop — highlighted rectangle is the attested element/,
+    /Verified element · magnified.*Surrounding context · outline locates the target/s,
+  );
+  assert.deepEqual(
+    panel.querySelectorAll('canvas[data-exact-target-crop]').map((canvas) => [
+      canvas.getAttribute('data-exact-target-crop'),
+      canvas.getAttribute('width'),
+      canvas.getAttribute('height'),
+    ]),
+    [['60,4,2,61', '4', '122'], ['10,50,100,2', '200', '4'], ['50,20,16,16', '32', '32']],
   );
   assert.equal(
     panel.querySelectorAll('canvas[data-focus-rect="4,5,18,18"]').length,
@@ -1037,7 +1187,7 @@ test('UI patterns support deep-link detail, decision save feedback, and isolated
   );
   assert.match(
     panel.textContent,
-    /dashboard-ready.*5 evidence records.*Element observation.*Button.*Review/s,
+    /dashboard-ready.*5 evidence records.*Element observation.*Button.*Recorded label: Review/s,
   );
   assert.match(
     panel.textContent,
@@ -1060,6 +1210,48 @@ test('UI patterns support deep-link detail, decision save feedback, and isolated
   );
   assert.match(panel.textContent, /mostly occluded 1/);
   assert.match(panel.textContent, /Element proof is mostly occluded/);
+
+  const previewDialog = () => panel.querySelector('[role="dialog"]');
+  document.getElementById('visual-open-button-dashboard-context').click();
+  await until(() => document.activeElement.id === 'pattern-lightbox-close', 'preview close focus');
+  assert.match(previewDialog().textContent, /Target under review: Review/);
+  assert.ok(previewDialog().querySelector('canvas[data-crop="4,3,48,24"]'));
+  const full = document.getElementById('pattern-lightbox-view');
+  assert.equal(full.textContent, 'Show full screenshot');
+  full.focus();
+  full.click();
+  assert.equal(document.activeElement.id, 'pattern-lightbox-view');
+  assert.equal(document.activeElement.textContent, 'Show element crop');
+  const outline = previewDialog().querySelector('svg[aria-hidden="true"]');
+  const checkpoint = previewDialog().querySelector('img');
+  assert.equal(outline.getAttribute('viewBox'), '0 0 120 36');
+  assert.deepEqual(['x', 'y', 'width', 'height'].map((name) =>
+    outline.querySelector('rect').getAttribute(name)), ['4', '3', '48', '24'],
+  'full screenshot highlights the whole verified crop, not the nested focus inset');
+  assert.equal(checkpoint.getAttribute('src'),
+    panel.querySelector('img[alt=""]').getAttribute('src'));
+  assert.equal(outline.hasAttribute('hidden'), true);
+  checkpoint.naturalWidth = 121;
+  checkpoint.naturalHeight = 36;
+  checkpoint.dispatchEvent(makeEvent('load'));
+  assert.equal(outline.hasAttribute('hidden'), true, 'mismatched image dimensions never get an outline');
+  checkpoint.naturalWidth = 120;
+  checkpoint.dispatchEvent(makeEvent('load'));
+  assert.equal(outline.hasAttribute('hidden'), false);
+  assert.match(previewDialog().textContent, /Outline marks the verified area/);
+  document.activeElement.click();
+  assert.ok(previewDialog().querySelector('canvas[data-crop="4,3,48,24"]'));
+  key(document.activeElement, 'Escape');
+  await until(() => document.activeElement.id === 'visual-open-button-dashboard-context', 'preview trigger focus');
+  assert.equal(previewDialog(), null);
+
+  document.getElementById('visual-open-mostly-occluded-alert-context').click();
+  assert.match(previewDialog().textContent, /Recorded target: Only the tail is visible/);
+  assert.match(previewDialog().textContent, /Context only — not element proof/);
+  assert.equal(previewDialog().querySelector('svg'), null, 'a rejected crop never gets an outline');
+  assert.equal(document.getElementById('pattern-lightbox-view'), null);
+  document.getElementById('pattern-lightbox-close').click();
+
   const runtimeImages = panel
     .querySelectorAll('img')
     .filter((image) =>
@@ -1549,6 +1741,12 @@ test('semantic pattern catalog reviews variants and observations with accessible
     /Primary button.*element evidence records block aggregate approval/s,
     'new, changed, and missing evidence remains blocking after automatic family acceptance',
   );
+  assert.match(document.getElementById('save-issues').textContent, /lack verified current coverage/);
+  const missingJump = document.getElementById('save-issues').querySelectorAll('button')
+    .find((button) => /Review historical coverage/.test(button.textContent));
+  assert.ok(missingJump);
+  missingJump.click();
+  assert.equal(document.activeElement.id, `pattern-historical-gaps-${primary.id}`);
   const statusFilter = document.getElementById(
     'pattern-evidence-status',
   );
@@ -1614,6 +1812,21 @@ test('semantic pattern catalog reviews variants and observations with accessible
     .querySelectorAll('button')
     .find((button) => /Expand all visible \(9\)/.test(button.textContent))
     .click();
+  const acceptKey = 'evidence-accept:primary-runtime-8';
+  const acceptNewObservation = panel.querySelector(`button[data-focus-key="${acceptKey}"]`);
+  assert.equal(acceptNewObservation.textContent, 'Accept this evidence');
+  assert.equal(panel.querySelector('button[data-focus-key="evidence-accept:primary-runtime-7"]'), null,
+    'changed identity requires a deliberate review');
+  const editor = document.querySelector('[data-focus-key="evidence-review:primary-runtime-8"]').parentNode;
+  assert.equal(editor.hasAttribute('open'), false);
+  acceptNewObservation.focus();
+  acceptNewObservation.click();
+  assert.match(document.activeElement.textContent, /Evidence accepted · unsaved/);
+  assert.equal(document.querySelector('[data-focus-key="evidence-review:primary-runtime-8"]').parentNode.hasAttribute('open'), false,
+    'quick acceptance skips the disclosure and select');
+  assert.match(panel.textContent, /Save pattern review to keep this change\. This does not approve the pattern/);
+  assert.equal(loadUiPatternReviewContext(root).review.evidenceReviews[primary.id].observationOverrides['primary-runtime-8'], undefined,
+    'quick acceptance is a local draft, not a save');
   panel
     .querySelectorAll('button')
     .find(
@@ -1621,11 +1834,7 @@ test('semantic pattern catalog reviews variants and observations with accessible
         button.textContent === 'Accept changed identity for review',
     )
     .click();
-  const acceptNewObservation = document.getElementById(
-    'evidence-disposition-primary-runtime-8',
-  );
-  acceptNewObservation.value = 'correct';
-  acceptNewObservation.dispatchEvent(makeEvent('change'));
+  assert.equal(document.getElementById('evidence-disposition-primary-runtime-8').value, 'correct');
   const preservedException = document.getElementById(
     'evidence-disposition-primary-runtime-9',
   );
@@ -1731,6 +1940,7 @@ test('semantic pattern catalog reviews variants and observations with accessible
     loadUiPatternReviewContext(root).review.decisions[primary.id].status,
     'approved',
   );
+  assert.match(panel.querySelector(`[data-focus-key="${acceptKey}"]`).textContent, /Evidence accepted · saved/);
 
   panel
     .querySelectorAll('button[data-list-item]')
@@ -1747,6 +1957,18 @@ test('semantic pattern catalog reviews variants and observations with accessible
   const type = document.getElementById('pattern-type');
   type.value = 'unmatched-evidence';
   type.dispatchEvent(makeEvent('change'));
+  assert.match(panel.textContent, /Destructive button is hidden by the current filters/);
+  assert.equal(document.getElementById('pattern-detail-title'), null);
+  const search = document.getElementById('pattern-search');
+  search.value = 'no matching pattern';
+  search.dispatchEvent(makeEvent('input'));
+  assert.equal(panel.querySelectorAll('button[data-list-item]').length, 0);
+  assert.equal(document.getElementById('pattern-detail-title'), null);
+  assert.match(panel.textContent, /Clear filters and show Destructive button/);
+  panel.querySelectorAll('button').find((button) => /Clear filters and show Destructive button/.test(button.textContent)).click();
+  assert.ok(document.getElementById('pattern-detail-title'));
+  document.getElementById('pattern-type').value = 'unmatched-evidence';
+  document.getElementById('pattern-type').dispatchEvent(makeEvent('change'));
   const variants = panel.querySelectorAll('button[data-list-item]');
   assert.equal(variants.length, 2);
   const unmatched = variants.find((variant) =>
@@ -1758,6 +1980,314 @@ test('semantic pattern catalog reviews variants and observations with accessible
   assert.match(panel.textContent, /Raw matcher, stable ID, and provenance/);
   assert.equal(panel.querySelector('fieldset'), null);
   assert.deepEqual(auditLabels(document), []);
+});
+
+test('utility reference disclosures keep original sightings, saved notes, and unresolved evidence separate', async (t) => {
+  const root = prepared(reviewRepo()).root;
+  const utility = semanticPatternId('inline-utility-icon-action');
+  const select = semanticPatternId('select-field');
+  const candidate = createUiPatternCandidate({
+    scan: {
+      files: ['src/App.tsx'],
+      occurrences: [],
+      componentUsages: ['ActionIcon', 'Select'].map((component, index) => ({
+        component, props: { variant: 'subtle' }, file: 'src/App.tsx', line: index + 10, column: 3,
+      })),
+    },
+    config: { patterns: {
+      components: { module: '@generic/ui' },
+      semantic: { profile: 'design-system-v1' },
+    } },
+    baseline: { debt: {} },
+    source: { test: true },
+  });
+  const review = finalizeUiPatternReview(emptyUiPatternReview(DEFAULT_UI_PATTERN_PATHS.candidate, candidate.canonicalHash), candidate);
+  const files = [DEFAULT_UI_PATTERN_PATHS.candidate, DEFAULT_UI_PATTERN_PATHS.review];
+  mkdirSync(join(root, 'ux-guard'), { recursive: true });
+  for (const [index, artifact] of [candidate, review].entries()) {
+    writeFileSync(join(root, files[index]), serializeUiPatternArtifact(artifact));
+  }
+  const original = files.map((path) => readFileSync(join(root, path), 'utf8'));
+  const crop = { x: 8, y: 8, width: 20, height: 20 };
+  const sighting = (id, name, reviewUtilityRole) => ({
+    id, kind: 'context', evidenceMode: 'element-observation',
+    alt: name, variantLabel: name, state: 'closed', width: 120, height: 80,
+    crop, paintAttestation: validPaintAttestation(crop),
+    reviewProof: { mode: 'element-observation' },
+    source: { type: 'executed-browser-journey-context', interfaceId: 'browser-ui', executionStatus: 'successful',
+      semanticPatternId: utility, useCaseId: 'fixture', checkpoint: 'initial',
+      runtime: { component: 'ActionIcon', accessibility: { ariaLabel: name } } },
+    reviewUtilityRole,
+  });
+  const picker = sighting('picker', 'Open picker', { kind: 'picker-trigger', target: select });
+  const popup = { kind: 'utility-dialog-trigger' };
+  const assets = [sighting('repeated-1', 'Tools', popup), sighting('repeated-2', 'Tools', popup),
+    sighting('reset', 'Clear', { kind: 'chat-reset' }), sighting('unknown', 'Unknown'),
+    sighting('unknown-popup', 'Unverified popup', { kind: 'dialog-trigger' }),
+    sighting('unbound-picker', 'Unbound picker', { kind: 'picker-trigger', target: select }),
+    sighting('changed', 'Changed attachment', popup), sighting('excluded', 'Misclassified utility', popup)];
+  const pickerSnapshot = uiPatternObservationSnapshot(picker);
+  const excluded = uiPatternObservationSnapshot(assets.at(-1));
+  const { document } = await loadApp(t, {
+    root, initialRoute: `&tab=ui-patterns&pattern=${utility}`,
+    // Classification and capture binding are tested separately. Inject only
+    // the render payload and an already-saved review projection here.
+    wrapFetch: (request) => async (path, init) => {
+      const response = await request(path, init);
+      if (path !== '/api/state') return response;
+      const data = await response.json();
+      data.patterns.candidate.patterns.find(({ id }) => id === utility).visualEvidence = { status: 'available', assets };
+      data.patterns.candidate.patterns.find(({ id }) => id === select).selectPickerReferences = [{
+        asset: picker, fieldId: 'original-field', historicalDisposition: { disposition: 'correct', rationale: 'Previously accepted' },
+      }];
+      data.patterns.review.evidenceReviews ??= {};
+      data.patterns.review.evidenceReviews[utility] = {
+        snapshot: { picker: pickerSnapshot, changed: {
+          ...uiPatternObservationSnapshot(assets.at(-2)), checkpoint: 'before',
+        }, excluded },
+        familyDefault: null, variantDefaults: {},
+        observationOverrides: {
+          picker: { disposition: 'correct', rationale: 'Previously accepted', expected: pickerSnapshot },
+          excluded: { disposition: 'misclassified', rationale: 'Keep this exception visible', expected: excluded },
+        },
+      };
+      return Response.json(data);
+    },
+  });
+  const panel = document.getElementById('panel-ui-patterns');
+  const toggle = (kind, open, pattern = utility) => {
+    const summary = panel.querySelector(`[data-focus-key="utility:${kind}:${pattern}"]`);
+    const details = summary.parentNode;
+    if (open) details.setAttribute('open', '');
+    else details.removeAttribute('open');
+    summary.focus();
+    details.dispatchEvent(makeEvent('toggle'));
+    return panel.querySelector(`[data-focus-key="utility:${kind}:${pattern}"]`);
+  };
+  const reference = panel.querySelector(`[data-focus-key="utility:reference:${utility}"]`);
+  assert.equal(reference.parentNode.hasAttribute('open'), false);
+  assert.equal(reference.textContent, 'Reference evidence · 2 sightings · No action needed');
+  assert.equal(panel.querySelector('[data-utility-evidence-id="repeated-1"]'), null, 'closed references do not load images');
+  assert.equal(panel.querySelector('[data-utility-evidence-id="reset"]'), null);
+  assert.match(panel.textContent, /Design note · Clear chat/);
+  assert.doesNotMatch(panel.textContent, /Open decision|pending owner decision/);
+  assert.match(panel.textContent, /Unresolved evidence · 5 sightings/);
+  for (const id of ['unknown', 'unknown-popup', 'unbound-picker', 'changed', 'excluded']) {
+    assert.ok(panel.querySelector(`[data-utility-evidence-id="${id}"]`), id);
+  }
+  assert.match(panel.textContent, /Evidence status: Changed \/ conflict/);
+  assert.match(panel.textContent, /Saved evidence disposition: Misclassified\. Keep this exception visible/);
+  assert.match(panel.textContent, /Saved decisions, notes, and evidence provenance/);
+
+  const expanded = toggle('reference', true);
+  assert.strictEqual(document.activeElement, expanded);
+  assert.match(expanded.parentNode.textContent, /Closed utility triggers · 2 sightings.*Tools \(2\)/);
+  assert.equal(panel.querySelector('[data-utility-evidence-id="picker"]'), null);
+  assert.equal(expanded.parentNode.querySelectorAll('[data-utility-evidence-id]').length, 2);
+  assert.equal(panel.querySelector('fieldset'), null, 'reference review does not acquire approval controls');
+  assert.doesNotMatch(expanded.parentNode.textContent, /Accept this evidence|No carried-forward disposition/);
+  toggle('reference', false);
+  assert.equal(panel.querySelector('[data-utility-evidence-id="repeated-1"]'), null);
+  toggle('reset', true);
+  assert.ok(panel.querySelector('[data-utility-evidence-id="reset"]'));
+  panel.querySelector(`button[data-focus-key="pattern:${select}"]`).click();
+  assert.equal(document.getElementById('pattern-detail-title').textContent, 'Select field');
+  assert.ok(panel.querySelector('fieldset'), 'the separate pattern keeps its real decision controls');
+  assert.equal(panel.querySelector('[data-utility-evidence-id="picker"]'), null);
+  const pickerDetails = toggle('picker', true, select).parentNode;
+  assert.match(pickerDetails.textContent, /does not show the list opening or a selection/);
+  const pickerView = pickerDetails.querySelector('[data-utility-evidence-id="picker"]');
+  assert.match(pickerView.textContent, /One control, two views.*Original evidence disposition: Explicitly correct\. Previously accepted/);
+  assert.equal(pickerView.querySelectorAll('canvas').length, 2);
+  assert.doesNotMatch(pickerView.textContent, /Accept this evidence/);
+  assert.equal(document.getElementById('save').disabled, true, 'navigation and inspection are not decisions');
+  assert.deepEqual(files.map((path) => readFileSync(join(root, path), 'utf8')), original);
+});
+
+test('proposed usage guidance stays with the verified review group, not unknown evidence', async (t) => {
+  const root = prepared(reviewRepo()).root;
+  const candidate = createUiPatternCandidate({
+    scan: {
+      files: ['src/App.tsx'],
+      occurrences: [],
+      componentUsages: [
+        ['Button', { variant: 'subtle' }],
+        ['Tabs', {}],
+        ['Button', { variant: 'filled' }],
+      ].map(([component, props], index) => ({
+        component, props, file: 'src/App.tsx', line: index + 10, column: 3,
+      })),
+    },
+    config: { patterns: {
+      components: { module: '@generic/ui' },
+      semantic: { profile: 'design-system-v1' },
+    } },
+    baseline: { debt: {} },
+    source: { test: true },
+  });
+  const review = finalizeUiPatternReview(
+    emptyUiPatternReview(DEFAULT_UI_PATTERN_PATHS.candidate, candidate.canonicalHash),
+    candidate,
+  );
+  const files = [
+    [DEFAULT_UI_PATTERN_PATHS.candidate, serializeUiPatternArtifact(candidate)],
+    [DEFAULT_UI_PATTERN_PATHS.review, serializeUiPatternArtifact(review)],
+  ];
+  mkdirSync(join(root, 'ux-guard'), { recursive: true });
+  for (const [path, content] of files) writeFileSync(join(root, path), content);
+
+  const variants = {
+    'inline-action': [
+      ['inline-command', 'Commands', /nearby item.*Edit or Discard draft/, /show or hide content.*navigate/],
+      ['inline-disclosure', 'Expand/collapse', /nearby content.*expanded or collapsed state/, /commands, menus, or links.*chevron alone/],
+      ['unverified-inline-action', 'Behavior not established'],
+    ],
+    'tabs-navigation': [
+      ['section-tabs', 'Fixed in-page section tabs', /predefined sections of the same page.*not dismissible/, /work areas people open and dismiss individually/],
+      ['workspace-tabs', 'Closable workspace tabs', /individually opened work areas.*dismisses that view/, /fixed page sections or to delete the underlying resource/],
+      ['unverified-tabs', 'Tab variant not established'],
+    ],
+  };
+  const { document } = await loadApp(t, {
+    root,
+    initialRoute: `&tab=ui-patterns&pattern=${semanticPatternId('inline-action')}`,
+    // Stub only the proof projection at the API boundary. Diagnostics tests
+    // verify which captured structures can receive these review variant keys.
+    wrapFetch: (request) => async (path, init) => {
+      const response = await request(path, init);
+      if (path !== '/api/state') return response;
+      const data = await response.json();
+      for (const pattern of data.patterns.candidate.patterns) {
+        const known = variants[pattern.matcher.key];
+        if (!known) continue;
+        pattern.visualEvidence = {
+          status: 'available',
+          assets: known.map(([key, label]) => ({
+            kind: 'context', id: key,
+            evidenceMode: 'element-observation',
+            width: 120, height: 48, crop: { x: 4, y: 3, width: 60, height: 24 },
+            reviewProof: { mode: 'element-observation' },
+            reviewVariant: { key, label },
+            source: {
+              useCaseId: 'inspect', journeyId: 'default', checkpoint: key,
+              route: '/inspect', semanticPatternId: pattern.id,
+            },
+          })),
+        };
+      }
+      return Response.json(data);
+    },
+  });
+  const panel = document.getElementById('panel-ui-patterns');
+  const guidanceSections = () => panel.querySelectorAll('section')
+    .filter((node) => node.classList.contains('pattern-variant-guidance'));
+  for (const [family, entries] of Object.entries(variants)) {
+    panel.querySelector(`button[data-focus-key="pattern:${semanticPatternId(family)}"]`).click();
+    assert.match(panel.textContent, /Shared proposed usage guidance.*These proposals do not set product policy/);
+    assert.doesNotMatch(panel.textContent, /edit, remove, retry, or reveal|across sessions/);
+    assert.equal(guidanceSections().length, 2);
+    for (const [key, label, use, avoid] of entries) {
+      const headingId = `pattern-evidence-variant-${key}`;
+      const heading = document.getElementById(headingId);
+      assert.equal(heading.textContent, label);
+      const guidance = panel.querySelector(`section[aria-labelledby="${headingId}"]`);
+      if (!use) {
+        assert.equal(guidance, null, 'unverified evidence has no behavior-specific advice');
+        continue;
+      }
+      const [proposal, when, whenNot] = guidance.querySelectorAll('p');
+      assert.equal(proposal.textContent, 'Proposed usage guidance');
+      assert.match(when.textContent, /^When to use: /);
+      assert.match(when.textContent, use);
+      assert.match(whenNot.textContent, /^When not to use: /);
+      assert.match(whenNot.textContent, avoid);
+    }
+  }
+  panel.querySelector(`button[data-focus-key="pattern:${semanticPatternId('primary-action')}"]`).click();
+  assert.match(panel.textContent, /For the main submit, create, continue, or confirm action in a view\./);
+  assert.equal(guidanceSections().length, 0);
+  assert.doesNotMatch(panel.textContent, /Shared proposed usage guidance/);
+  for (const [path, content] of files) assert.equal(readFileSync(join(root, path), 'utf8'), content);
+});
+
+test('Secondary treatment usage groups expose related context without changing original decisions', async (t) => {
+  const root = prepared(reviewRepo()).root;
+  const secondary = semanticPatternId('secondary-action');
+  const report = semanticPatternId('report-data-menu');
+  const candidate = createUiPatternCandidate({
+    scan: {
+      files: ['src/App.tsx'], occurrences: [],
+      componentUsages: [
+        ['Button', { variant: 'default' }, {}],
+        ['Menu', {}, { text: ['Download CSV'] }],
+      ].map(([component, props, evidence], index) => ({
+        component, props, evidence, file: 'src/App.tsx', line: index + 10, column: 3,
+      })),
+    },
+    config: { patterns: { components: { module: '@generic/ui' }, semantic: { profile: 'design-system-v1' } } },
+    baseline: { debt: {} }, source: { test: true },
+  });
+  const review = finalizeUiPatternReview(
+    emptyUiPatternReview(DEFAULT_UI_PATTERN_PATHS.candidate, candidate.canonicalHash), candidate,
+  );
+  const reviewText = serializeUiPatternArtifact(review);
+  mkdirSync(join(root, 'ux-guard'), { recursive: true });
+  writeFileSync(join(root, DEFAULT_UI_PATTERN_PATHS.candidate), serializeUiPatternArtifact(candidate));
+  writeFileSync(join(root, DEFAULT_UI_PATTERN_PATHS.review), reviewText);
+  const sighting = (id, semanticPatternId) => ({
+    kind: 'context', id, width: 120, height: 48, crop: { x: 4, y: 3, width: 60, height: 24 },
+    evidenceMode: 'element-observation', reviewProof: { mode: 'element-observation' },
+    source: {
+      useCaseId: 'inspect', journeyId: 'default', checkpoint: 'one',
+      route: '/inspect', semanticPatternId, semanticReason: 'Original raw association',
+    },
+  });
+  const rows = [
+    ['surface-action', 'Task-surface actions'],
+    ['unverified-usage', 'Usage not established'],
+    ['report-menu', 'Report menu triggers'],
+  ];
+  const { document } = await loadApp(t, {
+    root, initialRoute: `&tab=ui-patterns&pattern=${secondary}`,
+    wrapFetch: (request) => async (path, init) => {
+      const response = await request(path, init);
+      if (path !== '/api/state') return response;
+      const data = await response.json();
+      const patterns = data.patterns.candidate.patterns;
+      patterns.find(({ id }) => id === secondary).visualEvidence = {
+        status: 'available',
+        assets: rows.map(([key, label]) => ({
+          ...sighting(key, secondary), reviewVariant: { key: `secondary-${key}`, label },
+          semanticAdvisories: [{
+            diagnostic: label,
+            ...(key === 'report-menu' ? { relatedPattern: { id: report, name: 'Report and data menu', observationId: 'popup' } } : {}),
+          }],
+        })),
+      };
+      patterns.find(({ id }) => id === report).visualEvidence = {
+        status: 'available',
+        assets: [{
+          ...sighting('popup', report), evidenceMode: 'checkpoint-context', reviewProof: { mode: 'checkpoint-context' },
+        }],
+      };
+      return Response.json(data);
+    },
+  });
+  const panel = document.getElementById('panel-ui-patterns');
+  for (const [key, label] of rows) {
+    assert.equal(document.getElementById(`pattern-evidence-variant-secondary-${key}`).textContent, label);
+  }
+  assert.match(panel.textContent, /decision concerns when to use a supporting action/);
+  assert.match(panel.textContent, /paint-attested records \(not usage proof\)/);
+  assert.match(panel.textContent, /3 cropped treatment observations/);
+  assert.match(panel.textContent, /Original association: neutral bordered button implementation, not verified usage/);
+  assert.doesNotMatch(panel.textContent, /Original raw association/);
+  const link = panel.querySelector(`a[href="#tab=ui-patterns&pattern=${report}"]`);
+  assert.match(link.textContent, /Open Report and data menu evidence/);
+  link.click();
+  assert.match(panel.textContent, /Context only — not element proof/);
+  assert.match(panel.textContent, /inspect · default · one · \/inspect · popup/);
+  assert.equal(readFileSync(join(root, DEFAULT_UI_PATTERN_PATHS.review), 'utf8'), reviewText);
 });
 
 test('context-only diagnostics stay outside approval while mixed element proof saves cleanly', async (t) => {
@@ -1780,6 +2310,8 @@ test('context-only diagnostics stay outside approval while mixed element proof s
           line: 20,
           column: 3,
         },
+        { component: 'Modal', props: {}, file: 'src/App.tsx', line: 30, column: 3 },
+        { component: 'Drawer', props: {}, file: 'src/App.tsx', line: 40, column: 3 },
       ],
       occurrences: [],
     },
@@ -1798,6 +2330,11 @@ test('context-only diagnostics stay outside approval while mixed element proof s
   let navigation = candidate.patterns.find(
     ({ id }) => id === semanticPatternId('application-navigation'),
   );
+  const dialogs = candidate.patterns.find(
+    ({ id }) => id === semanticPatternId('dialog-overlay'),
+  );
+  const dialogVariants = Object.fromEntries(candidate.implementationVariants
+    .map(({ id, matcher }) => [matcher.component, id]));
   const primaryVariant = primary.implementationVariants[0].patternId;
   const navigationVariant = navigation.implementationVariants[0].patternId;
   const runtimeAsset = ({
@@ -1808,6 +2345,8 @@ test('context-only diagnostics stay outside approval while mixed element proof s
     checkpoint,
     proof,
     hash,
+    role,
+    label,
   }) => ({
     id,
     kind: 'context',
@@ -1819,7 +2358,7 @@ test('context-only diagnostics stay outside approval while mixed element proof s
     height: 48,
     alt: `${component} runtime record at ${checkpoint}.`,
     state: 'journey-visible',
-    variantLabel: `${component} runtime`,
+    variantLabel: label ?? `${component} runtime`,
     source: {
       type: 'executed-browser-journey-context',
       interfaceId: 'browser-ui',
@@ -1833,10 +2372,11 @@ test('context-only diagnostics stay outside approval while mixed element proof s
       semanticClassification: 'classified',
       patternVariantId: variant,
       elementFingerprint: hash.repeat(24),
-      semanticReason: `${component} is associated with ${pattern.name}.`,
+      semanticReason: `${component} was observed by the runtime adapter.`,
       runtime: {
         component,
         adapter: 'generic-v1',
+        ...(role ? { role } : {}),
         accessibility: { text: `${component} ${checkpoint}` },
       },
     },
@@ -1885,6 +2425,17 @@ test('context-only diagnostics stay outside approval while mixed element proof s
       hash: ((index % 14) + 1).toString(16),
     }),
   );
+  const modal = runtimeAsset({
+    id: 'modal-proof', pattern: dialogs, variant: dialogVariants.Modal,
+    component: 'Modal', role: 'dialog', checkpoint: 'create-item', proof: true,
+    hash: 'd', label: 'Create item',
+  });
+  const drawer = runtimeAsset({
+    id: 'drawer-example', pattern: dialogs, variant: dialogVariants.Drawer,
+    component: 'Drawer', role: 'dialog', checkpoint: 'item-filters', proof: true,
+    hash: 'e', label: 'Item filters',
+  });
+  const { paintAttestation: _attestation, ...drawerWithoutProof } = drawer;
   candidate = applyUiPatternVisualManifest(
     candidate,
     createUiPatternVisualManifest({
@@ -1904,6 +2455,13 @@ test('context-only diagnostics stay outside approval while mixed element proof s
           contextReason: null,
           assets: navigationAssets,
         },
+        {
+          patternId: dialogs.id,
+          status: 'available',
+          reason: null,
+          contextReason: null,
+          assets: [modal, drawerWithoutProof],
+        },
       ],
     }),
     {
@@ -1911,6 +2469,36 @@ test('context-only diagnostics stay outside approval while mixed element proof s
       sha256: `sha256:${'f'.repeat(64)}`,
     },
   );
+  const candidateBytes = serializeUiPatternArtifact(candidate);
+  const capturedDialogs = candidate.patterns.find(({ id }) => id === dialogs.id);
+  const present = (assets, metadata = {}) =>
+    createUiPatternReviewPayloadCandidate({ patterns: [{
+      ...capturedDialogs,
+      ...metadata,
+      visualEvidence: { ...capturedDialogs.visualEvidence, assets },
+    }] }).patterns[0];
+  const genericDialog = { ...modal, source: {
+    ...modal.source,
+    runtime: { ...modal.source.runtime, component: 'Unknown' },
+  } };
+  const unresolvedDrawer = { ...drawer, source: {
+    ...drawer.source, semanticClassification: 'unresolved',
+  } };
+  assert.equal(present([]).reviewPresentation.name, 'Dialogs');
+  assert.equal(present([genericDialog, drawerWithoutProof]).reviewPresentation.name, 'Dialogs');
+  assert.equal(present([modal, unresolvedDrawer]).reviewPresentation.name, 'Modal dialogs');
+  assert.equal(present([drawer]).reviewPresentation.name, 'Drawers');
+  const mixed = present([modal, drawer]);
+  assert.equal(mixed.reviewPresentation.name, 'Dialogs and drawers');
+  assert.deepEqual(mixed.visualEvidence.assets.map(({ reviewComponentName }) => reviewComponentName),
+    ['Modal dialog', 'Drawer']);
+  const authored = present([modal], { name: 'Task confirmation', description: 'Confirm the changes.' });
+  assert.equal(authored.name, 'Task confirmation');
+  assert.equal(authored.description, 'Confirm the changes.');
+  assert.equal(authored.reviewPresentation.name, undefined);
+  assert.equal(authored.reviewPresentation.description, undefined);
+  assert.equal(authored.visualEvidence.assets[0].variantLabel, 'Create item');
+  assert.equal(serializeUiPatternArtifact(candidate), candidateBytes);
   primary = candidate.patterns.find(({ id }) => id === primary.id);
   navigation = candidate.patterns.find(({ id }) => id === navigation.id);
   const review = emptyUiPatternReview(
@@ -1935,7 +2523,7 @@ test('context-only diagnostics stay outside approval while mixed element proof s
   const panel = document.getElementById('panel-ui-patterns');
   assert.match(
     panel.textContent,
-    /1 included valid element proof · 0 owner-excluded element evidence · 10 context-only diagnostics · 0 unresolved or flagged element evidence/,
+    /1 included valid element proof · 0 owner-excluded element evidence · 10 context-only diagnostics · 0 unresolved or flagged current element evidence · 0 retired historical captures · 0 historical coverage gaps/,
   );
   const primaryContext = panel
     .querySelectorAll('details')
@@ -1987,7 +2575,7 @@ test('context-only diagnostics stay outside approval while mixed element proof s
     .click();
   assert.match(
     panel.textContent,
-    /0 included valid element proof · 0 owner-excluded element evidence · 25 context-only diagnostics · 0 unresolved or flagged element evidence/,
+    /0 included valid element proof · 0 owner-excluded element evidence · 25 context-only diagnostics · 0 unresolved or flagged current element evidence · 0 retired historical captures · 0 historical coverage gaps/,
   );
   let navigationContext = panel
     .querySelectorAll('details')
@@ -2044,6 +2632,25 @@ test('context-only diagnostics stay outside approval while mixed element proof s
     undefined,
     'blocked context-only approval is not saved',
   );
+  const dialogItem = panel.querySelector(`button[data-focus-key="pattern:${dialogs.id}"]`);
+  assert.match(dialogItem.textContent, /^Modal dialogs/);
+  assert.doesNotMatch(dialogItem.textContent, /drawer|overlay family/i);
+  dialogItem.click();
+  assert.equal(document.getElementById('pattern-detail-title').textContent, 'Modal dialogs');
+  assert.match(panel.textContent, /A modal dialog blocks interaction with the page until it closes\./);
+  assert.match(panel.textContent, /When people need to finish or dismiss a task before returning to the page\./);
+  assert.match(panel.textContent, /A source link does not mean that variant was observed\./);
+  assert.doesNotMatch(panel.textContent, /Dialog and drawer overlay|labelled modal or drawer/);
+  panel.querySelectorAll('button')
+    .find((button) => /Expand all visible/.test(button.textContent)).click();
+  assert.match(panel.textContent, /Create item.*Element observation · Modal dialog/);
+  assert.doesNotMatch(panel.textContent, /Dialog and drawer overlay|Element observation · Drawer/);
+  const search = document.getElementById('pattern-search');
+  search.value = 'modal dialogs';
+  search.dispatchEvent(makeEvent('input'));
+  assert.match(panel.querySelector('button[data-list-item]').textContent, /^Modal dialogs/);
+  assert.equal(readFileSync(join(root, DEFAULT_UI_PATTERN_PATHS.candidate), 'utf8'), candidateBytes);
+  assert.deepEqual(loadUiPatternReviewContext(root).review, saved);
   assert.deepEqual(auditLabels(document), []);
 });
 
@@ -2917,6 +3524,7 @@ test('the Audit tab shows the saved advisory result and excludes unsaved edits',
   );
 
   document.getElementById('tab-use-cases').click();
+  showUseCases(document, 'approved');
   document
     .getElementById('panel-use-cases')
     .querySelectorAll('button[data-list-item]')
@@ -2950,6 +3558,7 @@ test('the Audit tab shows the saved advisory result and excludes unsaved edits',
   );
 
   document.getElementById('tab-use-cases').click();
+  showUseCases(document, 'needs-review');
   document
     .getElementById('panel-use-cases')
     .querySelectorAll('button[data-list-item]')
@@ -3345,11 +3954,12 @@ test('existing catalog definitions are searchable and owner overlap reconciles t
     audit: () => reviewAuditFixture(context(root)),
   });
   const panel = document.getElementById('panel-use-cases');
-  assert.match(panel.textContent, /Existing catalog \(4 shown\)/);
-  assert.match(
-    panel.textContent,
-    /1 of 4 proposal decisions complete · 4 existing catalog definitions · showing 8 of 8 \(4 existing, 4 proposals\/additions\)/,
-  );
+  assert.equal(document.getElementById('use-case-status').value, 'needs-review');
+  assert.match(useCaseCard(document, 'new-use-case-1').textContent, /Needs reviewApproved · Reconcile overlap/);
+  assert.equal(useCaseCard(document, 'configure-storage-classes'), null, 'the proposal owns overlap work, so it is counted once');
+  showUseCases(document, 'all');
+  assert.match(panel.textContent, /Existing catalog \(4\)/);
+  assert.equal(document.getElementById('use-case-list-count').textContent, '8 of 8 shown');
   assert.equal(
     panel.querySelectorAll('button[data-list-item]').length,
     8,
@@ -3380,7 +3990,7 @@ test('existing catalog definitions are searchable and owner overlap reconciles t
       .querySelectorAll('span')
       .filter(({ classList }) => classList.contains('badge'))
       .map(({ textContent }) => textContent),
-    ['Coverage adequate', 'Active catalog'],
+    ['Approved'],
   );
   assert.equal(
     document.getElementById('detail-title').textContent,
@@ -3398,14 +4008,9 @@ test('existing catalog definitions are searchable and owner overlap reconciles t
   assert.equal(document.getElementById('field-starts').hasAttribute('readonly'), true);
   assert.match(
     panel.textContent,
-    /Active catalog.*Coverage adequate.*no Approve button/s,
+    /Active catalog.*Coverage is tracked separately/s,
   );
-  assert.equal(
-    panel
-      .querySelectorAll('button')
-      .filter((button) => /Approve/.test(button.textContent)).length,
-    0,
-  );
+  assert.equal(document.getElementById('decision-approve'), null);
   assert.ok(
     document.querySelector(
       'button[data-focus-key="revise-existing-definition"]',
@@ -3427,7 +4032,7 @@ test('existing catalog definitions are searchable and owner overlap reconciles t
       .querySelectorAll('span')
       .filter(({ classList }) => classList.contains('badge'))
       .map(({ textContent }) => textContent),
-    ['Coverage adequate', 'Active catalog'],
+    ['Approved'],
   );
   assert.equal(
     document.getElementById('detail-title').textContent,
@@ -3484,6 +4089,7 @@ test('existing catalog definitions are searchable and owner overlap reconciles t
       document.getElementById('decision-revise-existing')?.disabled === false,
     'evaluated stable-ID revision draft',
   );
+  assert.match(useCaseCard(document, 'configure-storage-classes').textContent, /Needs reviewReview revision draft/);
   assert.equal(document.getElementById('decision-pending').checked, true);
   assert.equal(
     document.getElementById('decision-revise-existing').disabled,
@@ -3550,14 +4156,12 @@ test('existing catalog definitions are searchable and owner overlap reconciles t
   assert.match(preview, /owner: storage-platform/);
   assert.match(preview, /Runtime evidence is not yet bound/);
 
-  const status = document.getElementById('use-case-status');
-  status.value = 'semantic:revision-saved';
-  status.dispatchEvent(makeEvent('change'));
-  const revisedMatches = panel.querySelectorAll('button[data-list-item]');
-  assert.equal(revisedMatches.length, 1);
+  showUseCases(document, 'needs-review');
+  assert.equal(useCaseCard(document, 'configure-storage-classes'), null);
+  showUseCases(document, 'approved');
   assert.match(
-    revisedMatches[0].textContent,
-    /Manage storage service offerings.*Revision saved/,
+    useCaseCard(document, 'configure-storage-classes').textContent,
+    /Manage storage service offeringsApprovedSaved revision/,
   );
 });
 
@@ -3588,6 +4192,9 @@ test('one approval follows the current definition and reset preserves approval i
   assert.equal(saved.proposals['review-dashboard'].action, 'revise');
   assert.equal(saved.proposals['review-dashboard'].fields.goal, 'Review activity before starting work.');
 
+  assert.equal(useCaseCard(document, 'review-dashboard'), null);
+  showUseCases(document, 'approved');
+  useCaseCard(document, 'review-dashboard').click();
   goal = document.getElementById('field-goal');
   goal.value = 'Review activity and identify priorities.';
   goal.dispatchEvent(makeEvent('input'));
@@ -3605,44 +4212,191 @@ test('one approval follows the current definition and reset preserves approval i
   assert.equal(confirmCalls.length, 0);
 });
 
-test('merge requires a searchable explicit target and previews what will move', async (t) => {
-  const { document, root } = await loadApp(t);
-  document
-    .getElementById('panel-use-cases')
-    .querySelectorAll('button[data-list-item]')
-    .find((button) => /Archive a record/.test(button.textContent))
-    .click();
-  const merge = document.getElementById('decision-merge');
-  assert.equal(merge.disabled, false);
-  merge.checked = true;
-  merge.dispatchEvent(makeEvent('change'));
-  assert.equal(document.activeElement, document.getElementById('merge-target-search'));
-  assert.equal(document.getElementById('save').disabled, true, 'opening the picker is not a completed decision');
-  assert.match(document.getElementById('panel-use-cases').textContent, /Merge this proposal into …/);
+test('owner queue separates saved decisions from remaining review work across reloads', async (t) => {
+  await t.test('preview an explicit merge and open the saved destination', async (phase) => {
+    const { document, root } = await loadApp(phase);
+    const panel = document.getElementById('panel-use-cases');
+    useCaseCard(document, 'archive-record').click();
+    const merge = document.getElementById('decision-merge');
+    assert.equal(merge.disabled, false);
+    merge.checked = true;
+    merge.dispatchEvent(makeEvent('change'));
+    assert.equal(document.activeElement, document.getElementById('merge-target-search'));
+    assert.equal(document.getElementById('save').disabled, true, 'opening the picker is not a completed decision');
+    assert.match(panel.textContent, /Merge this proposal into …/);
 
-  const pendingTarget = document.querySelector('button[data-focus-key="merge-target:export-records"]');
-  assert.equal(pendingTarget.disabled, true);
-  assert.match(pendingTarget.textContent, /Must first be approved/);
-  const existingTarget = document.querySelector('button[data-focus-key="merge-target:create-record"]');
-  assert.equal(existingTarget.disabled, false);
-  assert.match(existingTarget.textContent, /surface\(s\).*workflow\(s\).*entry point\(s\)/);
+    const pendingTarget = document.querySelector('button[data-focus-key="merge-target:export-records"]');
+    assert.equal(pendingTarget.disabled, true);
+    assert.match(pendingTarget.textContent, /Must first be approved/);
+    const existingTarget = document.querySelector('button[data-focus-key="merge-target:create-record"]');
+    assert.equal(existingTarget.disabled, false);
+    assert.match(existingTarget.textContent, /surface\(s\).*workflow\(s\).*entry point\(s\)/);
 
-  const search = document.getElementById('merge-target-search');
-  search.value = 'create';
-  search.dispatchEvent(makeEvent('input'));
-  assert.equal(document.activeElement, document.getElementById('merge-target-search'), 'search keeps keyboard focus');
-  assert.equal(document.querySelector('button[data-focus-key="merge-target:export-records"]'), null);
-  document.querySelector('button[data-focus-key="merge-target:create-record"]').click();
-  await until(() => /Merge preview: archive-record → create-record/.test(document.getElementById('panel-use-cases').textContent), 'merge preview');
-  assert.match(document.getElementById('panel-use-cases').textContent, /workflow mapping\(s\) will resolve to the target/);
-  assert.match(document.getElementById('panel-use-cases').textContent, /source title, persona, goal, success outcome/i);
-  assert.equal(document.getElementById('save').disabled, false);
-  assert.deepEqual(auditLabels(document), []);
+    const search = document.getElementById('merge-target-search');
+    search.value = 'create';
+    search.dispatchEvent(makeEvent('input'));
+    assert.equal(document.activeElement, document.getElementById('merge-target-search'), 'search keeps keyboard focus');
+    assert.equal(document.querySelector('button[data-focus-key="merge-target:export-records"]'), null);
+    document.querySelector('button[data-focus-key="merge-target:create-record"]').click();
+    await until(() => /Merge preview: archive-record → create-record/.test(panel.textContent), 'merge preview');
+    assert.match(panel.textContent, /workflow mapping\(s\) will resolve to the target/);
+    assert.match(panel.textContent, /source title, persona, goal, success outcome/i);
+    assert.equal(document.getElementById('save').disabled, false);
+    assert.match(useCaseCard(document, 'archive-record').textContent, /Needs reviewSave merge/);
+    assert.deepEqual(auditLabels(document), []);
 
-  document.getElementById('save').click();
-  await until(() => /Saved revision 1/.test(document.getElementById('save-confirmation').textContent), 'merge save');
-  const saved = JSON.parse(readFileSync(join(root, DEFAULT_REVIEW_PATHS.review), 'utf8'));
-  assert.deepEqual(saved.proposals['archive-record'], { action: 'merge', into: 'create-record' });
+    document.getElementById('save').click();
+    await until(() => /Saved revision 1/.test(document.getElementById('save-confirmation').textContent), 'merge save');
+    const saved = JSON.parse(readFileSync(join(root, DEFAULT_REVIEW_PATHS.review), 'utf8'));
+    assert.deepEqual(saved.proposals['archive-record'], { action: 'merge', into: 'create-record' });
+    assert.equal(useCaseCard(document, 'archive-record'), null);
+    showUseCases(document, 'closed');
+    useCaseCard(document, 'archive-record').click();
+    assert.match(useCaseCard(document, 'archive-record').textContent, /ClosedSuperseded by merge/);
+    panel.querySelectorAll('button')
+      .find(({ textContent }) => textContent.startsWith('Open merge destination:')).click();
+    assert.equal(document.getElementById('use-case-status').value, 'approved');
+    assert.ok(useCaseCard(document, 'create-record').hasAttribute('aria-current'));
+  });
+
+  const draftValue = draft();
+  Object.assign(draftValue.proposals.find(({ id }) => id === 'export-records'), {
+    title: 'Create a record', goal: 'Create a record.', success: 'The record appears.',
+    persona: 'Operator', tier: 'primary', effect: 'create',
+    starts: [{ nav_id: 'records', route: '/records' }],
+  });
+  const root = prepared(reviewRepo({ draftValue })).root;
+  const review = context(root);
+  const savedPath = join(root, DEFAULT_REVIEW_PATHS.review);
+  saveReview(review, {
+    ...freshReview(review),
+    mappings: {
+      'workflow:bulk-import': {
+        disposition: 'supporting-workflow', useCaseIds: ['create-record'], rationale: 'Supports record creation.',
+      },
+    },
+    added: [
+      {
+        id: 'legacy-addition', origin: 'added', title: 'Find the operator manual',
+        persona: 'Operator', tier: 'tertiary', effect: 'read',
+        goal: 'Locate reference documents.', success: 'A manual opens.',
+      },
+      { id: 'replacement-proposal', origin: 'added', decision: 'pending', title: 'Replacement proposal' },
+    ],
+  });
+  let savedBytes;
+  const changes = (document, id, type, value) => {
+    const field = document.getElementById(id);
+    if (value !== undefined) field.value = value;
+    else field.checked = true;
+    field.dispatchEvent(makeEvent(type));
+  };
+  await t.test('stage approval, rejection, split and exclusion', async (phase) => {
+    const { document } = await loadApp(phase, { root, initialRoute: '&tab=use-cases' });
+    const panel = document.getElementById('panel-use-cases');
+    const filter = () => document.getElementById('use-case-status');
+    const row = (id) => useCaseCard(document, id);
+    const saveAt = async (revision) => {
+      document.getElementById('save').click();
+      await until(() => document.getElementById('save-confirmation').textContent.includes(`Saved revision ${revision}`));
+    };
+    assert.equal(filter().value, 'needs-review');
+    assert.deepEqual(filter().querySelectorAll('option').map(({ textContent }) => textContent),
+      ['Needs review (4)', 'Approved (2)', 'Closed (0)', 'All (6)']);
+    assert.equal(row('legacy-addition'), null, 'legacy add-and-save approval and coverage warnings do not create work');
+    assert.match(row('export-records').textContent, /Reconcile overlap/);
+    assert.match(document.querySelector('button[data-focus-key="subject:workflow:bulk-import"]').textContent, /Supporting workflow/);
+    assert.ok(row('replacement-proposal'));
+    changes(document, 'use-case-search', 'input', 'nonexistent entry');
+    assert.match(panel.textContent, /No use cases match this search or outcome/);
+    assert.equal(document.getElementById('detail-title'), null);
+    changes(document, 'use-case-search', 'input', '');
+    showUseCases(document, 'closed');
+    assert.match(panel.textContent, /No rejected or superseded proposals/);
+    showUseCases(document, 'needs-review');
+
+    row('review-dashboard').click();
+    changes(document, 'decision-approve', 'change');
+    await until(() => row('review-dashboard')?.textContent.includes('Save approval'));
+    await saveAt(2);
+    assert.equal(row('review-dashboard'), null);
+
+    row('export-records').click();
+    changes(document, 'decision-note', 'input', 'Already handled by the active create-record definition.');
+    changes(document, 'decision-reject', 'change');
+    await until(() => row('export-records')?.textContent.includes('Save rejection'));
+    await saveAt(3);
+    assert.equal(row('export-records'), null);
+
+    row('archive-record').click();
+    changes(document, 'decision-split', 'change');
+    await until(() => row('archive-record')?.textContent.includes('Save split'));
+    await saveAt(4);
+    assert.equal(row('archive-record'), null);
+    assert.ok(row('replacement-proposal'), 'a live undecided replacement is still in the queue');
+    assert.match(row('archive-record-part-1').textContent, /Needs reviewComplete split part/);
+
+    document.getElementById('tab-coverage').click();
+    document.querySelector('button[data-focus-key="subject:surface:dashboard"]').click();
+    changes(document, 'disposition-excluded', 'change');
+    changes(document, 'mapping-rationale', 'input', 'This surface is outside the inventory assessment.');
+    await saveAt(5);
+    savedBytes = readFileSync(savedPath, 'utf8');
+    const saved = JSON.parse(savedBytes);
+    assert.deepEqual(saved.proposals['review-dashboard'], { action: 'approve' });
+    assert.deepEqual(saved.proposals['export-records'], { action: 'reject', note: 'Already handled by the active create-record definition.' });
+    assert.deepEqual(saved.proposals['archive-record'], {
+      action: 'split', parts: ['archive-record-part-1', 'archive-record-part-2'],
+    });
+    assert.deepEqual(saved.mappings['surface:dashboard'], {
+      disposition: 'excluded', useCaseIds: ['review-dashboard'], rationale: 'This surface is outside the inventory assessment.',
+    });
+    assert.equal(saved.added.find(({ id }) => id === 'legacy-addition').decision, undefined);
+  });
+  await t.test('reload the queue and reach closed details and parts', async (phase) => {
+    const { document, window } = await loadApp(phase, {
+      root, initialRoute: '&tab=use-cases&use-case=archive-record',
+    });
+    const panel = document.getElementById('panel-use-cases');
+    const row = (id) => useCaseCard(document, id);
+    assert.equal(readFileSync(savedPath, 'utf8'), savedBytes, 'loading and filtering do not rewrite the saved review');
+    assert.equal(document.getElementById('use-case-status').value, 'closed',
+      'an old deep link opens the original in its new view');
+    assert.match(row('archive-record').textContent, /ClosedSuperseded by split/);
+    assert.match(row('export-records').textContent, /ClosedRejected/);
+    assert.match(panel.textContent, /Out-of-scope surfaces and workflows are recorded separately in Coverage/);
+    document.querySelector('button[data-focus-key="open-part:archive-record-part-1"]').click();
+    assert.match(window.location.hash, /use-case=archive-record-part-1/);
+    assert.equal(document.getElementById('use-case-status').value, 'needs-review');
+    assert.equal(document.getElementById('use-case-list-count').textContent, '3 of 3 shown');
+
+    for (const id of ['archive-record-part-1', 'archive-record-part-2']) {
+      row(id).click();
+      changes(document, 'field-goal', 'input', `Find ${id}.`);
+      changes(document, 'field-success', 'input', `Complete ${id}.`);
+      await until(() => row(id)?.textContent.includes('Save split part'));
+    }
+    row('replacement-proposal').click();
+    document.querySelector('button[data-focus-key="remove-added"]').click();
+    document.getElementById('save').click();
+    await until(() => document.getElementById('save-confirmation').textContent.includes('Saved revision 6'));
+    assert.match(panel.textContent, /You’re caught up/);
+    assert.equal(document.getElementById('detail-title'), null);
+    showUseCases(document, 'approved');
+    assert.match(row('archive-record-part-1').textContent, /ApprovedPart of a saved split/);
+    assert.match(row('legacy-addition').textContent, /Approved/);
+    assert.equal(JSON.parse(readFileSync(savedPath, 'utf8')).revision, JSON.parse(savedBytes).revision + 1);
+    assert.deepEqual(auditLabels(document), []);
+  });
+  await t.test('reload a caught-up queue', async (phase) => {
+    const { document } = await loadApp(phase, { root, initialRoute: '&tab=use-cases' });
+    const panel = document.getElementById('panel-use-cases');
+    assert.equal(document.getElementById('use-case-status').value, 'needs-review');
+    assert.match(panel.textContent, /You’re caught up/);
+    assert.equal(panel.querySelectorAll('button[data-list-item]').length, 0,
+      'rejected overlap and coverage information do not put approved definitions back in the queue');
+    assert.equal(readFileSync(join(root, 'ux/use-cases.yml'), 'utf8'), CATALOG);
+  });
 });
 
 test('decisions keep focus and save leaves one lifecycle-aware rerun action', async (t) => {

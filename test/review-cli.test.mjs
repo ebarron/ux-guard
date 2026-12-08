@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { main } from '../lib/cli.mjs';
 import { createJourneyPolicy } from '../lib/journey-policy.mjs';
@@ -17,6 +17,12 @@ import { reviewAuditHash } from '../lib/review-audit.mjs';
 import { REVIEW_AGENT_PROMPTS } from '../lib/review-command.mjs';
 import { reviewRerunMarkerPath } from '../lib/review-rerun.mjs';
 import { DEFAULT_REVIEW_PATHS, saveReview } from '../lib/review-store.mjs';
+import { sha256 } from '../lib/run-contract.mjs';
+import {
+  createUiPatternCandidate, createUiPatternVisualManifest, emptyUiPatternReview,
+  parseUiPatternCandidate, parseUiPatternReview,
+  prepareUiPatternReviewDraft, serializeUiPatternArtifact,
+} from '../lib/ui-patterns.mjs';
 import { ownerTargets, runFor } from './contract-helpers.mjs';
 import { capture, config, tempRepo } from './helpers.mjs';
 import { context, draft, freshReview, listFiles, prepared, reviewRepo } from './review-helpers.mjs';
@@ -79,6 +85,42 @@ test('review --format json reports status without starting the app or writing fi
   assert.equal(document.safety.policyChanged, false);
   assert.match(document.activateCommand, /review activate/);
   assert.deepEqual(listFiles(root), before);
+});
+
+test('review app selects the exact staged pattern candidate and owner file', async () => {
+  const { root } = prepared(reviewRepo());
+  const selection = 'ux-guard/owner-bundle';
+  const candidatePath = `${selection}/ui-pattern-candidate.json`;
+  const reviewPath = `${selection}/ui-pattern-review.json`;
+  const candidate = createUiPatternCandidate({
+    scan: { files: [], occurrences: [], componentUsages: [] },
+    config: { patterns: { components: { module: 'example-ui' } } },
+    baseline: { debt: {} }, source: {},
+  });
+  const args = ['--root', root, 'review', '--format', 'json', '--ui-pattern-bundle', selection];
+  const readStatus = () => run(args);
+  const missing = await readStatus();
+  assert.equal(missing.code, 2, missing.err);
+  assert.match(missing.err, /owner-bundle\/ui-pattern-candidate.json is unavailable/);
+  mkdirSync(join(root, selection));
+  writeFileSync(join(root, candidatePath), serializeUiPatternArtifact(candidate));
+  const missingReview = await readStatus();
+  assert.equal(missingReview.code, 2, missingReview.err);
+  assert.match(missingReview.err, /owner-bundle\/ui-pattern-review.json is unavailable/);
+  const review = (path) => serializeUiPatternArtifact(emptyUiPatternReview(path, candidate.canonicalHash));
+  writeFileSync(join(root, reviewPath), review('ux-guard/ui-pattern-candidate.json'));
+  const mismatch = await readStatus();
+  assert.equal(mismatch.code, 2, mismatch.err);
+  assert.match(mismatch.err, /binds ux-guard\/ui-pattern-candidate.json, not ux-guard\/owner-bundle/);
+  writeFileSync(join(root, reviewPath), review(candidatePath));
+  const before = listFiles(root);
+  const status = await readStatus();
+  assert.equal(status.code, 0, status.err);
+  assert.deepEqual(listFiles(root), before);
+  assert.equal(readFileSync(join(root, reviewPath), 'utf8'), review(candidatePath));
+  const conflicting = await run([...args, '--ui-pattern-review', 'ux-guard/other.json']);
+  assert.equal(conflicting.code, 2, conflicting.err);
+  assert.match(conflicting.err, /Select either --ui-pattern-bundle or --ui-pattern-review/);
 });
 
 test('review audit assesses the exact saved preview against an explicit trusted base without writing', async () => {
@@ -269,6 +311,195 @@ test('review rerun commands own the validated in-progress and completion marker 
     readFileSync(join(root, DEFAULT_REVIEW_PATHS.preview), 'utf8'),
     previewBefore,
   );
+});
+
+function stagedRerunFixture() {
+  const root = reviewRepo({
+    git: true,
+    extra: {
+      'ux/patterns-baseline.json': { version: 1, controlValues: {},
+        debt: Object.fromEntries(['inline-style', 'hard-coded-color', 'px-literal',
+          'raw-button', 'icon-library'].map((key) => [key, {}])) },
+    },
+  });
+  const ctx = prepared(root);
+  saveReview(ctx, {
+    ...freshReview(ctx),
+    proposals: { 'review-dashboard': { action: 'approve' } },
+  });
+  const { candidate, review, preview, draft: draftPath } = DEFAULT_REVIEW_PATHS;
+  const marker = reviewRerunMarkerPath(review);
+  const stage = 'ux-guard/exact-rerun';
+  const cli = (sub, options = ['--rerun-stage', stage]) => run([
+    '--root', root, 'review', sub, '--base', 'HEAD', '--candidate', candidate,
+    '--review', review, '--preview', preview, '--format', 'json', ...options,
+  ]);
+  const read = (path) => readFileSync(join(root, path), 'utf8');
+  const write = (path, text) => writeFileSync(join(root, path), text);
+  const select = () => [candidate, review, preview].map(read);
+  const draftUpdate = () => {
+    const updated = JSON.parse(read(draftPath));
+    updated.proposals[0].assessmentNotes.push('Current repository assessment note.');
+    write(draftPath, `${JSON.stringify(updated, null, 2)}\n`);
+  };
+  return { root, cli, read, write, select, draftUpdate, stage, marker, review };
+}
+
+test('rerun stages a changed assessment and completes over the byte-exact owner review', async () => {
+  const { cli, select, read, draftUpdate, stage } = stagedRerunFixture();
+  const frozen = select();
+  const premature = await cli('refresh');
+  assert.equal(premature.code, 2);
+  assert.match(premature.err, /matching rerun-start marker/);
+  const started = await cli('rerun-start');
+  assert.equal(started.code, 0, started.err);
+  const initial = JSON.parse(started.out).marker;
+  assert.equal(initial.assessmentStage, stage);
+  assert.deepEqual(JSON.parse((await cli('rerun-start')).out), JSON.parse(started.out));
+  draftUpdate();
+  const stageResult = await cli('refresh');
+  assert.equal(stageResult.code, 0, stageResult.err);
+  const stageInfo = JSON.parse(stageResult.out);
+  assert.equal(stageInfo.runId, initial.run.id);
+  assert.equal(stageInfo.authority.savedReview.sha256, initial.started.savedReview.sha256);
+  assert.notEqual(stageInfo.candidate.sha256, initial.started.candidate.sha256);
+  assert.match(read(stageInfo.candidate.path), /Current repository assessment note/);
+  assert.deepEqual(select(), frozen);
+  assert.equal((await cli('refresh')).out, stageResult.out);
+
+  const audited = await cli('audit');
+  assert.equal(audited.code, 0, audited.err);
+  const audit = JSON.parse(audited.out);
+  assert.equal(audit.provenance.assessmentRefresh.candidate.path, stageInfo.candidate.path);
+  assert.equal(audit.provenance.review.sha256, initial.started.savedReview.sha256);
+  assert.equal(audit.catalogs.preview.path, stageInfo.inactivePreview.path);
+  const completed = await cli('rerun-complete');
+  assert.equal(completed.code, 0, completed.err);
+  const done = JSON.parse(completed.out).marker;
+  assert.equal(done.run.id, initial.run.id);
+  assert.equal(done.status, 'completed-with-gaps');
+  assert.equal(done.completion.savedReview.sha256, initial.started.savedReview.sha256);
+  assert.equal(done.completion.inputs.assessmentRefresh.candidate.sha256, stageInfo.candidate.sha256);
+  assert.deepEqual(JSON.parse((await cli('rerun-complete')).out), JSON.parse(completed.out));
+  assert.deepEqual(select(), frozen);
+});
+
+test('rerun audit and completion revalidate the explicit pattern archive and original saved review', async () => {
+  const { root, cli, read, write, marker, stage } = stagedRerunFixture();
+  const patterns = (...args) => run(['--root', root, 'patterns', ...args]);
+  const put = (path, text) => {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    write(path, text);
+  };
+  const preparedPatterns = await patterns('prepare-review');
+  assert.equal(preparedPatterns.code, 0, preparedPatterns.err);
+  const candidatePath = 'ux-guard/ui-pattern-candidate.json';
+  const selected = 'ux-guard/ui-pattern-review.json';
+  const manifestPath = 'ux-guard/evidence/ui-patterns/manifest.json';
+  const archive = 'ux-guard/prior-pack';
+  const bundle = 'ux-guard/finished-patterns';
+  const manifest = (source) => serializeUiPatternArtifact(createUiPatternVisualManifest({ source, patterns: [] }));
+  put(manifestPath, manifest({ producer: 'fixture' }));
+  const originalAttachment = await patterns('attach-visuals');
+  assert.equal(originalAttachment.code, 0, originalAttachment.err);
+  const saved = read(selected);
+  const oldBytes = read(candidatePath);
+  const old = parseUiPatternCandidate(oldBytes);
+  for (const path of [candidatePath, manifestPath]) put(`${archive}/${path}`, read(path));
+  assert.equal((await cli('rerun-start')).code, 0);
+  assert.equal((await cli('refresh')).code, 0);
+  const initial = read(marker);
+  write(manifestPath, manifest({
+    producer: 'fixture', candidateSha256: `sha256:${sha256(oldBytes)}`,
+    candidateCanonicalHash: old.canonicalHash,
+  }));
+  const staged = await patterns('attach-visuals', '--ui-pattern-review', selected,
+    '--ui-pattern-prior-pack-root', archive, '--ui-pattern-output-dir', bundle, '--ui-pattern-manifest', manifestPath);
+  assert.equal(staged.code, 0, staged.err);
+  const flags = ['--rerun-stage', stage, '--ui-pattern-bundle', bundle,
+    '--ui-pattern-review', selected, '--ui-pattern-prior-pack-root', archive];
+  const audit = await cli('audit', flags);
+  assert.equal(audit.code, 0, audit.err);
+  assert.equal(read(marker), initial);
+  write(`${archive}/${candidatePath}`, `${oldBytes}\n`);
+  const wrongBytes = await cli('rerun-complete', flags);
+  assert.equal(wrongBytes.code, 2);
+  assert.match(wrongBytes.err, /exact selected candidate bytes/);
+  write(`${archive}/${candidatePath}`, oldBytes);
+  const other = 'ux-guard/other-saved-pattern.json';
+  const reviewed = parseUiPatternReview(saved, old);
+  write(other, serializeUiPatternArtifact(prepareUiPatternReviewDraft({ ...reviewed, revision: reviewed.revision + 1 }, old)));
+  const wrongOwner = await cli('rerun-complete', flags.map((value) => value === selected ? other : value));
+  assert.equal(wrongOwner.code, 2);
+  assert.match(wrongOwner.err, /does not preserve the explicitly selected saved authority/);
+  assert.equal(read(marker), initial);
+  const done = await cli('rerun-complete', flags);
+  assert.equal(done.code, 2);
+  assert.match(done.err, /dependent artifacts were not rebuilt with journey context coverage/);
+  assert.equal(read(marker), initial);
+  assert.equal(read(selected), saved);
+});
+
+test('staged rerun rejects bypasses, partial outputs, substitutes and owner changes', async () => {
+  const { root, cli, read, write, draftUpdate, stage, marker, review } = stagedRerunFixture();
+  assert.equal((await cli('rerun-start')).code, 0);
+  const initial = read(marker);
+  const refused = async (command, error, args) => {
+    const result = await cli(command, args);
+    assert.equal(result.code, 2, result.err);
+    assert.match(result.err, error);
+    assert.equal(read(marker), initial);
+  };
+  await refused('rerun-complete', /verified assessment stage/, []);
+  await refused('rerun-complete', /receipt.*missing/);
+  await refused('rerun-start', /different assessment staging/, ['--rerun-stage', 'ux-guard/different']);
+  await refused('rerun-start', /separate from frozen authority/, ['--rerun-stage', 'ux-guard']);
+  draftUpdate();
+  const generated = await cli('refresh');
+  assert.equal(generated.code, 0, generated.err);
+  const stageInfo = JSON.parse(generated.out);
+  for (const artifact of [stageInfo.candidate.path, stageInfo.inactivePreview.path, stageInfo.receiptPath]) {
+    const original = read(artifact);
+    write(artifact, `${original}\n`);
+    await refused('rerun-complete', /differs from the exact CLI-generated output/);
+    write(artifact, original);
+  }
+  unlinkSync(join(root, stageInfo.receiptPath));
+  await refused('audit', /receipt.*missing/);
+  assert.equal((await cli('refresh')).out, generated.out);
+  const markerEdit = JSON.parse(initial);
+  const alternativePreview = 'ux-guard/alternative.preview.yml';
+  write(alternativePreview, read(markerEdit.started.inactivePreview.path));
+  markerEdit.started.inactivePreview.path = alternativePreview;
+  markerEdit.canonicalHash = '';
+  markerEdit.canonicalHash = `sha256:${sha256(markerEdit)}`;
+  write(marker, `${JSON.stringify(markerEdit, null, 2)}\n`);
+  const handEdited = await cli('audit', ['--rerun-stage', stage, '--preview', alternativePreview]);
+  assert.equal(handEdited.code, 2);
+  assert.match(handEdited.err, /marker run identity does not match/);
+  write(marker, initial);
+  const before = read(review);
+  write(review, `${before}\n`);
+  await refused('rerun-complete', /byte-exact starting authority/);
+  await refused('rerun-start', /already binds this saved review/);
+  write(review, before);
+  const authority = context(root);
+  saveReview(authority, authority.review);
+  await refused('rerun-complete', /byte-exact starting authority/);
+  assert.equal(JSON.parse(read(review)).revision, 2);
+  const latest = read(review);
+  await refused('rerun-start', /already contains.*select a fresh stage/);
+  const newStage = ['--rerun-stage', 'ux-guard/next-rerun'];
+  const newStart = await cli('rerun-start', newStage);
+  assert.equal(newStart.code, 0, newStart.err);
+  assert.equal(JSON.parse(newStart.out).marker.started.savedReview.revision, 2);
+  const newMarker = read(marker);
+  write(review, before);
+  const rollback = await cli('rerun-start', ['--rerun-stage', 'ux-guard/rollback']);
+  assert.equal(rollback.code, 2);
+  assert.match(rollback.err, /rolled-back saved review revision/);
+  assert.equal(read(marker), newMarker);
+  write(review, latest);
 });
 
 test('review audit separates local outcomes, score readiness, trust, and incompatible journey evidence', async () => {
@@ -838,6 +1069,10 @@ test('prepare clearly warns when every discovered definition is an incomplete dr
 test('review options are rejected outside review and incompatible options are rejected inside it', async () => {
   const root = reviewRepo();
   for (const [args, pattern] of [
+    [['patterns', 'attach-visuals', '--ui-pattern-popup-purpose', 'field-help:unbound'], /requires \(field-help\|utility\)/],
+    [['review', '--ui-pattern-popup-purpose', `field-help:one@${'a'.repeat(64)}`], /only valid for a staged patterns attach-visuals/],
+    [['review', '--ui-pattern-command', 'bad-target'], /requires <observation-id>@<manifest-sha256>/],
+    [['review', '--format', 'json', '--ui-pattern-command', `observation-one@${'a'.repeat(64)}`], /only valid with the interactive review app/],
     [['check', '--port', '0'], /--port is only valid with review/],
     [['check', '--session-file', 'session.json'], /--session-file is only valid with review/],
     [['check', '--watch'], /--watch is only valid with review/],

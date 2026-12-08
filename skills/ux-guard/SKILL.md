@@ -284,11 +284,10 @@ validated artifact from an earlier step.
    The review app and `review audit` read evidence; they do not execute
    collectors. Before any collector or generated artifact changes, run the
    installed `review rerun-start --base <ref> --format json` command with the
-   exact candidate/review/preview paths and optional `--rerun-marker` path.
-   Record the validated marker path printed by the command. This replaces any
-   prior completion with an advisory `in-progress` state, so interruption or
-   failure cannot leave an older false-current result. Never hand-author the
-   marker JSON.
+   exact candidate/review/preview paths and optional `--rerun-marker`. Reserve
+   a fresh repo-relative `--rerun-stage <dir>` to keep those files byte-exact.
+   Reuse the stage, base, paths and marker for refresh, audit and completion.
+   Record the advisory `in-progress` state. Never hand-author the marker JSON.
 2. **Rediscover and reconcile product intent.** Run each supported repository-local
    static discovery and catalog inventory. Reinspect current
    navigation, direct routes, assistant starts, workflows, tests, and product
@@ -301,7 +300,8 @@ validated artifact from an earlier step.
    overlap model. Preserve existing adequately-covered decisions, stable-ID
    revisions, and reconciliation records; surface any new or uncertain overlap
    for owner review rather than merging it. Then use the installed
-   `review refresh` support with the exact draft/candidate/review/preview paths.
+   `review refresh` with the exact draft/candidate/review/preview paths.
+   Keep staged outputs separate; audit rederives them from that exact draft.
    Confirm it preserved every serialized owner decision, owner field, approved
    base definition, active-definition revision, reconciliation record, and
    review revision. If refresh is unavailable or cannot preserve those
