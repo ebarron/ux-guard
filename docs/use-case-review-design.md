@@ -27,9 +27,11 @@ and `success` fields. `narrativeJourneys` captures how that persona
 gets there, separately from implementation bindings, executable journey
 policy, and runtime evidence. When present it must contain complete scenarios
 before approval. Older definitions without the field still load and review.
-`review stage-definition` can save pending intent but cannot replace saved
-decisions or conflicting edits. Pending revisions leave the active definition
-in the preview; a Word export renders the exact saved preview only.
+`review stage-definition` can save pending intent but cannot replace approvals.
+It refuses conflicting edits unless the author explicitly identifies the exact
+saved review by SHA-256 and the target is an existing definition with a pending
+revision. Pending revisions leave the active definition in the preview; a Word
+export renders the exact saved preview only.
 
 ## Compatibility
 

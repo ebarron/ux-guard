@@ -271,6 +271,51 @@ test('stage-definition preserves omitted requirements and stages exact replaceme
   assert.equal(readFileSync(join(clearContext.root, clearContext.activeCatalog.path), 'utf8'), catalog);
 });
 
+test('stage-definition can replace fields only in an exact saved pending revision', async () => {
+  const first = { id: 'create-record', rationale: 'Previously staged notes',
+    requirements: ['Keep this requirement.'], narrativeJourneys: AUTHORED_CASE.narrativeJourneys };
+  const ctx = prepared(reviewRepo({ extra: { [AUTHORED_PATH]: first } }));
+  const { root } = ctx;
+  const read = (path) => readFileSync(join(root, path), 'utf8');
+  const put = (value) => writeFileSync(join(root, AUTHORED_PATH), JSON.stringify(value));
+  const stage = (...args) => run(['--root', root, 'review', 'stage-definition', '--draft', AUTHORED_PATH, '--format', 'json', ...args]);
+  const flag = '--replace-pending-review-sha256';
+  const before = { catalog: read(ctx.activeCatalog.path), candidate: read(ctx.candidatePath) };
+  assert.match((await stage(flag, 'malformed')).err, /requires the exact saved review SHA-256/);
+  assert.equal((await stage()).code, 0);
+  const revision = read(ctx.reviewPath);
+  const preview = read(ctx.previewPath);
+  const snapshot = context(root);
+  const requirement = 'A newly authorized obligation.';
+  put({ id: first.id, rationale: '', requirements: [...first.requirements, requirement] });
+  assert.match((await stage()).err, /different pending rationale/);
+  assert.match((await stage(flag, '0'.repeat(64))).err, /saved review no longer matches/);
+  assert.equal(read(ctx.reviewPath), revision);
+  const updated = await stage(flag, sha256(revision));
+  assert.equal(updated.code, 0, updated.err);
+  const pending = context(root);
+  assert.equal(pending.review.revision, snapshot.review.revision + 1);
+  assert.deepEqual(pending.review.existing[first.id], {
+    action: 'pending', fields: {
+      rationale: '', requirements: [...first.requirements, requirement], narrativeJourneys: first.narrativeJourneys,
+    },
+  });
+  assert.equal(evaluateReview(pending).useCases.find(({ id }) => id === first.id).effective.rationale, '');
+  assert.equal(read(ctx.previewPath), preview);
+  assert.equal(read(ctx.activeCatalog.path), before.catalog);
+  assert.equal(read(ctx.candidatePath), before.candidate);
+  const latest = read(ctx.reviewPath);
+  put({ id: 'new-use-case', title: 'No existing pending revision' });
+  assert.match((await stage(flag, sha256(latest))).err, /no saved pending existing-definition revision/);
+  assert.equal(read(ctx.reviewPath), latest);
+  const approved = structuredClone(pending.review);
+  approved.existing[first.id].action = 'revise';
+  saveReview(pending, approved);
+  put({ id: first.id, rationale: 'Must not override this approval.' });
+  assert.match((await stage(flag, sha256(read(ctx.reviewPath)))).err, /has a saved decision/);
+  assert.match((await run(['--root', root, 'review', 'audit', flag, sha256(latest)])).err, /only valid with review stage-definition/);
+});
+
 test('stage-definition rejects invalid requirements and out-of-scope authoring input without writes', async () => {
   const { root } = prepared(reviewRepo({ extra: { [AUTHORED_PATH]: AUTHORED_CASE } }));
   const defaults = ['--root', root, 'review', 'stage-definition'];

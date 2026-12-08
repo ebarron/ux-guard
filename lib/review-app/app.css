@@ -1827,6 +1827,267 @@ legend {
   gap: 1rem;
 }
 
+/* Existing-definition editor: one decision surface, one set of editable fields. */
+body[data-use-case-revision] :is(#repo-line, .notice, .use-case-view-help) {
+  display: none;
+}
+
+.revision-editor {
+  background: var(--surface);
+  max-width: 76rem;
+  padding: clamp(0.75rem, 2vw, 1.35rem);
+}
+
+.revision-heading,
+.revision-coverage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.3rem 0.85rem;
+}
+
+.revision-heading h3 {
+  margin: 0;
+  font-size: clamp(1.25rem, 2.4vw, 1.65rem);
+  line-height: 1.25;
+}
+
+.revision-heading code {
+  font-size: 0.8rem;
+}
+
+.revision-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 0.3rem 1rem;
+  margin: 0.7rem 0;
+  border-block: 1px solid var(--border);
+  padding-block: 0.55rem;
+}
+
+.revision-actions > :not(.revision-decisions, #revision-save-slot) {
+  grid-column: 1 / -1;
+}
+
+.revision-decisions {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.revision-decisions legend,
+.revision-fields legend {
+  padding: 0;
+  font-weight: 700;
+}
+
+.revision-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.2rem;
+}
+
+.revision-options .radio {
+  align-items: center;
+  margin: 0;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.revision-options .radio:has(:checked) {
+  border-color: var(--accent);
+  background: var(--info-bg);
+}
+
+.revision-options label {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.revision-options :disabled + label {
+  cursor: default;
+  color: var(--muted);
+}
+
+.revision-actions > :is(p, .decision-guidance),
+.revision-actions .save-confirmation p {
+  margin: 0;
+}
+
+#revision-save-slot {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+#revision-save-slot .header-actions {
+  justify-content: flex-end;
+  gap: 0.35rem 0.5rem;
+}
+
+#revision-feedback-slot .save-confirmation {
+  margin: 0.25rem 0 0;
+  padding: 0.4rem 0.6rem;
+}
+
+.revision-disclosure {
+  margin-block: 0.7rem;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.revision-disclosure > summary {
+  font-weight: 600;
+}
+
+.revision-comparison dt {
+  font-weight: 700;
+  margin-top: 0.8rem;
+}
+
+.revision-comparison dd {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 0.35rem;
+  margin: 0.25rem 0 0;
+}
+
+.revision-comparison dd > div {
+  padding: 0.5rem 0.7rem;
+  border-radius: 6px;
+  background: var(--muted-bg);
+}
+
+.revision-comparison dd > div:last-child {
+  background: var(--info-bg);
+  color: var(--info-text);
+}
+
+.revision-comparison p {
+  margin: 0.25rem 0 0;
+  white-space: pre-wrap;
+}
+
+.revision-fields {
+  border: 0;
+  min-width: 0;
+  padding: 0;
+  margin: 1rem 0;
+}
+
+.revision-fields fieldset {
+  min-width: 0;
+}
+
+.revision-fields .field label {
+  margin-bottom: 0.18rem;
+}
+
+.revision-fields :is(input, textarea, select) {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 2.55rem;
+  padding: 0.45rem 0.65rem;
+  border-color: var(--muted);
+  background: var(--bg);
+}
+
+.revision-fields textarea {
+  resize: vertical;
+  line-height: 1.55;
+}
+
+.revision-fields #field-rationale {
+  min-height: 4.25rem;
+}
+
+@supports (field-sizing: content) {
+  .revision-fields textarea {
+    field-sizing: content;
+    min-height: 4.75rem;
+    max-height: 24rem;
+  }
+}
+
+.revision-case-picker {
+  display: none;
+}
+
+@media (max-width: 58rem) {
+  .revision-workbench {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.55rem;
+  }
+
+  .revision-workbench > .inbox {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.3rem 0.55rem;
+    max-height: none;
+    padding: 0;
+    overflow: visible;
+  }
+
+  .revision-workbench > .inbox > .group {
+    display: none;
+  }
+
+  .revision-workbench #use-case-list-count {
+    margin: 0;
+  }
+
+  .revision-case-picker {
+    display: grid;
+    flex: 1 1 100%;
+    gap: 0.15rem;
+    min-width: 0;
+  }
+
+  .revision-case-picker select {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 42rem) {
+  body[data-use-case-revision] :is(.app-header, #review-navigation, #main) {
+    padding-inline: 0.65rem;
+  }
+
+  body[data-use-case-revision] #panel-use-cases {
+    padding: 0.65rem;
+  }
+
+  body[data-use-case-revision] .app-header h1 {
+    font-size: 1.1rem;
+  }
+
+  body[data-use-case-revision] #panel-use-cases > .filters {
+    margin-bottom: 0.55rem;
+  }
+
+  .revision-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #revision-save-slot {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  #revision-save-slot .header-actions {
+    justify-content: space-between;
+  }
+}
+
 .choices {
   max-height: 18rem;
   overflow: auto;

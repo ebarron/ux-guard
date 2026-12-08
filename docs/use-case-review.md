@@ -153,11 +153,15 @@ npx ux-guard review
 
 Staging saves a pending addition or revision via the same review store as the
 app. An identical pending draft can be retried without advancing the review
-revision. Conflicting pending edits, saved decisions, and concurrent saves
-are not overwritten. The previous intent still appears in the inactive preview;
-a pending addition is not in the preview at all.
+revision. By default, conflicting pending edits are refused. To update an
+existing-definition revision after inspecting its current pending edits, pass
+`--replace-pending-review-sha256 <hash>` with the SHA-256 of that exact saved
+review file. Supply only the fields to change; use `"rationale": ""` to clear
+Rationale explicitly. Staging never overwrites an approval or a concurrent
+save. The previous intent still appears in the inactive preview; a pending
+addition is not in the preview at all.
 
-Reopen Review with the same paths to load the staged **Definition draft** in
+Reopen Review with the same paths to load the staged definition draft in
 **Use cases → Needs review**. Check the pending **Use-case id** and complete
 definition, including **Requirements**, against the reviewed draft. The owner
 chooses **Approve revised use case**, **Approve this added use case**, or the

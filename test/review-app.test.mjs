@@ -4001,11 +4001,32 @@ test('Review shows staged requirements and Critical User Journeys through owner 
       ['Critical User Journeys', 'Journey 1']);
     assert.equal(journeys.querySelector('button[data-focus-key="add-narrative-journey"]').textContent, 'Add user journey');
     assert.equal(journeys.querySelector('button[data-focus-key="remove-journey-0"]').textContent, 'Remove journey 1');
-    assert.match(document.getElementById('panel-use-cases').textContent, /Changed fields: Customer Outcomes, Critical User Journeys, Requirements\./);
+    const compare = document.querySelector('details[data-revision-disclosure="create-record:compare"]');
+    assert.match(compare.querySelector('summary').textContent, /Compare with active definition · 3 changed fields/);
+    assert.deepEqual(compare.querySelectorAll('dt').map(({ textContent }) => textContent),
+      ['Customer Outcomes', 'Critical User Journeys', 'Requirements']);
+    assert.match(compare.textContent, /ActiveThe record appears\./);
+    assert.match(compare.textContent, /RevisionThe requester receives an accessible copy/);
+    assert.equal(document.getElementById('review-save-controls').parentNode.id, 'revision-save-slot');
+    assert.equal(document.querySelectorAll('label[for="field-persona"]').length, 1);
     assert.equal(document.getElementById('field-success').value, success);
     assert.equal(previewEntry().success, 'The record appears.');
     assert.equal(document.getElementById('field-requirements').value, requirements.join('\n'));
     assert.deepEqual(previewEntry().requirements, ['Existing requirement']);
+    const activeTitle = document.getElementById('field-title').value;
+    const changeTitle = (text) => {
+      const field = document.getElementById('field-title');
+      field.value = text;
+      field.dispatchEvent(makeEvent('input'));
+    };
+    changeTitle('');
+    assert.equal(document.getElementById('field-title').getAttribute('aria-invalid'), 'true');
+    assert.equal(document.getElementById('save').disabled, true, 'invalid input blocks saving');
+    assert.equal(document.getElementById('decision-revise-existing').disabled, true);
+    document.getElementById('revision-field-issues').querySelector('button').click();
+    assert.equal(document.activeElement.id, 'field-title');
+    changeTitle(activeTitle);
+    await until(() => document.getElementById('decision-revise-existing')?.disabled === false);
     const approve = document.getElementById('decision-revise-existing');
     assert.equal(document.querySelector('label[for="decision-revise-existing"]').textContent, 'Approve revised use case');
     assert.equal(approve.disabled, false);
@@ -4219,7 +4240,7 @@ test('existing catalog definitions are searchable and owner overlap reconciles t
     .click();
   assert.match(
     panel.textContent,
-    /configure-storage-classes · Existing active catalog definition/,
+    /configure-storage-classesRevision draft/,
   );
   assert.equal(
     document.getElementById('field-title').value,
@@ -4241,7 +4262,7 @@ test('existing catalog definitions are searchable and owner overlap reconciles t
   approve.checked = true;
   approve.dispatchEvent(makeEvent('change'));
   await until(
-    () => /Approved stable-ID revision/.test(panel.textContent),
+    () => /Approval selected/.test(panel.textContent),
     'stable-ID revision approval',
   );
   document.getElementById('save').click();
