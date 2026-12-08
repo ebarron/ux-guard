@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { DEFAULT_REVIEW_PATHS, saveReview } from '../lib/review-store.mjs';
+import { DEFAULT_REVIEW_PATHS, saveReview, stageAuthoredDefinition } from '../lib/review-store.mjs';
 import { startReviewServer } from '../lib/review-server.mjs';
 import {
   completeReviewRerun,
@@ -11,6 +11,7 @@ import {
   startReviewRerun,
 } from '../lib/review-rerun.mjs';
 import { sha256 } from '../lib/run-contract.mjs';
+import { parseYamlSubset } from '../lib/yaml.mjs';
 import {
   applyUiPatternVisualManifest,
   createUiPatternCandidate,
@@ -766,7 +767,7 @@ test('every rendered control is labelled and every reference resolves across vie
   assert.equal(document.querySelector('label[for="field-owner"]'), null);
   assert.equal(
     document.querySelector('label[for="field-rationale"]').textContent,
-    'Rationale (product intent)',
+    'Rationale',
   );
   assert.match(
     document.getElementById('field-rationale-help').textContent,
@@ -3960,6 +3961,67 @@ test('incomplete discovery drafts lead with completion and require explicit appr
     readFileSync(join(root, DEFAULT_REVIEW_PATHS.preview), 'utf8'),
     /narrativeJourneys:\n\s+- title: Publish an offering/,
   );
+});
+
+test('Review shows staged requirements and Critical User Journeys through owner approval and reload', async (t) => {
+  const active = `${CATALOG}    requirements:\n      - Existing requirement\n`;
+  const id = 'create-record';
+  const requirements = ['  Keep exact wording and spacing.  ', `Include "ready" and 'pending' items: #status.`];
+  const narrativeJourneys = [{
+    title: 'Handle a new request',
+    steps: ['The operator receives a request.', 'They confirm the requested data.'],
+    success: 'The requester receives the finished record.',
+  }];
+  const path = 'ux-guard/authoring.json';
+  const ctx = prepared(reviewRepo({ catalog: active, extra: {
+    [path]: { id, requirements, narrativeJourneys },
+  } }));
+  const { root } = ctx;
+  assert.equal(stageAuthoredDefinition(ctx, path).revision, 1);
+  const initialRoute = `&tab=use-cases&use-case=${id}`;
+  const open = (phase) => loadApp(phase, { root, initialRoute, wrapFetch: (request) => (endpoint, init) => (
+    endpoint === '/api/audit' ? Promise.resolve(new Response(null, { status: 404 })) : request(endpoint, init)
+  ) });
+  const previewEntry = () => parseYamlSubset(readFileSync(join(root, ctx.previewPath), 'utf8'))
+    .use_cases.find((entry) => entry.id === id);
+  await t.test('render the editor labels and approve the unchanged staged draft', async (phase) => {
+    const { document } = await open(phase);
+    const label = (field) => document.querySelector(`label[for="field-${field}"]`).textContent;
+    for (const [field, expected] of Object.entries({
+      title: 'Title', persona: 'Persona', goal: 'Goal', tier: 'Tier', effect: 'Effect',
+      success: 'Success outcome', rationale: 'Rationale', requirements: 'Requirements',
+      outcome: 'Outcome group (optional)', starts: 'Entry points (optional)', gaps: 'Known gaps',
+      'narrativeJourneys-0-title': 'Journey 1 title',
+      'narrativeJourneys-0-steps': 'Scenario steps (one per line)',
+      'narrativeJourneys-0-success': 'Observable end state',
+    })) assert.equal(label(field), expected);
+    const journeys = document.getElementById('field-narrativeJourneys');
+    assert.deepEqual(journeys.querySelectorAll('legend').map(({ textContent }) => textContent),
+      ['Critical User Journeys', 'Journey 1']);
+    assert.equal(journeys.querySelector('button[data-focus-key="add-narrative-journey"]').textContent, 'Add user journey');
+    assert.equal(journeys.querySelector('button[data-focus-key="remove-journey-0"]').textContent, 'Remove journey 1');
+    assert.match(document.getElementById('panel-use-cases').textContent, /Changed fields: Critical User Journeys, Requirements\./);
+    assert.equal(document.getElementById('field-requirements').value, requirements.join('\n'));
+    assert.deepEqual(previewEntry().requirements, ['Existing requirement']);
+    const approve = document.getElementById('decision-revise-existing');
+    assert.equal(document.querySelector('label[for="decision-revise-existing"]').textContent, 'Approve revised use case');
+    assert.equal(approve.disabled, false);
+    approve.checked = true;
+    approve.dispatchEvent(makeEvent('change'));
+    await until(() => !document.getElementById('save').disabled);
+    assert.deepEqual(previewEntry().requirements, ['Existing requirement'], 'clicking Approve is not yet a save');
+    document.getElementById('save').click();
+    await until(() => /Saved revision 2/.test(document.getElementById('save-confirmation').textContent));
+  });
+  await t.test('reopen without editing and retain exact approved intent', async (phase) => {
+    const { document } = await open(phase);
+    assert.equal(document.getElementById('decision-revise-existing').checked, true);
+    assert.equal(document.getElementById('field-requirements').value, requirements.join('\n'));
+    assert.deepEqual(previewEntry().requirements, requirements);
+    assert.deepEqual(previewEntry().narrativeJourneys, narrativeJourneys);
+    assert.equal(previewEntry().owner, 'product-owner');
+    assert.equal(readFileSync(join(root, ctx.activeCatalog.path), 'utf8'), active);
+  });
 });
 
 test('existing catalog definitions are searchable and owner overlap reconciles through the stable-ID revision flow', async (t) => {

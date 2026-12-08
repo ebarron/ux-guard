@@ -112,28 +112,28 @@ Offer these directly usable onboarding prompts:
 - `These exact ux-guard review artifacts and resulting files are approved: [list paths]. Activate only those approvals. Run ux-guard check and, if journey reporting is configured, ux-guard report. Explain the first result as good, needs attention, and unknown. Separate enforceable policy findings from advisory UX findings. Do not add waivers or change policy or baselines.`
 
 ## Author or revise a use case
-1. **Start with the intended outcome.** Distinguish the requester or consumer from the primary actor. Use the PRD,
-   rough idea, or owner answers to establish what observable result makes the job done, the handoff, and how the
-   consumer verifies it, where applicable. Ask only about material unknowns; separate actors or goals that are
-   different jobs. Then use implementation and tests to label **Intended**, **Delivered**, and **Verified**
-   separately. Delivery or proof gaps do not narrow intent; a narrative journey is product intent, not a test or target.
+1. **Start with the intended outcome.** Distinguish the requester or consumer from the primary actor. Use the PRD, rough idea,
+   or owner answers to establish the observable result, handoff, and consumer verification. Ask only about material unknowns.
+   One primary **Persona** per use case may have multiple **Critical User Journeys**; supporting roles can participate.
+   If a different persona needs its own journey or perspective, author a separate use case. Then use implementation and tests
+   to label **Intended**, **Delivered**, and **Verified** separately. Delivery or proof gaps do not narrow intent; a journey is product intent, not a test or target.
 2. **Read the whole definition.** Run read-only `review --format json` for the exact artifacts. Use the existing stable
    ID; read all existing fields and distinguish the active definition, saved approval, and pending edits. Carry forward
    owner-approved fields, accepted conversation decisions, and explicit unknowns. Surface conflicts with saved intent.
-3. **Maintain one complete, versioned draft.** For review, staging, or approval, show ID/title, persona, goal, standalone
-   observable `success`, tier/effect, scope and constraints, all requirements, and `narrativeJourneys` with each trigger,
-   ordered steps, and observable end state. Include existing rationale, starts, ownership, gaps, and coverage as applicable.
-   Check each journey from the primary persona's perspective: how they encounter the trigger, what they receive, enter,
-   do or decide, what responses they get from the software, and how they hand off or learn the result, as applicable.
-   Keep requester choices, consumer verification, and automated work with their actual actors. Label evidence separately; never invent evidence, targets, or bindings.
-   Show kept, added, replaced, removed, or conflicting requirements apart from audit evidence; preserve wording and order unless explicitly revised.
-   Label each revision (e.g. `<id> v2`); show exact changes since the last shown version and, where useful, against saved intent.
-   Never silently omit or reorder material content or move the actor or finish line. Freeze reviewed text; edits need a new revision, explicit diff, and review.
-4. **Review inline or in the author's chosen medium.** A labeled diff can answer a follow-up, not replace the complete
-   review draft. No app is needed for discussion. When ready, follow [Author a use case](../../docs/use-case-review.md#author-a-use-case)
-   to prepare a first candidate or run `review stage-definition --draft <path>` for supported fields only. Use Review
-   for legacy `requirements` edits the CLI cannot stage; never drop them. Verify the app matches the reviewed revision,
-   then point to the pending stable ID for the owner to approve and save there. No extra approval step; activation is separate.
+3. **Maintain one complete, versioned draft.** Mirror Review's labels and structure in drafts, diffs, questions, and
+   instructions: **Use-case id**, **Title**, **Persona**, **Goal**, **Tier**, **Effect**, **Success outcome**, **Rationale**,
+   **Critical User Journeys**, and **Requirements**. Put durable scope in **Rationale**. Carry forward **Outcome group (optional)**,
+   **Entry points (optional)**, **Known gaps**, and existing ownership and coverage as applicable; keep **Assessment evidence and diagnostics** separate.
+   Under **Critical User Journeys**, number each (**Journey 1**, **Journey 2**, etc.): **Journey 1 title** (numbered to match),
+   **Scenario steps (one per line)** beginning with the trigger, and **Observable end state**. Use technical keys only for JSON or CLI.
+   Check each journey from the primary persona's perspective: how they encounter the trigger, what they receive, enter, do or decide, what responses they get from the software, and how they hand off or learn the result, as applicable.
+   Keep requester choices, consumer verification, and automated work with their actual actors. Never invent evidence, targets, or bindings.
+   Show kept, added, replaced, removed, or conflicting **Requirements** apart from audit evidence; preserve wording and order unless explicitly revised.
+   Label each revision (e.g. `<id> v2`); show exact changes since the last shown version and, where useful, against saved intent. Never silently omit or reorder material content or move the actor or finish line. Freeze reviewed text; edits need a new revision, explicit diff, and review.
+4. **Review inline or in the author's chosen medium.** A labeled diff can answer a follow-up, not replace the complete draft. No app is needed for discussion.
+   From the agreed full draft, follow [Author a use case](../../docs/use-case-review.md#author-a-use-case) to prepare a first candidate or run `review stage-definition --draft <path>` with the agreed fields.
+   In staging JSON omit `requirements` to keep them, send the complete ordered list to replace them, or send `[]` for an intentional clear.
+   Reopen Review with the same paths; verify the app matches the reviewed revision and point to the pending stable ID for the owner to approve and choose **Save use-case review**. No extra approval step; activation is separate.
 
 ## Review use cases
 Use this flow for discovery and unresolved mappings. `docs/use-case-review.md` defines the draft format.

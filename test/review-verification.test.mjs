@@ -22,7 +22,7 @@ function browserResult(fingerprint) {
     horizontalOverflow: false,
     useCase: {
       rationale: 'Durable product intent.',
-      rationaleLabel: 'Rationale (product intent)',
+      rationaleLabel: 'Rationale',
       assessmentNotes: ['Observed route diagnostic.'],
     },
     useCaseMaster: {

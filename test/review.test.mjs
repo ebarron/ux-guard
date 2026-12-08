@@ -90,7 +90,7 @@ test('use-case candidates validate strictly and reject approval, forged identity
   const newReview = { ...emptyReview('ux-guard/use-case-candidate.json', SHA), proposals: {
     'review-dashboard': { action: 'approve' },
   } };
-  assert.throws(() => validateReviewDecisionCompleteness(authored, newReview), /complete User journeys/);
+  assert.throws(() => validateReviewDecisionCompleteness(authored, newReview), /complete Critical User Journeys/);
   assert.throws(() => candidate({
     proposals: [{ ...draft().proposals[0], narrativeJourneys: [{ title: 'Monitor work', route: '/dashboard' }] }],
   }), /narrativeJourneys\[0\]\.route is not a recognized field/);

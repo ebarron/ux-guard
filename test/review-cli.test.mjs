@@ -16,7 +16,7 @@ import {
 import { reviewAuditHash } from '../lib/review-audit.mjs';
 import { REVIEW_AGENT_PROMPTS } from '../lib/review-command.mjs';
 import { reviewRerunMarkerPath } from '../lib/review-rerun.mjs';
-import { DEFAULT_REVIEW_PATHS, saveReview } from '../lib/review-store.mjs';
+import { DEFAULT_REVIEW_PATHS, evaluateReview, saveReview, stageAuthoredDefinition } from '../lib/review-store.mjs';
 import { sha256 } from '../lib/run-contract.mjs';
 import {
   createUiPatternCandidate, createUiPatternVisualManifest, emptyUiPatternReview,
@@ -24,7 +24,8 @@ import {
   prepareUiPatternReviewDraft, serializeUiPatternArtifact,
 } from '../lib/ui-patterns.mjs';
 import { ownerTargets, runFor } from './contract-helpers.mjs';
-import { capture, config, tempRepo } from './helpers.mjs';
+import { parseYamlSubset } from '../lib/yaml.mjs';
+import { CATALOG, capture, config, tempRepo } from './helpers.mjs';
 import { context, draft, freshReview, listFiles, prepared, reviewRepo } from './review-helpers.mjs';
 
 async function run(args) {
@@ -137,6 +138,7 @@ const AUTHORED_CASE = {
     steps: ['The operator opens the activity summary.', `They share the team's "open" & <flagged> items.`],
     success: 'The next shift sees the outstanding work.',
   }],
+  requirements: ['  Keep the original order.  ', `Include "open" & 'flagged' items: #next-shift.`, '  Keep the original order.  '],
 };
 
 test('review stage-definition saves only pending additions and stable-ID revisions', async () => {
@@ -163,7 +165,7 @@ test('review stage-definition saves only pending additions and stable-ID revisio
   let saved = context(root).review;
   assert.deepEqual(saved.added, [{ ...AUTHORED_CASE, decision: 'pending', origin: 'added' }]);
   assert.deepEqual(saved.proposals, { 'review-dashboard': { action: 'approve' } });
-  assert.doesNotMatch(read(ctx.previewPath), /share-activity/);
+  assert.equal(read(ctx.previewPath), beforePreview);
   assert.equal(JSON.parse((await stage()).out).changed, false);
   writeFileSync(previewFile, `${beforePreview.split('\n')[0]}\n`);
   assert.equal(JSON.parse((await stage()).out).revision, 2);
@@ -180,15 +182,124 @@ test('review stage-definition saves only pending additions and stable-ID revisio
   const revisionContext = context(root);
   saved = revisionContext.review;
   assert.equal(saved.existing['create-record'].action, 'pending');
+  assert.equal(evaluateReview(revisionContext).existingUseCases[0].success, 'The record appears.');
   assert.doesNotMatch(read(ctx.previewPath), /new pending outcome|narrativeJourneys/);
   assert.match(read(ctx.previewPath), /The record appears/);
   const next = structuredClone(saved);
   next.existing['create-record'].action = 'revise';
   saveReview(revisionContext, next);
+  assert.equal(evaluateReview(revisionContext).existingUseCases[0].success, 'A new pending outcome.');
   assert.match(read(ctx.previewPath), /new pending outcome/);
   assert.match(read(ctx.previewPath), /narrativeJourneys/);
   assert.equal(read(ctx.activeCatalog.path), beforeCatalog);
   assert.equal(read(ctx.candidatePath), beforeCandidate);
+});
+
+test('stage-definition preserves omitted requirements and stages exact replacement or clear for the stable ID', async () => {
+  const activeRequirements = ['Leave the original text intact.', 'Keep the fallback visible.'];
+  const catalog = `${CATALOG}    requirements:\n${activeRequirements.map((line) => `      - "${line}"\n`).join('')}    gaps:\n      - Existing gap\n`;
+  const legacyAddition = {
+    id: 'legacy-handoff', title: 'Review past handoffs', origin: 'added', owner: 'handoff-owner',
+    persona: 'Shift lead', goal: 'Find the prior handoff.', success: 'The handoff can be located.',
+    tier: 'tertiary', effect: 'read', requirements: ['Preserve this earlier approval.'],
+  };
+  const ctx = prepared(reviewRepo({ catalog, extra: { [AUTHORED_PATH]: { id: 'create-record' } } }));
+  const { root } = ctx;
+  const read = (path) => readFileSync(join(root, path), 'utf8');
+  const mappings = { 'surface:records': { disposition: 'use-case', useCaseIds: ['create-record'], rationale: 'Keep the mapping.' } };
+  saveReview(ctx, { ...freshReview(ctx), added: [legacyAddition], mappings });
+  const beforePreview = read(ctx.previewPath);
+  const files = listFiles(root);
+  const writeDraft = (fields) => {
+    writeFileSync(join(root, AUTHORED_PATH), JSON.stringify({ id: 'create-record', ...fields }));
+  };
+  const stage = (fields) => {
+    writeDraft(fields);
+    return run(['--root', root, 'review', 'stage-definition', '--draft', AUTHORED_PATH, '--format', 'json']);
+  };
+  const item = (snapshot) => evaluateReview(snapshot).useCases.find(({ id }) => id === 'create-record');
+
+  const omitted = await stage({ narrativeJourneys: AUTHORED_CASE.narrativeJourneys });
+  assert.equal(omitted.code, 0, omitted.err);
+  let pending = context(root);
+  assert.equal(Object.hasOwn(pending.review.existing['create-record'].fields, 'requirements'), false);
+  assert.deepEqual(item(pending).effective.requirements, activeRequirements);
+
+  const replacement = await stage({ requirements: AUTHORED_CASE.requirements });
+  assert.equal(replacement.code, 0, replacement.err);
+  pending = context(root);
+  assert.equal(pending.review.existing['create-record'].action, 'pending');
+  assert.deepEqual(item(pending).effective.requirements, AUTHORED_CASE.requirements, 'the draft detail sees the exact edit');
+  assert.deepEqual(item(pending).catalogEntry.requirements, activeRequirements, 'effective approved intent is unchanged');
+  assert.equal(read(ctx.previewPath), beforePreview);
+  assert.equal(JSON.parse((await stage({})).out).changed, false, 'omission also preserves pending requirements');
+  assert.equal(JSON.parse((await stage({ requirements: AUTHORED_CASE.requirements })).out).changed, false);
+  const [first, second, third] = AUTHORED_CASE.requirements;
+  assert.match((await stage({ requirements: [second, first, third] })).err, /different pending requirements/);
+
+  const stale = context(root);
+  const approved = structuredClone(pending.review);
+  approved.existing['create-record'].action = 'revise'; // Simulate the app's explicit owner decision.
+  saveReview(pending, approved);
+  writeDraft({ requirements: AUTHORED_CASE.requirements });
+  assert.throws(() => stageAuthoredDefinition(stale, AUTHORED_PATH), /changed after it was loaded/);
+  assert.match((await stage({ requirements: [] })).err, /has a saved decision/);
+  const after = context(root);
+  assert.deepEqual(after.review.added, [legacyAddition]);
+  assert.deepEqual(after.review.mappings, mappings);
+  const approvedEntry = parseYamlSubset(read(ctx.previewPath)).use_cases.find(({ id }) => id === 'create-record');
+  assert.deepEqual(approvedEntry.requirements, AUTHORED_CASE.requirements);
+  assert.equal(approvedEntry.owner, 'product-owner');
+  assert.deepEqual(approvedEntry.starts, [{ nav_id: 'records', route: '/records' }]);
+  assert.deepEqual(approvedEntry.gaps, ['Existing gap']);
+  assert.equal(read(ctx.activeCatalog.path), catalog);
+  assert.deepEqual(listFiles(root), files);
+
+  // An intentional clear is distinct from omission and remains pending too.
+  const clearContext = prepared(reviewRepo({ catalog, extra: {
+    [AUTHORED_PATH]: { id: 'create-record', requirements: [], narrativeJourneys: AUTHORED_CASE.narrativeJourneys },
+  } }));
+  stageAuthoredDefinition(clearContext, AUTHORED_PATH);
+  assert.deepEqual(item(clearContext).effective.requirements, []);
+  assert.deepEqual(item(clearContext).catalogEntry.requirements, activeRequirements);
+  assert.equal(stageAuthoredDefinition(clearContext, AUTHORED_PATH).changed, false);
+  const approveClear = structuredClone(clearContext.review);
+  approveClear.existing['create-record'].action = 'revise';
+  saveReview(clearContext, approveClear);
+  assert.deepEqual(item(context(clearContext.root)).effective.requirements, []);
+  assert.equal(Object.hasOwn(item(clearContext).catalogEntry, 'requirements'), false);
+  assert.equal(readFileSync(join(clearContext.root, clearContext.activeCatalog.path), 'utf8'), catalog);
+});
+
+test('stage-definition rejects invalid requirements and out-of-scope authoring input without writes', async () => {
+  const { root } = prepared(reviewRepo({ extra: { [AUTHORED_PATH]: AUTHORED_CASE } }));
+  const defaults = ['--root', root, 'review', 'stage-definition'];
+  const before = listFiles(root);
+  for (const [requirements, error] of [
+    [null, /requirements must be a list/],
+    ['one', /requirements must be a list/],
+    [{ text: 'one' }, /requirements must be a list/],
+    [[{ text: 'one' }], /requirements\[0\] must be text/],
+    [[true], /requirements\[0\] must be text/],
+    [[' \t '], /requirements\[0\] must not be empty/],
+    [['a\u0000b'], /requirements\[0\] contains control characters/],
+    [['first\nsecond'], /requirements: catalog text cannot contain line breaks or tabs/],
+    [['a\tb'], /requirements: catalog text cannot contain line breaks or tabs/],
+    [['a\ud800b'], /requirements: catalog text must be valid Unicode/],
+    [['x'.repeat(4001)], /requirements\[0\] is longer than 4000 characters/],
+  ]) {
+    writeFileSync(join(root, AUTHORED_PATH), JSON.stringify({ ...AUTHORED_CASE, requirements }));
+    const result = await run([...defaults, '--draft', AUTHORED_PATH]);
+    assert.equal(result.code, 2, result.out || result.err);
+    assert.match(result.err, error);
+  }
+  for (const field of ['owner', 'approval', 'decision', 'starts', 'targets', 'assessmentNotes', 'interfaceEvidence', '__proto__']) {
+    writeFileSync(join(root, AUTHORED_PATH), JSON.stringify({ ...AUTHORED_CASE, [field]: 'not authorable here' }));
+    assert.match((await run([...defaults, '--draft', AUTHORED_PATH])).err, new RegExp(`${field} is not a recognized field`));
+  }
+  assert.match((await run([...defaults, '--draft', AUTHORED_PATH, '--reviewer', 'Test owner'])).err, /approval options are not valid/);
+  assert.match((await run([...defaults, '--draft', '../outside.json'])).err, /authored definition.*stay within the repository/);
+  assert.deepEqual(listFiles(root), before);
 });
 
 function storedDocxParts(bytes) {
@@ -231,7 +342,7 @@ test('review export renders approved persona outcome and journeys to Word withou
   assert.match(parts.get('[Content_Types].xml'), /wordprocessingml\.document\.main\+xml/);
   const text = parts.get('word/document.xml');
   assert.match(text, /Saved review revision 2/);
-  assert.match(text, /Customer outcomes.*Personas.*Critical user journeys/);
+  assert.match(text, /Customer outcomes.*Personas.*Critical User Journeys/);
   assert.ok(text.includes(AUTHORED_CASE.persona));
   assert.ok(text.includes(AUTHORED_CASE.success));
   assert.match(text, /the team's "open" &amp; &lt;flagged&gt; items/);
@@ -1243,6 +1354,7 @@ test('review help and documentation describe authoritative approval and activati
     /usage: ux-guard review \[prepare\|refresh\|stage-definition\|export\|audit\|rerun-start\|rerun-complete\|activate\]/,
   );
   assert.match(result.out, /review rerun-start\s+write an advisory in-progress marker/);
+  assert.match(result.out, /requirements: omit to keep, list of text to replace,\s+\[\] to clear; approval remains in Review/);
   assert.match(result.out, /review rerun-complete\s+validate preservation and audit inputs/);
   assert.match(result.out, /bound to 127\.0\.0\.1/);
   assert.match(result.out, /--watch\s+source-development mode/);

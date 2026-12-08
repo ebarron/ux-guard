@@ -51,32 +51,45 @@ handoff, and consumer verification before checking today's implementation.
 What is intended, what is delivered, and what was actually verified are
 separate; unconfirmed details and targets stay open.
 
-Draft and discuss inline or in the author's preferred medium. For each
-revision offered for review, staging, or approval, show the full definition
-with its stable ID, scope, ordered narratives, requirements, existing optional
-fields, and explicit unknowns. Keep the revision label separate from the
-saved Review revision. Show exact changes from the last shown draft and
-identify differences from saved intent where useful. Preserve requirements
-verbatim unless explicitly revised; show retained and changed requirements
-and any conflicts separately from evidence. If reviewed text changes, share
-the new version and diff before recording a decision on it.
+Draft and discuss inline or in the author's preferred medium; the app is not
+needed for discussion. Mirror the Review editor's labels and structure in
+full drafts, diffs, questions, and instructions: **Use-case id**, **Title**,
+**Persona**, **Goal**, **Tier**, **Effect**, **Success outcome**, **Rationale**,
+**Critical User Journeys**, and **Requirements**. Put durable scope in **Rationale**.
+Carry forward **Outcome group (optional)**, **Entry points (optional)**,
+**Known gaps**, and existing ownership and coverage as applicable. Keep
+explicit unknowns visible and **Assessment evidence and diagnostics**
+separate. Use technical keys only when discussing draft JSON or CLI input.
 
-Authoring uses `persona` for the primary actor in context, `goal` for what
-they set out to do, and `success` for the observable customer outcome.
-`narrativeJourneys` contains one or more scenarios, each with a `title`,
-ordered `steps` that begin with the trigger, and a `success` end state. Use
-one line per step. Check each scenario from the primary persona's perspective:
+Keep the draft version label separate from the saved Review revision. Show
+exact changes from the last shown draft and identify differences from saved
+intent where useful. Preserve **Requirements** verbatim and in order unless
+explicitly revised; show retained and changed requirements and any conflicts
+separately from evidence. If reviewed text changes, share the complete new
+version and diff before staging it or recording a decision.
+
+Each use case has one primary **Persona**. **Goal** says what they set out to
+do, and **Success outcome** gives the observable customer outcome.
+Multiple **Critical User Journeys** may follow that same persona; supporting
+roles can participate. If a different persona needs its own journey or
+perspective, author a separate use case.
+Under **Critical User Journeys**, use **Journey 1**, **Journey 2**, etc., with
+**Journey 1 title** (numbered to match), **Scenario steps (one per line)**
+starting with the trigger, and **Observable end state**. The editor uses
+**Add user journey** and **Remove journey 1** (numbered to match).
+Check each scenario from the primary persona's perspective:
 how they encounter the trigger, what they receive or enter, what they do or
 decide, how the software responds to them, and how they hand off or learn the
 result. Keep requester choices, consumer verification, and automated work
 with whoever actually performs them; the persona need not do every step.
-A blocked or recovery variant can have its own scenario;
-a different primary user or goal may need a separate use case. These are
-product intent, not executable journeys, entry points, evidence, or targets.
-The assessment's `outcomes` grouping is separate from the per-case `success`.
+A blocked or recovery variant can have its own scenario; a different goal may
+need a separate use case. These are product intent, not executable journeys,
+entry points, evidence, or targets.
+**Outcome group (optional)** is a grouping, separate from **Success outcome**.
 
-For CLI staging, the skill writes a repository-relative JSON payload, not a
-replacement for the full review draft, for example `ux-guard/authoring/export-records.json`:
+From the agreed full draft, the skill writes a repository-relative JSON
+payload for CLI staging; the payload does not replace the human-facing draft.
+For example, `ux-guard/authoring/export-records.json`:
 
 ```json
 {
@@ -94,31 +107,39 @@ replacement for the full review draft, for example `ux-guard/authoring/export-re
       "They request an export and open the downloaded file."
     ],
     "success": "The file contains the same rows as the filtered list."
-  }]
+  }],
+  "requirements": [
+    "Include only records that match the filters at the time of export.",
+    "Keep the columns in the same order as in the list."
+  ]
 }
 ```
 
-`review stage-definition` accepts `id`, `title`, `persona`, `goal`, `success`,
-`tier`, `effect`, `rationale`, and `narrativeJourneys`. For a revision, send the
-existing ID and only the supported fields to change. New entries need a title;
-other unknowns may remain absent when staging work in progress. An empty
-journey list is a draft, and approval requires at least one complete journey.
-Existing definitions with no journey field remain valid.
+`review stage-definition` accepts `id`, `title`, `persona`, `goal`, `tier`,
+`effect`, `success` (**Success outcome**), `rationale`, `narrativeJourneys`
+(**Critical User Journeys**: `title`, `steps`, `success`), and `requirements`
+(**Requirements**). For a revision, send the existing ID and the supported
+fields being changed. New entries need a title; other unknowns may remain
+absent when staging work in progress. An empty `narrativeJourneys` list is a
+draft, and newly staged definitions need at least one complete journey before
+approval. Older definitions with no journey field still load as before.
 
-The CLI rejects `requirements` and other fields outside that list; omission
-does not delete existing requirements. If explicitly revising legacy
-requirement text, use the **Requirements** field on the pending definition in
-Review (or use **Revise this use case** for an active definition being edited
-directly). Match the full reviewed draft before the owner approves and saves
-once. Use the separate [interface intent](#delivery-interface-and-requirement-intent)
-workflow for scoped requirements tied to audited rules or evidence.
+Omit `requirements` to keep existing text, including pending edits. To replace
+it, send the complete ordered array of non-blank, single-line strings (no
+tabs), one per **Requirements** line. Wording, whitespace and order are
+preserved. Send `[]` to intentionally remove all requirements; `null`, a single
+string, and structured entries are not accepted. The CLI rejects fields
+outside the supported list and cannot change approval, owner metadata, or
+bindings. **Requirements** are supporting use-case intent. Use the separate
+[interface intent](#delivery-interface-and-requirement-intent) workflow for
+scoped requirements tied to audited rules or evidence.
 
 If a review candidate already exists, use its exact candidate, review, and
 preview paths. If none exists, prepare the repository's existing assessment
 draft first. If there is no assessment draft either, put the authored use case
 in `proposals` in a new assessment draft (see [draft format](#draft-format)),
-using the real `source.catalog` and any known `source.navigation`. A new
-assessment proposal can include legacy `requirements` directly. Run
+using the real `source.catalog` and any known `source.navigation`. Include the
+agreed `requirements` directly in the proposal. Run
 `review prepare`; the proposal is already pending, so no staging command is
 needed. Omit unobserved subjects; configured navigation outside that assessment
 is still visible as unresolved. To revise an active case when no candidate
@@ -130,13 +151,20 @@ npx ux-guard review stage-definition --draft ux-guard/authoring/export-records.j
 npx ux-guard review
 ```
 
-Staging saves a pending addition or revision via the same review store as
-the app. It does not replace prior decisions or conflicting draft edits.
-Open or reopen Review with the same paths when the owner is ready to record
-the decision. Check that the pending ID and complete definition match the
-reviewed draft. The owner approves and saves once in Review; inline discussion
-and staging are not approvals. Once approved, narrative journeys travel into
-the catalog preview with the rest of the definition; activation remains separate.
+Staging saves a pending addition or revision via the same review store as the
+app. An identical pending draft can be retried without advancing the review
+revision. Conflicting pending edits, saved decisions, and concurrent saves
+are not overwritten. The previous intent still appears in the inactive preview;
+a pending addition is not in the preview at all.
+
+Reopen Review with the same paths to load the staged **Definition draft** in
+**Use cases → Needs review**. Check the pending **Use-case id** and complete
+definition, including **Requirements**, against the reviewed draft. The owner
+chooses **Approve revised use case**, **Approve this added use case**, or the
+applicable assessment approval (**Approve this use case** or **Approve completed
+use case**), then **Save use-case review**. This saves the approved **Requirements** and
+**Critical User Journeys** in the inactive catalog preview; the active catalog does
+not change. Inline discussion, staging, and catalog activation remain separate.
 
 ### Export to Word
 
@@ -146,7 +174,7 @@ npx ux-guard review export --docx docs/export-records.docx --use-case export-rec
 ```
 
 The `.docx` organizes the exact saved review preview into **Customer
-outcomes**, **Personas**, and **Critical user journeys**. It includes approved
+outcomes**, **Personas**, and **Critical User Journeys**. It includes approved
 and already active definitions, not pending additions or revisions. The
 document identifies the saved review revision and marks legacy definitions
 that have no narrative journey. Export writes a new repository-relative file,
@@ -245,7 +273,7 @@ the candidate; neither command changes the saved use-case review.
 | `ux-guard review --format json` | Nothing; reports status without starting the app |
 | `ux-guard review prepare` | The candidate only, never overwriting |
 | `ux-guard review refresh` | The candidate, review reference, and inactive preview; saved owner decisions and revision are preserved |
-| `ux-guard review stage-definition --draft <path>` | The saved review and preview, staging the single definition as pending |
+| `ux-guard review stage-definition --draft <path>` | The saved review and its generated preview; pending definition edits stay out of the preview until approval |
 | `ux-guard review export --docx <path>` | The new Word document only |
 | `ux-guard review audit --base <ref> --format json\|markdown` | Nothing; audits approved definitions in the exact saved inactive preview against trusted policy |
 | `ux-guard review activate` | The active catalog only, after every consistency check passes |

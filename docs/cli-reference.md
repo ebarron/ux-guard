@@ -106,8 +106,10 @@ safety model.
   completion revalidate the refresh against the exact saved bytes and current
   draft rather than treating staged files as owner authority.
 - `review stage-definition --draft <path>` imports one authored use case into
-  the existing review as a pending addition or revision. It never makes an
-  approval or replaces conflicting saved edits.
+  the existing review as a pending addition or revision. Omit `requirements`
+  to keep existing text, send the complete ordered list of strings to replace
+  it, or send `[]` to clear it. It never makes an approval or replaces
+  conflicting saved edits.
 - `review export --docx <path> [--use-case <id>]` writes a new Word document
   from the exact saved preview, including its customer outcomes, personas,
   and narrative journeys. It does not activate anything.
