@@ -1,6 +1,6 @@
 # Test suite catalog
 
-ux-guard has exactly 354 generic tests. This catalog was built from the test
+ux-guard has exactly 356 generic tests. This catalog was built from the test
 names discovered by Node's test runner, not from a feature checklist. Run
 `npm test` to execute them and `npm run check:test-catalog` to verify that this
 page still matches the test files and names.
@@ -382,10 +382,12 @@ application.
 - `collector conformance downgrades legacy envelopes to checkpoint context` — Proves legacy proof claims remain readable but cannot qualify as element evidence.
 - `collector conformance reports unchanged repositories at supported lower levels` — Proves repositories without runtime integration degrade to static or checkpoint capability rather than requiring product changes.
 
-## `test/ui-pattern-evidence-draft.test.mjs` (2 tests)
+## `test/ui-pattern-evidence-draft.test.mjs` (4 tests)
 
 - `staged evidence receipt accepts only the exact verified rows and writes exclusively` — Rejects missing or changed bindings, duplicate or unrecognized observations, missing rationales, and overwrite or escape attempts.
 - `staged evidence server requires owner session and fresh evidence at submit` — Exercises loopback authorization, refusal after a stale change, and exclusive draft save.
+- `work-in-progress saves bind exact human rows and reopen without a complete receipt` — Tests authenticated partial saves, unfinished choices and notes, reopen, exact retries, and concurrent edit conflicts without writing a complete receipt.
+- `interrupted completion retries only identical decisions and preserves the existing receipt contract` — Checks the completion gate, exact recovery after interruption, and byte-identical exclusive receipt publication.
 
 ## `test/ui-pattern-local-id.test.mjs` (3 tests)
 

@@ -825,12 +825,27 @@ rows in that pattern. Existing choices and notes are kept; each row is
 still editable. This does not submit the draft. The complete draft still
 requires every decision and the same exact evidence binding.
 
-At **Record evidence decisions**, the page counts unfinished choices and
-missing reasons separately. **Go to next unfinished decision** clears the
-filters and focuses the first remaining choice or required reason, including
-skipped recommendations. You can also filter to **Unfinished decisions**.
-Once everything is ready, **Record complete evidence draft** writes the
-separate draft. A failed recording attempt leaves your choices editable.
+At **Save or complete your review**, select **Save draft** to keep your current
+choices and notes, including an unfinished reason and skipped recommendations.
+Leave any unreviewed capture **pending**; saving doesn't require a choice or
+reason for it. The panel distinguishes unsaved tab edits from saved progress.
+Open the same private review in a new tab to resume the saved draft. If
+another tab has saved changes, the older tab cannot overwrite them. Its edits
+stay in that tab so you can compare with the saved version before using
+**Discard this tab’s edits and load saved draft**.
+
+The page counts pending choices and missing reasons separately.
+**Go to next unfinished decision** clears the filters and focuses the first
+remaining choice or required reason, including skipped recommendations. You
+can also filter to **Unfinished decisions**. Once all required choices and
+reasons are present, **Record complete evidence draft** writes the separate,
+validated receipt. Neither action changes approvals or completes the audit.
+
+Saved progress lives beside the receipt in its private `.work-in-progress`
+directory, bound to the exact staged evidence. That directory is not a
+receipt and is not an input to replay, audit, or promotion. Reopening the
+same review with the same staged output location can resume it. A stale
+evidence or authority binding cannot be saved or recorded.
 
 ### Advisory reporting for explicitly misclassified proof
 
