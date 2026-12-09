@@ -825,6 +825,13 @@ rows in that pattern. Existing choices and notes are kept; each row is
 still editable. This does not submit the draft. The complete draft still
 requires every decision and the same exact evidence binding.
 
+At **Record evidence decisions**, the page counts unfinished choices and
+missing reasons separately. **Go to next unfinished decision** clears the
+filters and focuses the first remaining choice or required reason, including
+skipped recommendations. You can also filter to **Unfinished decisions**.
+Once everything is ready, **Record complete evidence draft** writes the
+separate draft. A failed recording attempt leaves your choices editable.
+
 ### Advisory reporting for explicitly misclassified proof
 
 The framework component or accessibility role alone does not establish a
