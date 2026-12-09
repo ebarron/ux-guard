@@ -110,6 +110,7 @@ const LIBRARY_FILES = [
   'ui-pattern-evidence-draft-server.mjs',
   'ui-pattern-evidence-draft.mjs',
   'ui-pattern-local-id.mjs',
+  'ui-pattern-proof-png.mjs',
   'ui-pattern-store.mjs',
   'ui-pattern-utility-review.mjs',
   'ui-patterns.mjs',
@@ -290,7 +291,7 @@ function verifyRepositoryBoundary() {
     const source = readFileSync(join(ROOT, 'test', name), 'utf8');
     return count + [...source.matchAll(/^test\(/gm)].length;
   }, 0);
-  assert.equal(testCount, 346);
+  assert.equal(testCount, 349);
 }
 
 function verifyPackedBoundary() {

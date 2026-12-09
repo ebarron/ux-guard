@@ -1,6 +1,6 @@
 # Test suite catalog
 
-ux-guard has exactly 346 generic tests. This catalog was built from the test
+ux-guard has exactly 349 generic tests. This catalog was built from the test
 names discovered by Node's test runner, not from a feature checklist. Run
 `npm test` to execute them and `npm run check:test-catalog` to verify that this
 page still matches the test files and names.
@@ -392,6 +392,12 @@ application.
 - `local ID proof verifies a renamed, uniquely resolved captured description without rewriting either graph` — Proves local accessibility graph identity survives renaming only when both DOMs match their captured identities.
 - `local ID proof rejects duplicate, dangling, multiple and changed accessibility targets` — Proves ambiguous descriptions, broken references, changed meaning and unrelated references remain unmatched.
 - `local ID proof does not match bare IDs, changed structure or attributes, and unqualified paint` — Proves neither unstable visual context nor a different element can reuse an existing disposition.
+
+## `test/ui-pattern-reaudit-carry.test.mjs` (3 tests)
+
+- `a fresh independently bound re-audit carries exact reviewed screenshots or only identical target pixels` — Rebinds uniquely matched archived proof across unrelated policy changes without adding an owner choice or accepting a forged receipt.
+- `changed or ambiguous context stays human-reviewable and corrupt artifacts fail closed` — Rejects changed scope, target, semantics, paint, pixels, renderer or prior decisions, and rejects corrupt evidence in either pack.
+- `a carry-only v2 draft needs no owner choices and v1 exact receipts remain readable` — Records machine proof separately and replays the original human receipt format exactly.
 
 ## `test/ui-pattern-utility-review.test.mjs` (5 tests)
 

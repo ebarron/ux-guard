@@ -780,6 +780,31 @@ status card never replaces or hides review actions.
 Saving review intent does not activate the preview, enable enforcement,
 establish a floor, create a waiver, or alter a baseline.
 
+### Reviewing new evidence after a re-audit
+
+`patterns evidence-review` asks whether a new capture belongs to the saved
+pattern or shows the same use as a proposed replacement. Expand **What
+counts** for the approved definition and **Technical evidence** for the
+capture identities. The page keeps partial choices in the same tab.
+Recording a complete evidence draft does not change approvals.
+
+**Carried forward automatically** requires verified original and current
+packs, a unique equivalent capture in the same approved journey and pattern
+scope, and an exact image or exact, fully painted target pixels. The
+supported identity change is a uniquely resolved, isolated rename of a
+local accessibility relationship; matching pixels alone do not qualify.
+Unrelated policy changes can coexist with a match only when each pack
+validates under its own bound policy and the relevant case has the same
+approved intent, coverage and rules. Missing, changed or ambiguous evidence
+still requires review or a new capture.
+
+A version 2 staged evidence draft records these matches separately from
+human choices, including both observation IDs and the exact capture and
+policy bindings. Attachment and audit recompute the matches; a serialized
+receipt alone is not proof. Version 1 receipts keep their original binding
+and decisions. Neither format approves a pattern, changes the archive, or
+activates a policy.
+
 ### Advisory reporting for explicitly misclassified proof
 
 The framework component or accessibility role alone does not establish a
