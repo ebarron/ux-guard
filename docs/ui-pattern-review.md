@@ -811,6 +811,20 @@ their original binding and decisions; an automatic match added later does
 not replace an existing human choice. Neither format approves a pattern,
 changes the archive, or activates a policy.
 
+**Strong new recommendations** are different from automatic carry-forward.
+The desktop draft groups supported new observations by pattern, explains
+the evidence, and lists what was excluded. Application links must match
+unique destinations or sections in the navigation source at the recorded
+commit and be observed in application navigation. A status badge needs
+explicit status semantics or a plainly identified State or Status column.
+Other patterns and uncertain or obscured examples stay individual.
+
+Open **Inspect or skip individual captures** to leave particular targets
+out. **Use … recommendations in draft** fills only unanswered, unskipped
+rows in that pattern. Existing choices and notes are kept; each row is
+still editable. This does not submit the draft. The complete draft still
+requires every decision and the same exact evidence binding.
+
 ### Advisory reporting for explicitly misclassified proof
 
 The framework component or accessibility role alone does not establish a

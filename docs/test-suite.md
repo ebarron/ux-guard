@@ -1,6 +1,6 @@
 # Test suite catalog
 
-ux-guard has exactly 351 generic tests. This catalog was built from the test
+ux-guard has exactly 354 generic tests. This catalog was built from the test
 names discovered by Node's test runner, not from a feature checklist. Run
 `npm test` to execute them and `npm run check:test-catalog` to verify that this
 page still matches the test files and names.
@@ -400,6 +400,12 @@ application.
 - `a carry-only v2 draft needs no owner choices and v1 exact receipts remain readable` — Records machine proof separately and replays the original human receipt format exactly.
 - `a generated notification instance carries only with equal committed automation and the same terminal action trace` — Verifies a changed adapter instance ID and replays the earlier v2 projection, including its recorded human choice.
 - `lookalike toasts never carry across actions, scope, ambiguous targets, changed content, or invalid paint` — Leaves a decision or a proof gap when same-looking toast evidence cannot be verified.
+
+## `test/ui-pattern-review-recommendations.test.mjs` (3 tests)
+
+- `recommend status badges only with affirmative status semantics, not branding or static categories` — Requires bound paint and explicit context or status semantics and excludes lookalike or interactive badges.
+- `recommend registered application links and sections, but not breadcrumbs, tabs, commands or landmarks` — Requires exact configured targets and ownership context, leaving unsupported or ambiguous navigation individual.
+- `recommendation presentation cannot supply a missing choice, alter saved choices, or replace proof gaps` — Keeps the exact draft receipt separate from suggested choices and automatic continuity.
 
 ## `test/ui-pattern-utility-review.test.mjs` (5 tests)
 
