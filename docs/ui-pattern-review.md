@@ -790,9 +790,14 @@ Recording a complete evidence draft does not change approvals.
 
 **Carried forward automatically** requires verified original and current
 packs, a unique equivalent capture in the same approved journey and pattern
-scope, and an exact image or exact, fully painted target pixels. The
-supported identity change is a uniquely resolved, isolated rename of a
-local accessibility relationship; matching pixels alone do not qualify.
+scope, and an exact image or exact, fully painted target pixels. Matching
+pixels alone do not qualify. Supported identity changes include an
+isolated rename of a local accessibility relationship and a changed local
+instance ID on an adapter-classified notification. For the latter, the
+notification must be uniquely bound to unchanged markup in a portal at the terminal
+`journey-complete` checkpoint, with the same recorded action sequence and
+the same automation source bytes at both report-bound commits. An
+unavailable source commit or an externally referenced ID cannot qualify.
 Unrelated policy changes can coexist with a match only when each pack
 validates under its own bound policy and the relevant case has the same
 approved intent, coverage and rules. Missing, changed or ambiguous evidence
@@ -801,9 +806,10 @@ still requires review or a new capture.
 A version 2 staged evidence draft records these matches separately from
 human choices, including both observation IDs and the exact capture and
 policy bindings. Attachment and audit recompute the matches; a serialized
-receipt alone is not proof. Version 1 receipts keep their original binding
-and decisions. Neither format approves a pattern, changes the archive, or
-activates a policy.
+receipt alone is not proof. Version 1 and earlier version 2 receipts keep
+their original binding and decisions; an automatic match added later does
+not replace an existing human choice. Neither format approves a pattern,
+changes the archive, or activates a policy.
 
 ### Advisory reporting for explicitly misclassified proof
 

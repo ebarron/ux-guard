@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -9,7 +10,7 @@ import { definition, runFor } from './contract-helpers.mjs';
 import { tempRepo } from './helpers.mjs';
 import { createJourneyPolicy } from '../lib/journey-policy.mjs';
 import { createJourneyRecorder, createJourneyReport } from '../lib/journeys.mjs';
-import { policyDigest, sha256 } from '../lib/run-contract.mjs';
+import { createRunEnvelope, policyDigest, resolveRunIdentity, sha256 } from '../lib/run-contract.mjs';
 import { capturedPaintIdentity, documentElements } from '../lib/ui-pattern-captured-dom.mjs';
 import { semanticPatternId } from '../lib/semantic-ui-patterns.mjs';
 import { DEFAULT_UI_PATTERN_PATHS as paths, verifyUiPatternRefreshApprovals } from '../lib/ui-pattern-store.mjs';
@@ -23,6 +24,7 @@ import {
 } from '../lib/ui-patterns.mjs';
 
 const family = semanticPatternId('contextual-guidance-alert');
+const toastFamily = semanticPatternId('toast-notification');
 const useCaseId = 'inspect-form';
 const journeyId = 'standard';
 const route = '/form';
@@ -55,17 +57,39 @@ function png(edit = () => {}) {
 }
 
 function fixture(options = {}) {
+  const toast = Boolean(options.toast);
   const seed = createUiPatternCandidate({
     scan: {
       files: ['src/Form.tsx'],
-      componentUsages: [{ component: 'Alert', props: { variant: 'light' }, file: 'src/Form.tsx', line: 1, column: 1 }],
+      componentUsages: [{ component: 'Alert', props: { variant: 'light' }, file: 'src/Form.tsx', line: 1, column: 1 },
+        ...(toast ? [{ component: 'Notification', props: {}, file: 'src/Form.tsx', line: 2, column: 1 }] : [])],
       occurrences: [],
     },
     config: { patterns: { components: { module: '@product/base', props: ['variant'] }, semantic: { profile: 'design-system-v1' } } },
     baseline: { debt: {} }, source: {},
   });
   const variant = seed.implementationVariants.find(({ matcher }) => matcher.component === 'Alert').id;
+  const toastVariant = seed.implementationVariants.find(({ matcher }) => matcher.component === 'Notification')?.id;
   const selected = { ...definition(journeyId), useCaseId };
+  const automationPath = selected.automation.source;
+  const automationSource = 'export const action = "publish";\n';
+  const repo = toast ? tempRepo({ [automationPath]: automationSource }) : null;
+  const git = (...args) => execFileSync('git', args, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  const commit = () => git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
+    '-c', 'commit.gpgsign=false', 'commit', '--allow-empty', '--no-verify', '--message', 'Fixture provenance');
+  let archivedCommit, currentCommit;
+  if (toast) {
+    git('init', '-q');
+    git('add', '--', automationPath);
+    commit();
+    archivedCommit = git('rev-parse', 'HEAD');
+    if (options.actionCode) {
+      writeFileSync(join(repo, automationPath), 'export const action = "retry";\n');
+      git('add', '--', automationPath);
+    }
+    commit();
+    currentCommit = git('rev-parse', 'HEAD');
+  }
   const other = definition('another');
   const oldPolicy = createJourneyPolicy([selected, other]);
   const newPolicy = createJourneyPolicy([
@@ -73,9 +97,12 @@ function fixture(options = {}) {
     { ...other, intent: { ...other.intent, success: 'Unrelated policy changed.' } },
   ]);
   const buildPack = (policy, producer, rawId, prior = false) => {
-    const make = ({ id, step, name, token, message = 'Read before submitting.', tag = 'span', incomplete = false }) => {
+    const make = ({ id, step, name, token, message = 'Read before submitting.', tag = 'span', incomplete = false, notification = false }) => {
       const description = `${token}-description`;
-      const html = `<main><div role="dialog"><div id="${token}" role="alert" aria-describedby="${description}"><${tag} id="${description}">${message}</${tag}></div></div></main>`;
+      const toastHtml = instance => `<div id="${instance}" role="alert" class="notification"><${tag}>${message}</${tag}><button type="button" aria-label="Dismiss"></button></div>`;
+      const html = notification
+        ? `<main ${!prior && options.noPortal ? '' : 'data-portal="true"'}><div data-position="${!prior && options.container ? 'bottom' : 'top'}">${toastHtml(token)}${!prior && options.duplicateToast ? toastHtml('toast-333333333') : ''}</div>${!prior && options.externalId ? `<a href="#${token}">Link</a>` : ''}</main>`
+        : `<main><div role="dialog"><div id="${token}" role="alert" aria-describedby="${description}"><${tag} id="${description}">${message}</${tag}></div></div></main>`;
       const target = documentElements(parse(html)).find(node => node.attrs?.some(attr => attr.name === 'id' && attr.value === token));
       const identity = capturedPaintIdentity(target);
       const hits = incomplete ? 16 : 25;
@@ -93,7 +120,8 @@ function fixture(options = {}) {
             reasonCodes: incomplete ? ['element-mostly-occluded'] : ['capture-stable', 'painted'],
             hitTest: { algorithm: 'area-grid-v1', rows: 5, columns: 5, samples: 25, targetHits: hits,
               visibleFraction: hits / 25, minimumVisibleFraction: 2 / 3 },
-            geometry: { before: bounds, after: bounds, visible: bounds, viewport: { width: 4, height: 4 }, intersectionRatio: 1 },
+            geometry: { before: notification && prior ? { ...bounds, x: bounds.x + 0.5 } : bounds,
+              after: bounds, visible: bounds, viewport: { width: 4, height: 4 }, intersectionRatio: 1 },
             visibility: { checkVisibilitySupported: true, checkVisibilityResult: true, effectiveOpacity: 1,
               display: 'block', visibility: 'visible', contentVisibility: 'visible' },
             semanticFacts: { nodeIdentityHash: identity.nodeIdentityHash, interactionStable: true,
@@ -102,16 +130,19 @@ function fixture(options = {}) {
           source: {
             type: 'executed-browser-journey-context', interfaceId: 'browser-ui', executionStatus: 'successful',
             useCaseId, journeyId, variantId: journeyId, route: !prior && options.route ? '/other' : route, checkpoint: name, step,
-            associationMode: 'runtime-static-variant', semanticPatternId: family, semanticClassification: 'classified',
-            semanticSubtype: 'dialog-guidance', semanticReason: 'Guidance inside a dialog.',
-            patternVariantId: variant, elementFingerprint: sha256(token).slice(0, 24),
+            associationMode: 'runtime-static-variant',
+            semanticPatternId: notification ? semanticPatternId('alert-feedback') : family, semanticClassification: 'classified',
+            semanticSubtype: notification ? 'notification-toast' : 'dialog-guidance',
+            semanticReason: notification ? 'Transient completion feedback.' : 'Guidance inside a dialog.',
+            patternVariantId: notification ? toastVariant : variant, elementFingerprint: sha256(token).slice(0, 24),
             domRef: { path: step === '1' ? 'evidence/checkpoint.html' : 'evidence/extra.html', sha256: sha256(html) },
             runtime: {
-              adapter: 'local-v1', component: 'Alert', role: 'alert',
-              nativeSemantics: { tag: 'div', type: null }, props: { variant: 'light' },
-              ancestry: { dialog: true },
+              adapter: notification && !(!prior && options.unsupported) ? 'test-adapter-v1' : 'local-v1',
+              component: notification ? 'Notification' : 'Alert', role: 'alert',
+              nativeSemantics: { tag: 'div', type: null }, props: notification ? {} : { variant: 'light' },
+              ancestry: notification ? { notification: true } : { dialog: true },
               state: { busy: false, disabled: false, expanded: false, pressed: false, selected: false },
-              accessibility: { text: message, describedBy: description, labelledBy: null },
+              accessibility: { text: message, describedBy: notification ? null : description, labelledBy: null },
             },
           },
         },
@@ -120,15 +151,29 @@ function fixture(options = {}) {
     const first = make({ id: rawId, step: '1', name: !prior && options.checkpoint ? 'another-checkpoint' : checkpoint,
       token: prior ? 'local-archive' : 'local-current', message: !prior && options.text ? 'Different instruction.' : undefined,
       tag: !prior && options.target ? 'em' : 'span', incomplete: !prior && options.incomplete });
-    const pack = [first];
+    const pack = options.toast === 'only' ? [] : [first];
     if (!prior && options.extra) pack.push(make({ id: 'human-choice', step: '2', name: 'another-form', token: 'local-extra' }));
+    if (toast) {
+      const notification = make({ id: prior ? 'toast-archive' : 'toast-current', step: '2',
+        name: !prior && options.toastCheckpoint ? 'before-submit' : 'journey-complete',
+        token: prior ? 'toast-111111111' : options.notRandomId ? 'stable-toast' : 'toast-222222222',
+        message: !prior && options.toastText ? 'Draft cancelled.' : 'Task finished.', notification: true,
+        incomplete: !prior && options.toastOccluded,
+      });
+      pack.push(notification);
+    }
     const reportPath = 'evidence/journeys.json';
     const rec = createJourneyRecorder({ useCaseId, journeyId });
     rec.beginStep('open'); rec.endStep();
+    if (toast) {
+      rec.beginStep(!prior && options.actionTrace ? 'retry' : 'publish'); rec.endStep();
+    }
     const status = ['successful'];
     const report = createJourneyReport([rec.finish({ status: status[0] })], {
       catalog: [useCaseId, other.useCaseId], policy,
-      run: runFor(policy, status, !prior && options.render ? { browser: { name: 'chromium', profile: 'Other desktop' } } : {}),
+      run: toast
+        ? createRunEnvelope(resolveRunIdentity(repo, { policy, candidateCommit: prior ? archivedCommit : currentCommit }), { statuses: status })
+        : runFor(policy, status, !prior && options.render ? { browser: { name: 'chromium', profile: 'Other desktop' } } : {}),
     });
     const files = { [policyPath]: format(policy), [reportPath]: format(report) };
     const declarations = pack.map(({ asset, dom }) => {
@@ -154,7 +199,10 @@ function fixture(options = {}) {
           imageSha256: asset.sha256, inventory: { version: 1, controls: [] },
         })),
       },
-      patterns: [{ patternId: variant, status: 'available', reason: null, contextReason: null, assets: declarations }],
+      patterns: (toast ? [variant, toastVariant] : [variant]).flatMap(patternId => {
+        const assets = declarations.filter(asset => asset.source.patternVariantId === patternId);
+        return assets.length ? [{ patternId, status: 'available', reason: null, contextReason: null, assets }] : [];
+      }),
     });
     const path = 'evidence/patterns.json';
     files[path] = serializeUiPatternArtifact(manifest);
@@ -163,15 +211,21 @@ function fixture(options = {}) {
   const archived = buildPack(oldPolicy, seed, 'old-observation', true);
   const earlier = applyUiPatternVisualManifest(seed, archived.manifest, archived.ref);
   const original = emptyUiPatternReview(paths.candidate, earlier.canonicalHash);
-  const pattern = earlier.patterns.find(({ id }) => id === family);
-  original.decisions[family] = { status: 'approved', allowedContexts: pattern.allowedContexts };
-  const oldAsset = pattern.visualEvidence.assets.find(({ id }) => id === 'old-observation');
-  const snapshot = uiPatternObservationSnapshot(oldAsset);
-  original.evidenceReviews[family] = {
-    snapshot: { [oldAsset.id]: snapshot }, familyDefault: null, variantDefaults: {},
-    observationOverrides: { [oldAsset.id]: { expected: snapshot,
-      disposition: options.originalChoice ? 'not-enough-evidence' : 'correct', rationale: 'Original owner note.' } },
-  };
+  const choices = [
+    ...(options.toast === 'only' ? [] : [[family, 'old-observation']]),
+    ...(toast ? [[toastFamily, 'toast-archive']] : []),
+  ];
+  for (const [patternId, assetId] of choices) {
+    const pattern = earlier.patterns.find(({ id }) => id === patternId);
+    original.decisions[patternId] = { status: 'approved', allowedContexts: pattern.allowedContexts };
+    const oldAsset = pattern.visualEvidence.assets.find(({ id }) => id === assetId);
+    const snapshot = uiPatternObservationSnapshot(oldAsset);
+    original.evidenceReviews[patternId] = {
+      snapshot: { [assetId]: snapshot }, familyDefault: null, variantDefaults: {},
+      observationOverrides: { [assetId]: { expected: snapshot,
+        disposition: options.originalChoice ? 'not-enough-evidence' : 'correct', rationale: 'Original owner note.' } },
+    };
+  }
   const saved = prepareUiPatternReviewDraft(original, earlier);
   archived.files[paths.candidate] = serializeUiPatternArtifact(earlier);
   archived.files[paths.review] = serializeUiPatternArtifact(saved);
@@ -185,7 +239,7 @@ function fixture(options = {}) {
       if (Buffer.isBuffer(content)) writeFileSync(join(directory, path), content);
     }
   }
-  const previous = { root, paths, candidate: earlier, review: saved,
+  const previous = { root: repo ?? root, paths, candidate: earlier, review: saved,
     candidateSha256: sha256(archived.files[paths.candidate]), reviewSha256: sha256(archived.files[paths.review]) };
   const next = { root, candidate, review, retirementPolicyPath: policyPath };
   return { archive, root, previous, next, plan: () => planUiPatternEvidenceDraft(previous, next, archive) };
@@ -265,4 +319,43 @@ test('a carry-only v2 draft needs no owner choices and v1 exact receipts remain 
   assert.equal(advisory.exclusions[0].observationId, 'fresh-observation');
   assert.equal(advisory.exclusions[0].rationale, 'Original manual exclusion.');
   assert.equal(advisory.gaps.length, 1);
+});
+
+test('a generated notification instance carries only with equal committed automation and the same terminal action trace', () => {
+  const { root, next, plan, previous } = fixture({ toast: 'both', visual: 'surroundings' });
+  const checked = plan();
+  assert.equal(checked.rows.length, 0);
+  assert.equal(checked.carried.length, 2);
+  const { match } = checked.carried.find(item => item.row.id === 'toast-current');
+  assert.equal(match.relationship, 'notification-instance-id');
+  assert.equal(match.method, 'identical-target-pixels');
+  assert.match(match.recordedAction.steps.at(-1), /\.publish$/);
+  assert.equal(match.recordedAction.sha256, digest('export const action = "publish";\n'));
+  assert.notEqual(match.recordedAction.commits[0], match.recordedAction.commits[1]);
+  writeUiPatternEvidenceReceipt(root, 'new-v2.json', checked, { bindingHash: checked.bindingHash, decisions: [] });
+  const newDraft = loadUiPatternEvidenceDispositions(root, 'new-v2.json', plan(), next);
+  assert.equal(newDraft.replacements.length, 2);
+  assert.deepEqual(newDraft.review.evidenceReviews, next.review.evidenceReviews);
+  assert.deepEqual(verifyUiPatternRefreshApprovals({ ...next, review: newDraft.review, continuities: newDraft.replacements }), []);
+
+  const earlier = checked.preNotification;
+  assert.deepEqual(earlier.rows.map(row => row.id), ['toast-current']);
+  const decisions = [{ id: 'toast-current', disposition: 'correct', rationale: 'Previously recorded by the owner.' }];
+  const oldReceipt = writeUiPatternEvidenceReceipt(root, 'old-v2.json', earlier, { bindingHash: earlier.bindingHash, decisions });
+  const oldDraft = loadUiPatternEvidenceDispositions(root, 'old-v2.json', plan(), next);
+  assert.equal(oldReceipt.version, 2);
+  assert.deepEqual(oldDraft.receipt, oldReceipt);
+  assert.equal(oldDraft.replacements.filter(proof => proof.ownerReviewed).length, 1);
+  assert.equal(oldDraft.replacements.filter(proof => proof.reaudit && proof.relationship !== 'notification-instance-id').length, 1);
+  assert.deepEqual(oldDraft.review.decisions, previous.review.decisions);
+  assert.equal(oldDraft.review.evidenceReviews[toastFamily].observationOverrides['toast-current'].rationale, decisions[0].rationale);
+});
+
+test('lookalike toasts never carry across actions, scope, ambiguous targets, changed content, or invalid paint', () => {
+  for (const change of ['actionTrace', 'actionCode', 'toastCheckpoint', 'container', 'duplicateToast',
+    'externalId', 'notRandomId', 'unsupported', 'noPortal', 'toastText', 'toastOccluded', 'originalChoice']) {
+    const checked = fixture({ toast: 'only', [change]: true }).plan();
+    assert.equal(checked.carried.length, 0, change);
+    assert.ok(checked.rows.length || checked.unresolved.length, change);
+  }
 });
