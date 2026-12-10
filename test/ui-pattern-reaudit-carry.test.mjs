@@ -11,7 +11,7 @@ import { tempRepo } from './helpers.mjs';
 import { createJourneyPolicy } from '../lib/journey-policy.mjs';
 import { createJourneyRecorder, createJourneyReport } from '../lib/journeys.mjs';
 import { createRunEnvelope, policyDigest, resolveRunIdentity, sha256 } from '../lib/run-contract.mjs';
-import { capturedPaintIdentity, documentElements } from '../lib/ui-pattern-captured-dom.mjs';
+import { attr, capturedPaintIdentity, documentElements } from '../lib/ui-pattern-captured-dom.mjs';
 import { semanticPatternId } from '../lib/semantic-ui-patterns.mjs';
 import {
   DEFAULT_UI_PATTERN_PATHS as paths, uiPatternRefreshApprovalReconciliations, verifyUiPatternRefreshApprovals,
@@ -28,6 +28,7 @@ import {
 
 const family = semanticPatternId('contextual-guidance-alert');
 const toastFamily = semanticPatternId('toast-notification');
+const sectionFamily = semanticPatternId('section-tabs');
 const useCaseId = 'inspect-form';
 const journeyId = 'standard';
 const route = '/form';
@@ -63,10 +64,13 @@ function png(edit = () => {}) {
 
 function fixture(options = {}) {
   const toast = Boolean(options.toast);
+  const tabs = Boolean(options.tabs);
+  const committed = toast || tabs;
   const seed = createUiPatternCandidate({
     scan: {
       files: ['src/Form.tsx'],
       componentUsages: [{ component: 'Alert', props: { variant: 'light' }, file: 'src/Form.tsx', line: 1, column: 1 },
+        ...(tabs ? [{ component: 'Tabs', props: { variant: 'default' }, file: 'src/Form.tsx', line: 3, column: 1 }] : []),
         ...(toast ? [{ component: 'Notification', props: {}, file: 'src/Form.tsx', line: 2, column: 1 }] : [])],
       occurrences: [],
     },
@@ -75,15 +79,16 @@ function fixture(options = {}) {
   });
   const variant = seed.implementationVariants.find(({ matcher }) => matcher.component === 'Alert').id;
   const toastVariant = seed.implementationVariants.find(({ matcher }) => matcher.component === 'Notification')?.id;
+  const tabVariant = seed.implementationVariants.find(({ matcher }) => matcher.component === 'Tabs')?.id;
   const selected = { ...definition(journeyId), useCaseId };
   const automationPath = selected.automation.source;
   const automationSource = 'export const action = "publish";\n';
-  const repo = toast ? tempRepo({ [automationPath]: automationSource }) : null;
+  const repo = committed ? tempRepo({ [automationPath]: automationSource }) : null;
   const git = (...args) => execFileSync('git', args, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
   const commit = () => git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
     '-c', 'commit.gpgsign=false', 'commit', '--allow-empty', '--no-verify', '--message', 'Fixture provenance');
   let archivedCommit, currentCommit;
-  if (toast) {
+  if (committed) {
     git('init', '-q');
     git('add', '--', automationPath);
     commit();
@@ -155,10 +160,52 @@ function fixture(options = {}) {
         },
       };
     };
-    const first = make({ id: primary ? 'fresh-context' : rawId, step: '1', name: !prior && options.checkpoint ? 'another-checkpoint' : checkpoint,
+    let first = make({ id: primary ? 'fresh-context' : rawId, step: '1', name: !prior && options.checkpoint ? 'another-checkpoint' : checkpoint,
       token: prior ? 'local-archive' : primary ? 'local-primary' : 'local-current',
       message: (!prior && options.text || primary && options.primaryText) ? 'Different instruction.' : undefined,
       tag: !prior && options.target ? 'em' : 'span', incomplete: !prior && (primary || options.incomplete) });
+    if (tabs) {
+      const current = !prior && !primary;
+      const token = `fixture-${(prior ? 1 : primary ? 2 : 3).toString().repeat(9)}`;
+      const keys = ['settings', current && options.tabs === 'duplicate-key' ? 'settings' : 'monitoring'];
+      const names = [current && options.tabs === 'purpose' ? 'Preferences' : 'Settings',
+        current && options.tabs === 'duplicate-purpose' ? 'Settings' : 'Monitoring'];
+      const selected = current && options.tabs === 'selection' ? 1 : 0;
+      const pane = i => `${token}-panel-${keys[i]}`;
+      const tab = i => `${token}-tab-${keys[i]}`;
+      const strip = keys.map((_, i) => `<button role="tab" id="${tab(i)}" aria-selected="${i === selected}"` +
+        ` aria-controls="${pane(current && options.tabs === 'switched-edge' ? 1 - i : i)}"${current && options.tabs === 'disabled' && i === 1 ? ' disabled' : ''}>${names[i]}</button>`).join('');
+      const panels = keys.map((_, i) => current && options.tabs === 'missing-panel' && i === 1 ? ''
+        : `<section role="tabpanel" id="${pane(i)}" aria-labelledby="${tab(i)}"${selected !== i ? ' hidden' : ''}>` +
+          (current && options.tabs === 'empty-panel' && i === 1 ? '<!-- not mounted -->' :
+            `<label for="${token}-field-${i}">${(current && options.tabs === 'switched-content' ? [...names].reverse() : names)[i]} form</label>` +
+            `<input id="${token}-field-${i}">`) + '</section>').join('');
+      const context = current && options.tabs === 'unresolved-context'
+        ? `aria-labelledby="${token}-missing"` : 'aria-label="Account"';
+      const html = `<main ${context}><div id="${token}"><div role="tablist" aria-label="Account sections">${strip}</div>${panels}</div></main>`;
+      const nodes = documentElements(parse(html));
+      const node = role => nodes.find(n => attr(n, 'role') === role);
+      const paint = n => {
+        const { identityHash, nodeIdentityHash } = capturedPaintIdentity(n);
+        const p = structuredClone(first.asset.paintAttestation);
+        return { ...p, identityHash, semanticFacts: { ...p.semanticFacts, nodeIdentityHash } };
+      };
+      const { asset } = first;
+      asset.id = primary ? 'tab-context' : current && options.tabs === 'new-membership' ? 'new-tab' : 'reviewed-tab';
+      const paintAttestation = paint(primary ? nodes.find(n => attr(n, 'id') === token) : node('tablist'));
+      if (!primary) paintAttestation.identifyingRegions = { 'tab-strip': {
+        status: 'recorded', selectedLabel: names[selected], strip: paint(node('tablist')),
+        selected: paint(nodes.find(n => attr(n, 'aria-selected') === 'true')),
+      } };
+      Object.assign(asset.source, {
+        semanticPatternId: semanticPatternId('tabs-navigation'), semanticSubtype: null, semanticReason: 'Tab control.',
+        patternVariantId: tabVariant, elementFingerprint: sha256('fixed-tab-identity').slice(0, 24),
+        domRef: { ...asset.source.domRef, sha256: sha256(html) },
+        runtime: { ...asset.source.runtime, role: primary ? null : 'tablist', adapter: 'fixture-v1', component: 'Tabs',
+          props: { variant: 'default' }, accessibility: { text: 'Account sections', describedBy: null, labelledBy: null } },
+      });
+      first = { dom: html, asset: { ...asset, paintAttestation } };
+    }
     const pack = options.supplement && toast
       ? [make({ id: 'existing-toast', step: '1', name: checkpoint, token: 'toast-999999999',
         message: 'A distinct notification.', notification: true })]
@@ -183,8 +230,9 @@ function fixture(options = {}) {
     const status = ['successful'];
     const report = createJourneyReport([rec.finish({ status: status[0] })], {
       catalog: [useCaseId, other.useCaseId], policy,
-      run: toast
-        ? createRunEnvelope(resolveRunIdentity(repo, { policy, candidateCommit: prior ? archivedCommit : currentCommit }), { statuses: status })
+      run: committed
+        ? createRunEnvelope(resolveRunIdentity(repo, { policy, candidateCommit: prior ? archivedCommit : currentCommit,
+            ...(options.render && !prior && !primary ? { browser: { name: 'chromium', profile: 'Other desktop' } } : {}) }), { statuses: status })
         : runFor(policy, status, !prior && options.render ? { browser: { name: 'chromium', profile: 'Other desktop' } } : {}),
     });
     const files = { [policyPath]: format(policy), [reportPath]: format(report), [discoveryPath]: serializeUiPatternArtifact(producer) };
@@ -240,7 +288,7 @@ function fixture(options = {}) {
           imageSha256: asset.sha256, inventory: { version: 1, controls: [] },
         })),
       },
-      patterns: (toast ? [variant, toastVariant] : [variant]).flatMap(patternId => {
+      patterns: (tabs ? [tabVariant] : toast ? [variant, toastVariant] : [variant]).flatMap(patternId => {
         const assets = declarations.filter(asset => asset.source.patternVariantId === patternId);
         return assets.length ? [{ patternId, status: 'available', reason: null, contextReason: null, assets }] : [];
       }),
@@ -249,11 +297,13 @@ function fixture(options = {}) {
     files[path] = serializeUiPatternArtifact(manifest);
     return { files, manifest, ref: { path, sha256: digest(files[path]) } };
   };
+  const attach = pack => applyUiPatternVisualManifest(seed, pack.manifest, { ...pack.ref,
+    ...(tabs ? { tabPatternModelVersion: 1, resolveDomSnapshot: ref => pack.files[ref.path] } : {}) });
   const archived = buildPack(oldPolicy, seed, 'old-observation', true);
-  const earlier = applyUiPatternVisualManifest(seed, archived.manifest, archived.ref);
+  const earlier = attach(archived);
   const original = emptyUiPatternReview(paths.candidate, earlier.canonicalHash);
   const choices = [
-    ...(options.toast === 'only' ? [] : [[family, 'old-observation']]),
+    ...(tabs ? [[sectionFamily, 'reviewed-tab']] : options.toast === 'only' ? [] : [[family, 'old-observation']]),
     ...(toast ? [[toastFamily, 'toast-archive']] : []),
     ...(options.supplement && toast ? [[toastFamily, 'existing-toast']] : []),
   ];
@@ -266,14 +316,15 @@ function fixture(options = {}) {
       snapshot: {}, familyDefault: null, variantDefaults: {}, observationOverrides: {},
     };
     evidence.snapshot[assetId] = snapshot;
-    evidence.observationOverrides[assetId] = { expected: snapshot,
-      disposition: options.originalChoice ? 'not-enough-evidence' : 'correct', rationale: 'Original owner note.' };
+    const decision = { disposition: options.originalChoice ? 'not-enough-evidence' : 'correct', rationale: 'Original owner note.' };
+    if (tabs && !options.individualChoice) evidence.familyDefault = decision;
+    else evidence.observationOverrides[assetId] = { expected: snapshot, ...decision };
   }
   const saved = prepareUiPatternReviewDraft(original, earlier);
   archived.files[paths.candidate] = serializeUiPatternArtifact(earlier);
   archived.files[paths.review] = serializeUiPatternArtifact(saved);
   const current = buildPack(newPolicy, options.supplement ? seed : earlier, 'fresh-observation', false, options.supplement);
-  const candidate = applyUiPatternVisualManifest(seed, current.manifest, current.ref);
+  const candidate = attach(current);
   const review = migrateUiPatternReview(saved, earlier, candidate);
   const archive = tempRepo(archived.files);
   const root = tempRepo({ ...current.files, [paths.review]: archived.files[paths.review] });
@@ -297,10 +348,11 @@ function fixture(options = {}) {
       archive: { root: archive, candidateSha256: previous.candidateSha256, reviewSha256: previous.reviewSha256 },
       supplements: [{ root: extraRoot, manifest: { ...extra.ref, canonicalHash: extra.manifest.canonicalHash },
         report: extra.manifest.source.journeyReport, envelopes: envelopes(extra),
-        links: toast ? [{ patternId: toastFamily, fromObservationId: 'toast-archive', primaryObservationId: 'toast-context',
+        ...(tabs ? { tabLineage: [{ patternId: sectionFamily, fromObservationId: 'reviewed-tab', primaryObservationId: 'tab-context',
+          toObservationId: 'reviewed-tab' }] } : { links: toast ? [{ patternId: toastFamily, fromObservationId: 'toast-archive', primaryObservationId: 'toast-context',
           toObservationId: 'toast-current' }]
           : [{ patternId: family, fromObservationId: 'old-observation', primaryObservationId: 'fresh-context',
-            toObservationId: 'fresh-observation' }] }],
+            toObservationId: 'fresh-observation' }] }) }],
     } };
   }
   return { archive, root, previous, next, plan: () => planUiPatternEvidenceDraft(previous, next, archive) };
@@ -364,6 +416,61 @@ test('supplemental approval proof rejects changed meaning, mixed pins, tampering
   assert.throws(() => verify(p => p.supplements[0].root = context.evidenceRoot), /manifest .* does not match/);
   writeFileSync(join(context.supplementalProof.supplements[0].root, 'evidence/extra.html'), 'tampered context');
   assert.throws(() => verifyUiPatternRefreshApprovals(context), /unverified checkpoint/);
+});
+
+test('supplemental current coverage and verified tab lineage affect different obligations', () => {
+  const context = fixture({ tabs: true, supplement: true });
+  const [before] = uiPatternRefreshApprovalReconciliations({ ...context, supplementalProof: undefined });
+  const [lineage] = uiPatternRefreshApprovalReconciliations(context);
+  assert.equal(before.blocking, 2);
+  assert.equal(lineage.blocking, 1);
+  assert.equal(lineage.evidenceGaps.noAcceptedElementProof, true);
+  assert.deepEqual(lineage.missing, []);
+  assert.equal(lineage.supplementalProof[0].relationship, 'generated-tab-graph');
+  assert.match(lineage.supplementalProof[0].graphSha256, /^sha256:[a-f0-9]{64}$/);
+
+  const { tabLineage, ...pack } = context.supplementalProof.supplements[0];
+  const coverage = [{ patternId: sectionFamily, observationId: 'reviewed-tab' }];
+  const run = claims => ({ ...context, supplementalProof: { ...context.supplementalProof, supplements: [{ ...pack, ...claims }] } });
+  const [current] = uiPatternRefreshApprovalReconciliations(run({ coverage }));
+  assert.equal(current.blocking, 1);
+  assert.equal(current.evidenceGaps.noAcceptedElementProof, false);
+  assert.equal(current.supplementalCoverage.effect, 'current-family-coverage');
+  assert.deepEqual(current.missing, before.missing);
+  assert.deepEqual(current.observations, before.observations);
+  assert.deepEqual(verifyUiPatternRefreshApprovals(run({ coverage, tabLineage })), []);
+  assert.throws(() => verifyUiPatternRefreshApprovals(run({ coverage: [...coverage, ...coverage] })), /no unique compatible current family proof gap/);
+  assert.throws(() => verifyUiPatternRefreshApprovals(run({ tabLineage: [...tabLineage, ...tabLineage] })), /linked only once/);
+  assert.throws(() => verifyUiPatternRefreshApprovals({ ...context, supplementalProof: undefined }), /approval has 2 unresolved/);
+});
+
+test('tab lineage rejects equal-pixel screenshots with changed or ambiguous relationships', () => {
+  for (const tabs of ['switched-edge', 'missing-panel', 'switched-content', 'empty-panel', 'unresolved-context', 'purpose', 'selection', 'disabled',
+    'duplicate-key', 'duplicate-purpose']) {
+    const context = fixture({ tabs, supplement: true });
+    assert.throws(() => verifyUiPatternRefreshApprovals(context), /no (qualified supplemental element|exact tab graph)/, tabs);
+  }
+  for (const [options, expected] of [
+    [{ scope: true }, /journey actions, scope or render profile/],
+    [{ actionCode: true }, /journey actions, scope or render profile/],
+    [{ route: true }, /tab history, criterion and primary scope/],
+    [{ render: true }, /same discovery, policy, commit and render profile/],
+  ]) {
+    assert.throws(() => verifyUiPatternRefreshApprovals(fixture({ tabs: true, supplement: true, ...options })), expected);
+  }
+});
+
+test('current family evidence cannot cast or borrow an individual membership choice', () => {
+  for (const options of [{ tabs: 'new-membership' }, { originalChoice: true }, { individualChoice: true }]) {
+    const context = fixture({ tabs: true, supplement: true, ...options });
+    const pack = context.supplementalProof.supplements[0];
+    delete pack.tabLineage;
+    pack.coverage = [{ patternId: sectionFamily, observationId: options.tabs === 'new-membership' ? 'new-tab' : 'reviewed-tab' }];
+    assert.throws(() => verifyUiPatternRefreshApprovals(context), /no applicable saved membership default and matching snapshot/);
+  }
+  const context = fixture({ tabs: true, supplement: true });
+  context.supplementalProof.supplements[0].manifest.sha256 = digest('incorrect manifest');
+  assert.throws(() => verifyUiPatternRefreshApprovals(context), /manifest .* does not match/);
 });
 
 test('native handoff persists only exact unchanged choices and preserves provenance on reopen and later Save', () => {

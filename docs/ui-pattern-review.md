@@ -914,10 +914,7 @@ A trusted local runner using `verifyUiPatternRefreshApprovals(context)` from
 `@edjbarron/ux-guard/ui-pattern-evidence-draft` can provide an optional
 `context.supplementalProof` pin. Use it when the
 primary run saw a control but did not obtain element proof, and a separate
-run captured it fully. Do not copy observations between manifests. Version 1
-accepts only native proofs of renamed local accessibility relationships
-or generated terminal-notification IDs, not screenshot similarity or a
-suggested tab match.
+run captured it fully. Do not copy observations between manifests.
 
 - Set `version: 1`, `discoveryPath`, and `journeyPolicyPath`. Under
   `primary`, pin `candidateHash`, `reviewHash` (canonical), the exact
@@ -931,15 +928,34 @@ suggested tab match.
   candidate and review are not at their default paths.
 - Each pack's `links` entry names `patternId`, `fromObservationId` (one missing
   archived proof), `primaryObservationId` (the matching context-only
-  sighting), and `toObservationId` (the separate painted element). Supply
-  these pins from the runner's trusted configuration, not from a review
-  suggestion or the supplemental pack itself.
+  sighting), and `toObservationId` (the separate painted element).
+  Existing `links` still support only native local accessibility and
+  terminal-notification ID relationships.
 
-`uiPatternRefreshApprovalReconciliations(context)` reports the credited
-links and remaining blockers. A verified link only discharges that one
-historical proof obligation. It does not change the main pack's observations,
-family coverage, retirement witnesses, review decisions, or style and score
-inputs. Omit the pin to run the original standalone check.
+Two optional arrays on each pack express different effects:
+
+- `coverage: [{ patternId, observationId }]` fills just one current
+  family-wide proof gap. The new capture must independently qualify at
+  the primary checkpoint and viewport, with the same reviewed criterion,
+  scope, membership snapshot and saved family or variant default. It can't
+  stand in for a new membership judgment, an individual disposition on
+  different evidence, or a historical sighting.
+- `tabLineage` has the same fields as `links`. Use it for one archived
+  Section or Workspace tab strip whose generated adapter IDs changed.
+  The archived and supplemental strips must be fully painted with exact
+  crop pixels, and both must agree with the exact primary wrapper on the
+  underlying DOM graph. This includes tab order, accessible names, state,
+  reciprocal panel wiring, panel content, and resolved ID relationships in
+  the containing context. The archived and current journeys must have the
+  same reviewed scope, recorded actions and committed automation bytes.
+  Equal labels, screenshots, or observation IDs alone are not proof.
+
+Supply pins from the runner's trusted configuration, not from suggestions or
+the supplemental pack itself. `uiPatternRefreshApprovalReconciliations(context)`
+reports current credit as `supplementalCoverage` and historical credit as
+`supplementalProof`. Neither writes a receipt or changes the primary
+observations, retirement witnesses, review decisions, style or score inputs.
+Omit the pin to run the original standalone check.
 
 #### Optional model first pass
 

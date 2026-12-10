@@ -121,6 +121,7 @@ const LIBRARY_FILES = [
   'ui-pattern-proof-png.mjs',
   'ui-pattern-review-recommendations.mjs',
   'ui-pattern-store.mjs',
+  'ui-pattern-tab-lineage.mjs',
   'ui-pattern-utility-review.mjs',
   'ui-patterns.mjs',
   'use-case-intent.mjs',
@@ -300,7 +301,7 @@ function verifyRepositoryBoundary() {
     const source = readFileSync(join(ROOT, 'test', name), 'utf8');
     return count + [...source.matchAll(/^test\(/gm)].length;
   }, 0);
-  assert.equal(testCount, 382);
+  assert.equal(testCount, 385);
 }
 
 function verifyPackedBoundary() {

@@ -1,6 +1,6 @@
 # Test suite catalog
 
-ux-guard has exactly 382 named generic tests. This catalog was built from the test
+ux-guard has exactly 385 named generic tests. This catalog was built from the test
 names discovered by Node's test runner, not from a feature checklist. Run
 `npm test` to execute them and `npm run check:test-catalog` to verify that this
 page still matches the test files and names.
@@ -423,11 +423,13 @@ application.
 - `local ID proof rejects duplicate, dangling, multiple and changed accessibility targets` — Proves ambiguous descriptions, broken references, changed meaning and unrelated references remain unmatched.
 - `local ID proof does not match bare IDs, changed structure or attributes, and unqualified paint` — Proves neither unstable visual context nor a different element can reuse an existing disposition.
 
-## `test/ui-pattern-reaudit-carry.test.mjs` (9 tests)
+## `test/ui-pattern-reaudit-carry.test.mjs` (12 tests)
 
 - `pinned supplemental notification proof discharges only its exact historical approval obligation` — Verifies a separate paint capture clears one historical obligation without granting membership or altering the legacy gate.
 - `supplemental approval proof rejects changed meaning, mixed pins, tampering and repeat claims` — Verifies the independently bound proof fails for changed state, scope, association, incompatible artifacts, or reuse.
-
+- `supplemental current coverage and verified tab lineage affect different obligations` — Checks separate and combined credit, unchanged observations, legacy defaults, and duplicate rejection.
+- `tab lineage rejects equal-pixel screenshots with changed or ambiguous relationships` — Checks panel wiring and content, purpose, state, scope, committed actions, and render profile.
+- `current family evidence cannot cast or borrow an individual membership choice` — Rejects a new membership, inadequate or individual decisions, and the wrong manifest pin.
 - `native handoff persists only exact unchanged choices and preserves provenance on reopen and later Save` — Carries an exact scoped decision, leaves changed state pending, and preserves newer successor work.
 - `native handoff separates changed previous proof and criteria from insufficiency and cannot use a caller plan or unbound proof` — Rejects a forged plan and changed report, and distinguishes missing, insufficient, and changed evidence without overwriting separate work.
 - `a fresh independently bound re-audit carries exact reviewed screenshots or only identical target pixels` — Rebinds uniquely matched archived proof across unrelated policy changes without adding an owner choice or accepting a forged receipt.
