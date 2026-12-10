@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import {
   chmodSync,
+  existsSync,
   mkdirSync,
   readFileSync,
   rmSync,
@@ -11,9 +12,10 @@ import {
 } from 'node:fs';
 import { request } from 'node:http';
 import { networkInterfaces } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { main } from '../lib/cli.mjs';
+import { ReviewError } from '../lib/review.mjs';
 import {
   renderReviewAuditMarkdown,
   reviewAuditMarkdownBodyHash,
@@ -237,6 +239,8 @@ test('the review server binds only to loopback and serves self-contained assets 
   t.after(() => server.close());
   assert.equal(server.address, '127.0.0.1');
   assert.match(server.url, /^http:\/\/127\.0\.0\.1:\d+\/#token=[0-9a-f]{64}$/);
+  assert.equal((await api(server, '/api/review-evidence/draft')).status, 404);
+  assert.equal((await call(server, { path: '/review-evidence.js' })).status, 404);
 
   for (const [path, type] of [
     ['/', /text\/html/],
@@ -294,6 +298,73 @@ test('the review server binds only to loopback and serves self-contained assets 
     });
     assert.doesNotMatch(answer, /ux-guard use-case review/, `review app answered on ${address}`);
   }
+});
+
+test('one Review session serves exact archived catalog proof and isolated evidence decisions', async (t) => {
+  const { ctx, server: original, bytes, digest, visualPath } = await startedWithPatternVisual();
+  await original.close();
+  t.after(() => rmSync(ctx.root, { recursive: true, force: true }));
+  const archive = join(ctx.root, 'archive');
+  mkdirSync(dirname(join(archive, visualPath)), { recursive: true });
+  writeFileSync(join(archive, visualPath), bytes);
+  writeFileSync(join(ctx.root, visualPath), 'Current bytes are different');
+  ctx.uiPatterns.evidenceRoot = archive;
+  const catalog = ctx.uiPatterns;
+  const plan = {
+    bindingHash: sha256('fixture'), rows: [{ id: 'a' }, { id: 'b' }], unresolved: [],
+    binding: { candidate: { path: catalog.paths.candidate, sha256: catalog.candidateSha256 },
+      savedReview: { path: catalog.paths.review, sha256: catalog.reviewSha256, revision: catalog.review.revision },
+      prior: { root: archive }, current: { root: ctx.root } },
+    image: (id, side) => {
+      if (id !== 'a' || side !== 'current') throw new ReviewError('No matching evidence');
+      return { asset: { mediaType: 'image/png' }, bytes };
+    },
+  };
+  let stale = false;
+  const stage = { root: ctx.root, path: 'stage/evidence-dispositions.draft.json', plan,
+    reload: () => stale ? { ...plan, bindingHash: sha256('new binding') } : plan };
+  for (const invalid of [{ ...stage, root: dirname(ctx.root) }, { ...stage, path: '../evidence-dispositions.draft.json' },
+    { ...stage, path: 'archive/evidence-dispositions.draft.json' }, { ...stage, path: catalog.paths.review },
+    { ...stage, plan: { ...plan, binding: { ...plan.binding, savedReview: { ...plan.binding.savedReview, sha256: sha256('other') } } } }]) {
+    await assert.rejects(startReviewServer(ctx, { stagedEvidence: invalid }));
+  }
+  const server = await startReviewServer(ctx, { stagedEvidence: stage });
+  t.after(() => server.close());
+  const headers = { origin: server.origin, 'x-ux-guard-token': server.token, 'content-type': 'application/json' };
+  const reviewScopes = [ctx.candidatePath, ctx.reviewPath, ctx.previewPath, catalog.paths.review, catalog.paths.preview];
+  const snapshots = () => reviewScopes.map(path => existsSync(join(ctx.root, path)) ? readFileSync(join(ctx.root, path)) : null);
+  const before = snapshots();
+  const draft = '/api/review-evidence/draft';
+  const progress = `${draft}/progress`;
+  const send = (path, body, extra) => call(server, { path, method: 'POST', headers: { ...headers, ...extra }, body: JSON.stringify(body) });
+  assert.equal((await call(server, { path: '/' })).headers['content-security-policy'].includes("frame-ancestors 'none'"), true);
+  assert.equal((await api(server, '/api/state')).json.evidenceDraft, true);
+  assert.deepEqual((await api(server, `/api/pattern-visual-content/${digest}`)).bytes, bytes);
+  assert.equal((await call(server, { path: draft })).status, 401);
+  assert.equal((await call(server, { path: `${draft}?token=${server.token}` })).status, 401);
+  const read = await api(server, draft);
+  assert.equal(read.json.bindingHash, plan.bindingHash);
+  assert.equal(read.json.checkpoint, null);
+  const other = await startReviewServer(ctx, { stagedEvidence: { ...stage, path: 'other/evidence-dispositions.draft.json' } });
+  t.after(() => other.close());
+  assert.notEqual((await api(other, draft)).json.workingScope, read.json.workingScope);
+  assert.equal((await call(server, { path: `/api/review-evidence/image?id=a&side=current&token=${server.token}` })).status, 200);
+  assert.equal((await api(server, '/api/review-evidence/image?path=../../.git/config&id=b&side=current')).status, 409);
+
+  const body = { bindingHash: plan.bindingHash, decisions: [{ id: 'a', disposition: 'correct', rationale: '' }], skipped: [] };
+  assert.equal((await send(progress, body, { origin: other.origin })).status, 403);
+  assert.equal((await send(progress, body, { origin: 'null' })).status, 403);
+  assert.equal((await send(draft, body)).status, 409, 'pending blocks completion only');
+  const checkpoint = (await send(progress, body)).json.checkpoint;
+  assert.deepEqual(checkpoint.decisions, body.decisions);
+  assert.equal((await api(other, draft)).json.checkpoint, null);
+  stale = true;
+  const complete = { ...body, baseVersion: checkpoint.version, decisions: [...body.decisions, { id: 'b', disposition: 'correct', rationale: '' }] };
+  assert.equal((await send(draft, complete)).status, 409);
+  stale = false;
+  assert.equal((await send(draft, complete)).status, 201);
+  assert.deepEqual(snapshots(), before);
+  assert.equal((await api(server, draft)).json.saved, true);
 });
 
 test('the review API requires the session token and a loopback Host header', async (t) => {

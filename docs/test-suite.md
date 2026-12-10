@@ -1,6 +1,6 @@
 # Test suite catalog
 
-ux-guard has exactly 359 generic tests. This catalog was built from the test
+ux-guard has exactly 360 generic tests. This catalog was built from the test
 names discovered by Node's test runner, not from a feature checklist. Run
 `npm test` to execute them and `npm run check:test-catalog` to verify that this
 page still matches the test files and names.
@@ -259,9 +259,10 @@ application.
 - `pattern context coverage and manifest provenance bind completion and unsupported collection blocks it` — Proves rerun completion requires fresh candidate, manifest, and one attempted context envelope per successful journey while explicit empty observation remains valid.
 - `clean completion becomes current and any new save invalidates it immediately` — Proves a gap-free rerun produces current status while the next authoritative save invalidates it by exact revision binding.
 
-## `test/review-server.test.mjs` (13 tests)
+## `test/review-server.test.mjs` (14 tests)
 
 - `the review server binds only to loopback and serves self-contained assets with strict headers` — Proves the app is bound to 127.0.0.1, never answers on other interfaces, and serves assets with a restrictive content security policy and no external URLs.
+- `one Review session serves exact archived catalog proof and isolated evidence decisions` — Checks the scoped archive, token and origin controls, independent evidence checkpoints, and stale or foreign binding rejection without touching saved approvals.
 - `the review API requires the session token and a loopback Host header` — Proves API calls without the session token or with a rebinding Host header are refused.
 - `pattern visual endpoint serves only token-authorized declared hash-verified assets` — Proves visual serving requires the exact token and candidate declaration, rejects traversal, and rechecks image hashes before returning safe media.
 - `pattern review API presents unresolved granular approval but rejects saving it` — Proves version-2 approvals evaluate unchanged, actionable version-3 reconciliation state can render, and unresolved aggregate approval still cannot be persisted.

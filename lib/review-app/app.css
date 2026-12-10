@@ -782,6 +782,11 @@ body[data-review-tab="ui-patterns"] :is(#repo-line, .notice, #audit-refresh-bann
   display: none;
 }
 
+#tab-evidence[hidden],
+body[data-review-tab="evidence"] :is(#repo-line, .notice, #audit-refresh-banner, #review-save-feedback, #review-save-controls) {
+  display: none;
+}
+
 body[data-review-tab="ui-patterns"] .app-header {
   gap: 0.6rem;
   padding-block: 0.65rem;

@@ -717,7 +717,8 @@ test('the review page has landmarks, a skip link, live regions, and a labelled t
   );
   assert.equal(document.getElementById('save-issues').getAttribute('role'), 'alert');
   const tabs = document.querySelectorAll('button[role="tab"]');
-  assert.equal(tabs.length, 6);
+  assert.equal(tabs.length, 7);
+  assert.equal(document.getElementById('tab-evidence').hasAttribute('hidden'), true);
   for (const tab of tabs) {
     const panel = document.getElementById(tab.getAttribute('aria-controls'));
     assert.equal(panel.getAttribute('role'), 'tabpanel');
@@ -725,7 +726,7 @@ test('the review page has landmarks, a skip link, live regions, and a labelled t
   }
   assert.deepEqual(
     tabs.map((tab) => tab.tabIndex),
-    [0, -1, -1, -1, -1, -1],
+    [0, -1, -1, -1, -1, -1, -1],
   );
   assert.deepEqual(auditLabels(document), []);
 });

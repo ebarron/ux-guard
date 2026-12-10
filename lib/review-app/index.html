@@ -63,6 +63,7 @@
         <button type="button" role="tab" id="tab-coverage" aria-controls="panel-coverage" aria-selected="false" tabindex="-1">Surfaces and workflows</button>
         <button type="button" role="tab" id="tab-preview" aria-controls="panel-preview" aria-selected="false" tabindex="-1">Catalog preview</button>
         <button type="button" role="tab" id="tab-ui-patterns" aria-controls="panel-ui-patterns" aria-selected="false" tabindex="-1">UI patterns</button>
+        <button type="button" role="tab" id="tab-evidence" aria-controls="panel-evidence" aria-selected="false" tabindex="-1" hidden>Evidence</button>
         <button type="button" role="tab" id="tab-audit" aria-controls="panel-audit" aria-selected="false" tabindex="-1">Audit</button>
       </div>
     </nav>
@@ -72,8 +73,14 @@
       <section id="panel-coverage" role="tabpanel" aria-labelledby="tab-coverage" tabindex="0" hidden></section>
       <section id="panel-preview" role="tabpanel" aria-labelledby="tab-preview" tabindex="0" hidden></section>
       <section id="panel-ui-patterns" role="tabpanel" aria-labelledby="tab-ui-patterns" tabindex="0" hidden></section>
+      <section id="panel-evidence" role="tabpanel" aria-labelledby="tab-evidence" tabindex="0" hidden>
+        <div id="evidence-content">
+          <p id="evidence-startup" role="status">Loading staged evidence…</p>
+        </div>
+      </section>
       <section id="panel-audit" role="tabpanel" aria-labelledby="tab-audit" tabindex="0" hidden></section>
     </main>
+    <!-- UX_GUARD_EVIDENCE_PANEL -->
     <template id="pattern-checkpoint-outline-template">
       <svg class="pattern-checkpoint-outline" aria-hidden="true" hidden>
         <rect vector-effect="non-scaling-stroke"></rect>

@@ -829,6 +829,40 @@ opens the existing workspace directly on its **UI patterns** tab in a
 new tab. Use cases and audit are available there. It doesn't start another
 workspace, expose a cross-origin API, or merge its saved state.
 
+#### One Review workspace
+
+For a configured checkout with a prepared use-case review, add **Evidence**
+to the same `ux-guard review` session:
+
+```shell
+ux-guard review --staged-evidence \
+  --ui-pattern-review path/to/ui-pattern-review.json \
+  --ui-pattern-prior-pack-root path/to/prior-pack \
+  --ui-pattern-manifest path/to/current/manifest.json \
+  --ui-pattern-output-dir path/to/evidence-draft \
+  --no-open
+```
+
+Select the workspace's actual use-case `--candidate`, `--review`, and
+`--preview` if they are not at the defaults. Supply
+`--ui-pattern-history-root` when required by the saved pattern review and
+`--ui-pattern-assessments` for optional, exact-pack suggestions. Both archives
+must be in the same repository. The command checks the selected saved
+pattern candidate, review, and catalog preview and verifies both evidence
+packs before binding one private local session. **UI patterns** shows those
+saved definitions and archived proof; **Evidence** uses the verified fresh
+pack. For a configured audit, supply the existing Audit options and open
+**Audit** when needed; entering Evidence does not run an audit.
+
+The Evidence tab keeps its own **Save draft** and **Record complete evidence
+draft** actions. In Evidence, the Save keyboard shortcut checkpoints only
+the draft. **Save pattern review** and **Save use-case review** remain
+separate. Unsaved Evidence choices stay in the tab while navigating and
+reload only for that same draft location and binding. There is no migration
+from an older browser origin. Only point another session at the same output
+directory if you intend to resume that exact saved checkpoint. The standalone
+`patterns evidence-review` command and existing receipts still work.
+
 #### Optional model first pass
 
 Use the same `patterns evidence-review` arguments with `--format json`

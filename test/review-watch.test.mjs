@@ -111,12 +111,22 @@ test('watch child arguments retain review evidence and force one non-opening chi
     journeyReport: 'journeys.json',
     interfaceEvidence: ['browser.json', 'api.json'],
     visualCandidate: 'visuals.json',
+    stagedEvidence: true,
+    uiPatternManifest: 'fresh/manifest.json',
+    uiPatternPriorPackRoot: 'archive',
+    uiPatternOutputDir: 'draft',
+    uiPatternAssessments: 'fresh/model.json',
   });
   assert.deepEqual(
     args.filter((arg) => arg === '--interface-evidence'),
     ['--interface-evidence', '--interface-evidence'],
   );
   assert.ok(args.includes('--base'));
+  for (const [flag, expected] of [['--ui-pattern-manifest', 'fresh/manifest.json'],
+    ['--ui-pattern-prior-pack-root', 'archive'], ['--ui-pattern-output-dir', 'draft'], ['--ui-pattern-assessments', 'fresh/model.json']]) {
+    assert.equal(args[args.indexOf(flag) + 1], expected);
+  }
+  assert.ok(args.includes('--staged-evidence'));
   assert.ok(args.includes('--watch'));
   assert.ok(args.includes('--no-open'));
   assert.equal(args.at(-1), 'review');
