@@ -214,12 +214,15 @@ test('trusted authoritative regeneration owns aggregation, policy, and verdicts'
   });
   const floorEvidence = pack(base, 'blue');
   const candidateEvidence = pack(candidate, 'red');
+  const referenceEvidence = structuredClone(floorEvidence);
+  referenceEvidence.observations[0].referenceReviewHash = `sha256:${'d'.repeat(64)}`;
+  referenceEvidence.observations[0].referenceFamilyId = 'primary';
   const reviewedPatterns = {
     kind: PATTERN_CONSISTENCY_POLICY_KIND, version: PATTERN_CONSISTENCY_VERSION,
     approval: { status: 'reviewed', reviewId: 'fixture-review' },
     scope, styleProfileDigest, journeyPolicyDigest: policyDigest(policy),
     inventory: 'complete', regression: 'adopted',
-    referenceEvidenceHash: patternConsistencyDigest(floorEvidence),
+    referenceEvidenceHash: patternConsistencyDigest(referenceEvidence),
     references: [{ id: 'primary', familyId: 'primary', proofObservationId, ...subject, style: { color: 'blue' } }],
     controls: [{ controlId, state: subject.state, referenceId: 'primary' }],
   };
@@ -227,7 +230,7 @@ test('trusted authoritative regeneration owns aggregation, policy, and verdicts'
     root, base, candidate, shards, visuals: visualRoot, profile: 'Reviewed desktop',
     patternConsistency: [{
       policy: reviewedPatterns, policyHash: patternConsistencyDigest(reviewedPatterns),
-      referenceEvidence: floorEvidence, floorEvidence, candidateEvidence,
+      referenceEvidence, floorEvidence, candidateEvidence,
       floorEvidenceHash: patternConsistencyDigest(floorEvidence),
       candidateEvidenceHash: patternConsistencyDigest(candidateEvidence),
     }],

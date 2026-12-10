@@ -47,6 +47,10 @@ function build({ regression = 'adopted', inventory = 'complete' } = {}) {
     interfaceEvidenceHash: null, observations: structuredClone(sightings),
   });
   const referenceEvidence = pack(BASE);
+  for (const observation of referenceEvidence.observations) {
+    observation.referenceReviewHash = CAPTURE;
+    observation.referenceFamilyId = observation.purpose === 'create-record' ? 'primary-action' : observation.purpose;
+  }
   const policy = {
     kind: PATTERN_CONSISTENCY_POLICY_KIND,
     version: PATTERN_CONSISTENCY_VERSION,
@@ -54,9 +58,8 @@ function build({ regression = 'adopted', inventory = 'complete' } = {}) {
     scope: structuredClone(SCOPE), journeyPolicyDigest: JOURNEY_HASH, styleProfileDigest: PROFILE,
     inventory, regression,
     referenceEvidenceHash: patternConsistencyDigest(referenceEvidence),
-    references: sightings.map(({ id, purpose, style, role, state }) => ({
-      id, purpose, role, state, style: structuredClone(style), proofObservationId: id,
-      familyId: purpose === 'create-record' ? 'primary-action' : purpose,
+    references: referenceEvidence.observations.map(({ id, purpose, style, role, state, referenceFamilyId }) => ({
+      id, purpose, role, state, style: structuredClone(style), proofObservationId: id, familyId: referenceFamilyId,
     })),
     controls: sightings.map(({ id, controlId, state }) => ({ controlId, state, referenceId: id })),
   };
@@ -200,6 +203,8 @@ test('unmatched excluded insufficient and unobserved evidence stays out of compl
 test('reference proof must be accepted and pinned independently of runtime and drafts', () => {
   const fixture = build();
   fixture.referenceEvidence.observations[0].disposition = 'excluded';
+  delete fixture.referenceEvidence.observations[0].referenceReviewHash;
+  delete fixture.referenceEvidence.observations[0].referenceFamilyId;
   fixture.policy.referenceEvidenceHash = patternConsistencyDigest(fixture.referenceEvidence);
   assert.throws(() => assessPatternConsistency(input(fixture)), /no matching accepted proof/);
   const unapproved = build();
