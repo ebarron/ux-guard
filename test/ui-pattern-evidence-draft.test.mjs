@@ -8,6 +8,8 @@ import {
   writeUiPatternEvidenceReceipt,
 } from '../lib/ui-pattern-evidence-draft.mjs';
 import { serveUiPatternEvidenceDraft } from '../lib/ui-pattern-evidence-draft-server.mjs';
+import { evidenceAssessmentRequest, readEvidenceAssessments } from '../lib/ui-pattern-evidence-assessment.mjs';
+import { sha256 } from '../lib/run-contract.mjs';
 
 const plan = {
   bindingHash: 'exact-pack',
@@ -171,6 +173,70 @@ test('interrupted completion retries only identical decisions and preserves the 
     assert.equal((await client.complete({ ...complete, baseVersion: retry.version })).status, 201);
     assert.equal(readFileSync(full, 'utf8'), original);
     assert.equal((await client.complete(complete)).status, 409);
+  } finally {
+    session.close();
+    await session.closed;
+    rmSync(root, { force: true, recursive: true });
+  }
+});
+
+test('model evidence groups preserve control identity and bind each assessment to proven input', () => {
+  const rows = ['one', 'repeat', 'other', 'missing', 'pair'].map(id => ({
+    id, patternId: 'nav', classification: id === 'pair' ? 'replacement' : 'new',
+    current: { snapshot: { implementationVariantId: 'variant', route: '/home' } },
+    previous: id === 'pair' ? { snapshot: { observationId: 'archive' } } : null,
+  }));
+  const presentation = {
+    families: { nav: { name: 'Navigation' } },
+    captures: Object.fromEntries(rows.map(row => [row.id, { current: { bounds: 'crop' }, previous: { bounds: 'crop' } }])),
+    recommendations: Object.fromEntries(rows.map(row => [row.id,
+      { kind: 'recommend', code: 'registered-destination', target: row.id === 'other' ? 'Other' : 'Same' }])),
+  };
+  const { request, groups } = evidenceAssessmentRequest({
+    plan: { ...plan, rows }, presentation, oldAssets: new Map([['archive', {}]]), newAssets: new Map(rows.map(row => [row.id, row.id])),
+    currentFacts: id => id === 'missing' ? null : { tag: 'a', text: 'Looks the same',
+      attributes: { href: id === 'other' ? '/other' : '/same' }, position: [['a', 0]], ancestors: [{ tag: 'nav' }] },
+    priorFacts: () => null,
+  });
+  assert.deepEqual(groups.map(group => group.ids), [['one', 'repeat']]);
+  const [yes, , , missing, pair] = request.observations;
+  assert.match(missing.assessmentBlocked, /Current/);
+  assert.match(pair.assessmentBlocked, /Archived/);
+  const response = {
+    kind: 'ux-guard-evidence-assessments', version: 1, reviewer: { provider: 'Test', model: 'Fixture' },
+    bindingHash: plan.bindingHash, requestSha256: request.requestSha256,
+    assessments: [{ id: 'one', observationSha256: yes.observationSha256, verdict: 'yes', reason: 'Unique registered link.' }],
+  };
+  assert.equal(readEvidenceAssessments(request, response).one.verdict, 'yes');
+  for (const bad of [
+    { bindingHash: 'wrong' },
+    { requestSha256: sha256('wrong') },
+    { assessments: [response.assessments[0], response.assessments[0]] },
+    { assessments: [{ ...response.assessments[0], observationSha256: sha256('wrong') }] },
+    ...[missing, pair].map(row => ({ assessments: [{ ...response.assessments[0], id: row.id, observationSha256: row.observationSha256 }] })),
+  ]) assert.throws(() => readEvidenceAssessments(request, { ...response, ...bad }));
+});
+
+test('saved model selections retain attribution but never alter completed receipt replay', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'ux-guard-evidence-model-progress-'));
+  const path = 'draft.json';
+  const digest = sha256('model observation');
+  const model = { two: { digest, verdict: 'no', reason: 'This is not a destination.' } };
+  const bound = { ...plan, presentation: { model } };
+  const session = await serveUiPatternEvidenceDraft({ root, path, plan: bound, reload: () => bound });
+  const client = evidenceClient(session);
+  const selected = { id: 'two', disposition: 'misclassified', rationale: model.two.reason, suggestion: digest };
+  try {
+    const partial = { bindingHash: bound.bindingHash, baseVersion: null, decisions: [selected], skipped: [] };
+    assert.equal((await client.save({ ...partial, decisions: [{ ...selected, rationale: 'Other.' }] })).status, 409);
+    assert.equal((await client.save({ ...partial, decisions: [{ ...selected, suggestion: sha256('wrong') }] })).status, 409);
+    const { checkpoint } = await client.save(partial).then(res => res.json());
+    assert.deepEqual((await client.get()).checkpoint.decisions, [selected]);
+    assert.equal(existsSync(join(root, path)), false);
+    const complete = { ...partial, baseVersion: checkpoint.version, decisions: [payload.decisions[0], selected] };
+    assert.equal((await client.complete(complete)).status, 201);
+    assert.deepEqual(JSON.parse(readFileSync(join(root, path), 'utf8')), makeUiPatternEvidenceReceipt(plan, complete));
+    assert.deepEqual(JSON.parse(readFileSync(join(root, path + '.work-in-progress', '2.json'), 'utf8')).decisions[1], selected);
   } finally {
     session.close();
     await session.closed;

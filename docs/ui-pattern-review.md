@@ -811,23 +811,44 @@ their original binding and decisions; an automatic match added later does
 not replace an existing human choice. Neither format approves a pattern,
 changes the archive, or activates a policy.
 
-**Strong new recommendations** are different from automatic carry-forward.
-The desktop draft groups supported new observations by pattern, explains
-the evidence, and lists what was excluded. Application links must match
-unique destinations or sections in the navigation source at the recorded
-commit and be observed in application navigation. A status badge needs
-explicit status semantics or a plainly identified State or Status column.
-Other patterns and uncertain or obscured examples stay individual.
+The desktop draft shows target crops with inline **Yes**, **No**,
+**View in context**, and **Decide later**. The context view opens the
+original screenshot and capture metadata. Repeated evidence is grouped
+only when the verified control, semantics, and applicable scope match.
+For example, the same recorded application navigation destination can
+appear across journeys; a whole sidebar or different destination cannot
+join that group. Each capture remains individually editable. **Yes to
+remaining in this group** only fills unanswered rows that were not deferred
+or flagged by the model. Optional `--review-workspace-session <file>`
+adds a link to the existing Review workspace (use cases, pattern catalog,
+and audit). It doesn't start another workspace or merge its saved state.
 
-Open **Inspect or skip individual captures** to leave particular targets
-out. **Use … recommendations in draft** fills only unanswered, unskipped
-rows in that pattern. Existing choices and notes are kept; each row is
-still editable. This does not submit the draft. The complete draft still
-requires every decision and the same exact evidence binding.
+#### Optional model first pass
+
+Use the same `patterns evidence-review` arguments with `--format json`
+to export `assessmentRequest`. It identifies the exact current and archived
+media and DOM hashes, crop bounds, matched DOM semantics, case and
+checkpoint, and applicable pattern criterion. Give the relevant byte-checked
+crops and context to a model you choose; the CLI does not choose a provider
+or transmit data. Write a local `ux-guard-evidence-assessments` JSON document
+with `version: 1`, the request's `bindingHash` and `requestSha256`,
+`reviewer: { provider, model }`, and an `assessments` array. Each entry
+must have the exact `id` and `observationSha256` of an assessed observation,
+a `verdict` (`yes`, `no`, or `uncertain`), and a short evidence-based `reason`.
+The model may abstain or omit observations. An input marked
+`assessmentBlocked` cannot receive a Yes or No suggestion.
+
+Open the interactive draft with `--ui-pattern-assessments <repo-relative-file>`.
+Supported Yes and No suggestions start selected in a fresh draft, are
+clearly attributed, and remain editable. Existing drafts and older tab
+choices (including pending and skipped items) take priority; importing
+suggestions does not fill them. **Save draft** is an explicit action that
+can keep these selections in one pass. Model attribution stays in the work
+in progress, not the completed receipt. It is not approval or
+automatic carry-forward.
 
 **Save draft** and the saved status stay visible at the top as you scroll.
-Select **Decide later** on any capture you want to leave pending, or leave
-its choice untouched. **Save draft** keeps the choices and notes you've
+Select **Decide later** on any capture you want to leave pending. **Save draft** keeps the choices and notes you've
 entered, including unfinished reasons and skipped recommendations. Pending
 items don't need a reason. If you have no edits to save, the bar tells you.
 Open the same private review in a new tab to resume the saved draft. If
