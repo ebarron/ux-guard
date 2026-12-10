@@ -13,7 +13,9 @@ import { createJourneyRecorder, createJourneyReport } from '../lib/journeys.mjs'
 import { createRunEnvelope, policyDigest, resolveRunIdentity, sha256 } from '../lib/run-contract.mjs';
 import { capturedPaintIdentity, documentElements } from '../lib/ui-pattern-captured-dom.mjs';
 import { semanticPatternId } from '../lib/semantic-ui-patterns.mjs';
-import { DEFAULT_UI_PATTERN_PATHS as paths, verifyUiPatternRefreshApprovals } from '../lib/ui-pattern-store.mjs';
+import {
+  DEFAULT_UI_PATTERN_PATHS as paths, uiPatternRefreshApprovalReconciliations, verifyUiPatternRefreshApprovals,
+} from '../lib/ui-pattern-store.mjs';
 import {
   assessUiPatternEvidenceDraft, loadUiPatternEvidenceDispositions, planUiPatternEvidenceDraft, writeUiPatternEvidenceReceipt,
 } from '../lib/ui-pattern-evidence-draft.mjs';
@@ -32,6 +34,8 @@ const route = '/form';
 const checkpoint = 'open-form';
 const bounds = { x: 1, y: 1, width: 2, height: 2 };
 const policyPath = 'evidence/policy.json';
+const envelopePath = 'evidence/envelope.json';
+const discoveryPath = 'evidence/discovery.json';
 const media = 'evidence/checkpoint.png';
 const format = value => `${JSON.stringify(value)}\n`;
 const digest = value => `sha256:${sha256(value)}`;
@@ -97,7 +101,7 @@ function fixture(options = {}) {
     options.scope ? { ...selected, intent: { ...selected.intent, success: 'A different criterion.' } } : selected,
     { ...other, intent: { ...other.intent, success: 'Unrelated policy changed.' } },
   ]);
-  const buildPack = (policy, producer, rawId, prior = false) => {
+  const buildPack = (policy, producer, rawId, prior = false, primary = false) => {
     const make = ({ id, step, name, token, message = 'Read before submitting.', tag = 'span', incomplete = false, notification = false }) => {
       const description = `${token}-description`;
       const toastHtml = instance => `<div id="${instance}" role="alert" class="notification"><${tag}>${message}</${tag}><button type="button" aria-label="Dismiss"></button></div>`;
@@ -131,7 +135,8 @@ function fixture(options = {}) {
           source: {
             type: 'executed-browser-journey-context', interfaceId: 'browser-ui', executionStatus: 'successful',
             useCaseId, journeyId, variantId: journeyId, route: !prior && options.route ? '/other' : route, checkpoint: name, step,
-            associationMode: 'runtime-static-variant',
+            associationMode: options.supplement && !primary && !prior && options.changedAssociation
+              ? 'runtime-semantic-direct' : 'runtime-static-variant',
             semanticPatternId: notification ? semanticPatternId('alert-feedback') : family, semanticClassification: 'classified',
             semanticSubtype: notification ? 'notification-toast' : 'dialog-guidance',
             semanticReason: notification ? 'Transient completion feedback.' : 'Guidance inside a dialog.',
@@ -142,25 +147,30 @@ function fixture(options = {}) {
               component: notification ? 'Notification' : 'Alert', role: 'alert',
               nativeSemantics: { tag: 'div', type: null }, props: notification ? {} : { variant: 'light' },
               ancestry: notification ? { notification: true } : { dialog: true },
-              state: { busy: false, disabled: false, expanded: false, pressed: false, selected: step === '3' && !!options.handoffState },
+              state: { busy: false, disabled: false, expanded: false, pressed: false,
+                selected: step === '3' && !!options.handoffState || notification && !primary && !prior && !!options.changedState },
               accessibility: { text: message, describedBy: notification ? null : description, labelledBy: null },
             },
           },
         },
       };
     };
-    const first = make({ id: rawId, step: '1', name: !prior && options.checkpoint ? 'another-checkpoint' : checkpoint,
-      token: prior ? 'local-archive' : 'local-current', message: !prior && options.text ? 'Different instruction.' : undefined,
-      tag: !prior && options.target ? 'em' : 'span', incomplete: !prior && options.incomplete });
-    const pack = options.toast === 'only' ? [] : [first];
+    const first = make({ id: primary ? 'fresh-context' : rawId, step: '1', name: !prior && options.checkpoint ? 'another-checkpoint' : checkpoint,
+      token: prior ? 'local-archive' : primary ? 'local-primary' : 'local-current',
+      message: (!prior && options.text || primary && options.primaryText) ? 'Different instruction.' : undefined,
+      tag: !prior && options.target ? 'em' : 'span', incomplete: !prior && (primary || options.incomplete) });
+    const pack = options.supplement && toast
+      ? [make({ id: 'existing-toast', step: '1', name: checkpoint, token: 'toast-999999999',
+        message: 'A distinct notification.', notification: true })]
+      : options.toast === 'only' ? [] : [first];
     if (!prior && options.extra) pack.push(make({ id: 'human-choice', step: '2', name: 'another-form', token: 'local-extra' }));
     if (!prior && options.handoffPeer) pack.push(make({ id: 'peer-choice', step: '3', name: 'peer-form', token: 'local-peer' }));
     if (toast) {
-      const notification = make({ id: prior ? 'toast-archive' : 'toast-current', step: '2',
+      const notification = make({ id: prior ? 'toast-archive' : primary ? 'toast-context' : 'toast-current', step: '2',
         name: !prior && options.toastCheckpoint ? 'before-submit' : 'journey-complete',
-        token: prior ? 'toast-111111111' : options.notRandomId ? 'stable-toast' : 'toast-222222222',
+        token: prior ? 'toast-111111111' : primary ? 'toast-444444444' : options.notRandomId ? 'stable-toast' : 'toast-222222222',
         message: !prior && options.toastText ? 'Draft cancelled.' : 'Task finished.', notification: true,
-        incomplete: !prior && options.toastOccluded,
+        incomplete: !prior && (primary || options.toastOccluded),
       });
       pack.push(notification);
     }
@@ -177,7 +187,7 @@ function fixture(options = {}) {
         ? createRunEnvelope(resolveRunIdentity(repo, { policy, candidateCommit: prior ? archivedCommit : currentCommit }), { statuses: status })
         : runFor(policy, status, !prior && options.render ? { browser: { name: 'chromium', profile: 'Other desktop' } } : {}),
     });
-    const files = { [policyPath]: format(policy), [reportPath]: format(report) };
+    const files = { [policyPath]: format(policy), [reportPath]: format(report), [discoveryPath]: serializeUiPatternArtifact(producer) };
     const declarations = pack.map(({ asset, dom }) => {
       const image = png(prior && options.handoffPrevious ? raw => { raw[1] = 55; } :
         !prior && options.visual ? raw => { raw[options.visual === 'crop' ? 17 : 1] = 123; } : undefined);
@@ -187,6 +197,34 @@ function fixture(options = {}) {
       return { ...asset, sha256: `sha256:${createHash('sha256').update(image).digest('hex')}` };
     });
     if (!prior && options.ambiguous) declarations.push({ ...declarations[0], id: 'ambiguous-peer' });
+    if (options.supplement) {
+      const checkpoints = declarations.map(asset => ({
+        step: Number(asset.source.step), name: asset.source.checkpoint, route: asset.source.route,
+        screenshot: { path: asset.path, sha256: asset.sha256.slice(7), width: 4, height: 4 },
+        dom: asset.source.domRef, observationIds: [asset.id], atomicControls: { version: 1, controls: [] },
+      }));
+      const envelope = {
+        kind: 'ux-guard-ui-pattern-context-envelope', version: 2, canonicalHash: '',
+        useCaseId, journeyId, variantId: journeyId, collectionStatus: 'observed-classified',
+        attempted: true, interfaceId: 'browser-ui', executionStatus: 'successful', errors: [],
+        provenance: { candidateCanonicalHash: producer.canonicalHash, candidateSha256: sha256(files[discoveryPath]),
+          journeyPolicySha256: sha256(files[policyPath]), collector: 'fixture-v2' },
+        checkpoints,
+        observations: declarations.map(({ id, crop, evidenceMode, paintAttestation, source }, i) => ({
+          id, useCaseId, journeyId, journeyVariantId: journeyId, executionStatus: 'successful',
+          checkpoint: source.checkpoint, step: Number(source.step), route: source.route,
+          fingerprint: source.elementFingerprint, screenshot: checkpoints[i].screenshot, dom: checkpoints[i].dom,
+          visualEvidenceMode: evidenceMode, crop, paintAttestation, resolvedComponent: source.runtime.component,
+          adapter: source.runtime.adapter, role: source.runtime.role, accessibility: source.runtime.accessibility,
+          ancestry: source.runtime.ancestry, props: source.runtime.props, state: source.runtime.state,
+          nativeSemantics: source.runtime.nativeSemantics, patternVariantId: source.patternVariantId,
+          semanticPatternId: source.semanticPatternId, semanticClassification: source.semanticClassification,
+          semanticSubtype: source.semanticSubtype, semanticReason: source.semanticReason,
+        })),
+      };
+      envelope.canonicalHash = sha256(envelope);
+      files[envelopePath] = format(envelope);
+    }
     const manifest = createUiPatternVisualManifest({
       source: { contextCollector: 'fixture-v2', producer: 'fixture', theme: 'fixture-light',
         candidateCanonicalHash: producer.canonicalHash, candidateSha256: digest(serializeUiPatternArtifact(producer)),
@@ -194,7 +232,7 @@ function fixture(options = {}) {
         journeyReport: { path: reportPath, sha256: digest(files[reportPath]), policyDigest: policyDigest(policy) },
       },
       journeyCoverage: {
-        version: 1,
+        version: 1, ...(options.supplement ? { unmappedObservations: [] } : {}),
         journeys: [{ useCaseId, journeyId, variantId: journeyId, status: 'observed-classified',
           checkpointCount: pack.length, observationCount: declarations.length }],
         atomicCheckpoints: declarations.slice(0, pack.length).map(asset => ({
@@ -217,27 +255,32 @@ function fixture(options = {}) {
   const choices = [
     ...(options.toast === 'only' ? [] : [[family, 'old-observation']]),
     ...(toast ? [[toastFamily, 'toast-archive']] : []),
+    ...(options.supplement && toast ? [[toastFamily, 'existing-toast']] : []),
   ];
   for (const [patternId, assetId] of choices) {
     const pattern = earlier.patterns.find(({ id }) => id === patternId);
     original.decisions[patternId] = { status: 'approved', allowedContexts: pattern.allowedContexts };
     const oldAsset = pattern.visualEvidence.assets.find(({ id }) => id === assetId);
     const snapshot = uiPatternObservationSnapshot(oldAsset);
-    original.evidenceReviews[patternId] = {
-      snapshot: { [assetId]: snapshot }, familyDefault: null, variantDefaults: {},
-      observationOverrides: { [assetId]: { expected: snapshot,
-        disposition: options.originalChoice ? 'not-enough-evidence' : 'correct', rationale: 'Original owner note.' } },
+    const evidence = original.evidenceReviews[patternId] ??= {
+      snapshot: {}, familyDefault: null, variantDefaults: {}, observationOverrides: {},
     };
+    evidence.snapshot[assetId] = snapshot;
+    evidence.observationOverrides[assetId] = { expected: snapshot,
+      disposition: options.originalChoice ? 'not-enough-evidence' : 'correct', rationale: 'Original owner note.' };
   }
   const saved = prepareUiPatternReviewDraft(original, earlier);
   archived.files[paths.candidate] = serializeUiPatternArtifact(earlier);
   archived.files[paths.review] = serializeUiPatternArtifact(saved);
-  const current = buildPack(newPolicy, earlier, 'fresh-observation');
+  const current = buildPack(newPolicy, options.supplement ? seed : earlier, 'fresh-observation', false, options.supplement);
   const candidate = applyUiPatternVisualManifest(seed, current.manifest, current.ref);
   const review = migrateUiPatternReview(saved, earlier, candidate);
   const archive = tempRepo(archived.files);
   const root = tempRepo({ ...current.files, [paths.review]: archived.files[paths.review] });
-  for (const [directory, files] of [[archive, archived.files], [root, current.files]]) {
+  const extra = options.supplement && buildPack(newPolicy, seed, 'fresh-observation');
+  const extraRoot = extra && tempRepo(extra.files);
+  const roots = [[archive, archived.files], [root, current.files], ...(extra ? [[extraRoot, extra.files]] : [])];
+  for (const [directory, files] of roots) {
     for (const [path, content] of Object.entries(files)) {
       if (Buffer.isBuffer(content)) writeFileSync(join(directory, path), content);
     }
@@ -245,6 +288,21 @@ function fixture(options = {}) {
   const previous = { root: repo ?? root, paths, candidate: earlier, review: saved,
     candidateSha256: sha256(archived.files[paths.candidate]), reviewSha256: sha256(archived.files[paths.review]) };
   const next = { root, candidate, review, retirementPolicyPath: policyPath };
+  if (extra) {
+    const envelopes = pack => [{ path: envelopePath, sha256: sha256(pack.files[envelopePath]) }];
+    return { ...next, root: repo ?? root, evidenceRoot: root, supplementalProof: {
+      version: 1, discoveryPath, journeyPolicyPath: policyPath,
+      primary: { candidateHash: candidate.canonicalHash, reviewHash: review.canonicalHash,
+        report: current.manifest.source.journeyReport, envelopes: envelopes(current) },
+      archive: { root: archive, candidateSha256: previous.candidateSha256, reviewSha256: previous.reviewSha256 },
+      supplements: [{ root: extraRoot, manifest: { ...extra.ref, canonicalHash: extra.manifest.canonicalHash },
+        report: extra.manifest.source.journeyReport, envelopes: envelopes(extra),
+        links: toast ? [{ patternId: toastFamily, fromObservationId: 'toast-archive', primaryObservationId: 'toast-context',
+          toObservationId: 'toast-current' }]
+          : [{ patternId: family, fromObservationId: 'old-observation', primaryObservationId: 'fresh-context',
+            toObservationId: 'fresh-observation' }] }],
+    } };
+  }
   return { archive, root, previous, next, plan: () => planUiPatternEvidenceDraft(previous, next, archive) };
 }
 
@@ -259,6 +317,54 @@ function stageHandoff(before, after, dispositions = {}) {
     args: { predecessor: { root: before.root, path, plan: original, checkpoint: stored.version },
       successor: { root: after.root, path, plan: successor } } };
 }
+
+test('pinned supplemental notification proof discharges only its exact historical approval obligation', () => {
+  const context = fixture({ toast: 'only', supplement: true });
+  const { supplementalProof, ...legacy } = context;
+  assert.throws(() => verifyUiPatternRefreshApprovals(legacy), /toast-notification approval has 1 unresolved/);
+  const [before] = uiPatternRefreshApprovalReconciliations(legacy);
+  assert.deepEqual(before.missing.map(o => o.observationId), ['toast-archive']);
+  const [after] = uiPatternRefreshApprovalReconciliations(context);
+  assert.deepEqual(after.observations, before.observations);
+  assert.deepEqual(after.evidenceGaps, before.evidenceGaps);
+  assert.deepEqual(after.missing, []);
+  assert.equal(after.supplementalProof[0].toObservationId, 'toast-current');
+  assert.deepEqual(verifyUiPatternRefreshApprovals(context), []);
+  assert.throws(() => verifyUiPatternRefreshApprovals({ ...context, supplementalProof: undefined,
+    continuities: after.supplementalProof }), /toast-notification approval has 1 unresolved/);
+
+  const local = fixture({ supplement: 'relationship' });
+  const [guidance] = uiPatternRefreshApprovalReconciliations(local);
+  assert.deepEqual(guidance.missing, []);
+  assert.equal(guidance.supplementalProof[0].relationship, 'describedBy');
+  assert.equal(guidance.evidenceGaps.noAcceptedElementProof, true);
+  assert.throws(() => verifyUiPatternRefreshApprovals(local), /contextual-guidance-alert approval has 1 unresolved/);
+});
+
+test('supplemental approval proof rejects changed meaning, mixed pins, tampering and repeat claims', () => {
+  for (const options of [{ toastOccluded: true }, { changedState: true }, { changedAssociation: true },
+    { scope: true }, { actionTrace: true }, { route: true }, { toastText: true }, { originalChoice: true }]) {
+    const context = fixture({ toast: 'only', supplement: true, ...options });
+    assert.throws(() => verifyUiPatternRefreshApprovals(context), /supplemental proof|Advisory Browser context/, JSON.stringify(options));
+  }
+  assert.throws(() => verifyUiPatternRefreshApprovals(fixture({ supplement: 'relationship', primaryText: true })),
+    /does not match the supplemental purpose/);
+  const context = fixture({ toast: 'only', supplement: true });
+  const verify = edit => {
+    const pin = structuredClone(context.supplementalProof);
+    edit(pin);
+    return verifyUiPatternRefreshApprovals({ ...context, supplementalProof: pin });
+  };
+  assert.throws(() => verify(p => p.supplements[0].links.push({ ...p.supplements[0].links[0], fromObservationId: 'distinct-history' })), /linked only once/);
+  assert.throws(() => verify(p => p.supplements[0].links[0].primaryObservationId = 'existing-toast'), /no matching approved historical obligation/);
+  assert.throws(() => verify(p => p.primary.reviewHash = digest('other review')), /exact primary candidate and review/);
+  assert.throws(() => verify(p => p.supplements[0].envelopes = []), /missing successful journey envelopes/);
+  assert.throws(() => verify(p => p.supplements[0].envelopes[0].sha256 = '0'.repeat(64)), /envelope SHA-256 pin/);
+  assert.throws(() => verify(p => p.archive.root = p.supplements[0].root), /candidate .* unavailable/);
+  assert.throws(() => verify(p => p.supplements[0].root = context.evidenceRoot), /manifest .* does not match/);
+  writeFileSync(join(context.supplementalProof.supplements[0].root, 'evidence/extra.html'), 'tampered context');
+  assert.throws(() => verifyUiPatternRefreshApprovals(context), /unverified checkpoint/);
+});
 
 test('native handoff persists only exact unchanged choices and preserves provenance on reopen and later Save', () => {
   const source = fixture({ extra: true, handoffPeer: true });

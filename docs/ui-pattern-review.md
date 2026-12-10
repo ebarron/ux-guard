@@ -908,6 +908,39 @@ unchanged. Directly opening an old slot against a new pack still fails;
 the handoff does not carry receipts, style references, or approval and
 does not change gates or scores.
 
+#### Verify a separately captured observation
+
+A trusted local runner using `verifyUiPatternRefreshApprovals(context)` from
+`@edjbarron/ux-guard/ui-pattern-evidence-draft` can provide an optional
+`context.supplementalProof` pin. Use it when the
+primary run saw a control but did not obtain element proof, and a separate
+run captured it fully. Do not copy observations between manifests. Version 1
+accepts only native proofs of renamed local accessibility relationships
+or generated terminal-notification IDs, not screenshot similarity or a
+suggested tab match.
+
+- Set `version: 1`, `discoveryPath`, and `journeyPolicyPath`. Under
+  `primary`, pin `candidateHash`, `reviewHash` (canonical), the exact
+  manifest `report` reference, and all `{ path, sha256 }` envelope files
+  (bare 64-character SHA-256).
+- In `supplements`, each entry specifies its `root`, the exact `manifest`
+  reference (`path`, `sha256`, `canonicalHash`), its `report` reference, and
+  its own `envelopes`. It must have the same discovery, policy, commit and render
+  profile. Under `archive`, set `root`, `candidateSha256` and
+  `reviewSha256` (bare file hashes), and use `paths` if the archived
+  candidate and review are not at their default paths.
+- Each pack's `links` entry names `patternId`, `fromObservationId` (one missing
+  archived proof), `primaryObservationId` (the matching context-only
+  sighting), and `toObservationId` (the separate painted element). Supply
+  these pins from the runner's trusted configuration, not from a review
+  suggestion or the supplemental pack itself.
+
+`uiPatternRefreshApprovalReconciliations(context)` reports the credited
+links and remaining blockers. A verified link only discharges that one
+historical proof obligation. It does not change the main pack's observations,
+family coverage, retirement witnesses, review decisions, or style and score
+inputs. Omit the pin to run the original standalone check.
+
 #### Optional model first pass
 
 Use the same `patterns evidence-review` arguments with `--format json`
