@@ -32,6 +32,7 @@ const EXPORTS = [
   'table-evidence',
   'targets',
   'ui-pattern-collector',
+  'ui-pattern-consistency',
   'ui-patterns',
   'visuals',
   'verdicts',

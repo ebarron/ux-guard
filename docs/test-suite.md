@@ -1,6 +1,6 @@
 # Test suite catalog
 
-ux-guard has exactly 356 generic tests. This catalog was built from the test
+ux-guard has exactly 363 generic tests. This catalog was built from the test
 names discovered by Node's test runner, not from a feature checklist. Run
 `npm test` to execute them and `npm run check:test-catalog` to verify that this
 page still matches the test files and names.
@@ -381,6 +381,16 @@ application.
 - `collector conformance reports complete element-proof capability` — Proves versioned envelopes with valid attestation reach the highest supported capability.
 - `collector conformance downgrades legacy envelopes to checkpoint context` — Proves legacy proof claims remain readable but cannot qualify as element evidence.
 - `collector conformance reports unchanged repositories at supported lower levels` — Proves repositories without runtime integration degrade to static or checkpoint capability rather than requiring product changes.
+
+## `test/ui-pattern-consistency.test.mjs` (7 tests)
+
+- `adopted same-purpose style drift reaches the generic ratchet without changing family` — Shows both directional regression and recovery within one reviewed family.
+- `distinct destructive purposes and reviewed same-family variants remain compliant` — Differentiates destructive intent, contextual variants and state-specific styles.
+- `unmatched excluded insufficient and unobserved evidence stays out of compliance and scores` — Preserves classification gaps and withholds the metric without complete coverage.
+- `reference proof must be accepted and pinned independently of runtime and drafts` — Rejects excluded-only proof, unapproved drafts and changed artifacts.
+- `repeated sightings count by verified control and state rather than capture or matcher` — Counts one drift per control-state while retaining traceable sightings.
+- `advisory and incompatible pattern assessments cannot change the active ratchet` — Exercises advisory behavior and rejects wrong commits, scopes and profiles.
+- `reviewed pattern targets consume complete measurements without rescoring the original lane` — Applies the ordinary score formula to the opt-in metric without changing historical or unrelated scores.
 
 ## `test/ui-pattern-evidence-draft.test.mjs` (4 tests)
 

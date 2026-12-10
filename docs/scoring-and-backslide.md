@@ -103,6 +103,70 @@ Reviewed comparison evidence can detect each signal independently:
 Baseline equality means only that comparable evidence did not backslide. It
 does not declare the UX good or make known defects acceptable.
 
+### Opt-in UI pattern consistency
+
+The `@edjbarron/ux-guard/ui-pattern-consistency` export evaluates purpose and
+style separately. Its v1 artifacts are additive; existing inventories, pattern
+approvals, baseline comparisons and scores are unchanged.
+
+- A reviewed `ux-guard-pattern-consistency-policy` names one exact Browser
+  use case, journey and variant, its journey-policy digest, and a
+  `styleProfileDigest` (capture profile and style extraction/normalization
+  contract). It declares `partial` or `complete` inventory, lists stable
+  `controlId` × `state` slots, and links each slot to an approved reference
+  (or `null` for a slot awaiting alignment). A reference names the family,
+  purpose, role, state, compared style properties and an exact accepted
+  observation in a separately pinned reference pack. Contextual and
+  state-specific variants can have different references within a family.
+- `ux-guard-pattern-consistency-evidence` binds normalized observations to a
+  commit, journey policy, exact scope and style profile. Each observation
+  includes its source ID and capture digest, a verified logical control and
+  state, a disposition and explicit facts. Once a control and state are
+  verified they count once, even if several checkpoints or matchers report
+  them. A purpose or role conflict is unmatched; an accepted style
+  difference for the same purpose, role and state is style drift. Unmatched
+  observations remain alignment/new-purpose candidates; excluded,
+  insufficient and unobserved evidence are not counted as compliant.
+- `assessPatternConsistency` takes independently supplied `policyHash` and
+  `evidenceHash`. Store the canonical bytes by using
+  `serializePatternConsistencyArtifact`; `patternConsistencyDigest` hashes
+  those bytes. It returns nominal counts even for partial inventory;
+  `patternStyleDrift` is a numeric observation only when coverage is complete
+  and non-empty. Incomplete coverage never becomes an observed zero.
+- A trusted producer can pass comparisons through the opt-in
+  `patternConsistency` array of `createAuthoritativeAdvisory`. Each entry binds
+  `policy`, `policyHash`, `referenceEvidence`, `floorEvidence` and
+  `floorEvidenceHash`, and `candidateEvidence` and `candidateEvidenceHash`.
+  The generic ratchet verifies the commit and journey bindings. A compliant
+  control that drifts is directional regression only when the reviewed policy
+  sets `regression: "adopted"`; otherwise it is advisory. Incomplete coverage
+  of an adopted scope produces unavailable evidence. The option does not
+  enable enforcement or change the unconfigured CLI.
+- To score, use `evaluatePatternConsistencyScore` with the exact successful
+  Browser interface report named by the normalized pack's
+  `interfaceEvidenceHash`, and a separate reviewed owner-target artifact and
+  its trusted canonical hash. Its `pattern-consistency-policy` source artifact
+  must name the SHA-256 of the canonical consistency policy bytes. A reviewed
+  `at-most` target on `journey.<use-case>.browser-ui.<variant>` for
+  `patternStyleDrift` uses the ordinary provisional interface scoring formula.
+  Keep this target artifact separate from existing journey targets; the adapter
+  scores this measurement without rewriting the Browser report or scoring any
+  other metric.
+
+The model/review handoff is an **input producer**, not the authority for either
+artifact. After normal pack verification, an adapter must resolve exact
+source observations to stable logical controls (including repeated
+checkpoints), obtain independently established purpose, role and state, and
+extract explicit style facts under the approved profile. Preserve verified
+unmatched observations separately rather than dropping them at the manifest
+join or pretending they have element proof. Use `accepted` for a reference
+only when exact capture proof is eligible and the owner explicitly accepted
+it for that intent and treatment. Never use a draft receipt, inferred model
+default, specimen, or candidate-provided digest as authority. Without those
+bindings, report the relevant gap; do not activate the scope or synthesize a
+reference. No existing collector or review app emits this normalized contract
+implicitly.
+
 ## Detection versus merge prevention
 
 ux-guard defaults to detection and advisory reporting:
