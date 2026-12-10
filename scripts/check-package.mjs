@@ -64,6 +64,8 @@ const EXPORTS = {
   './ui-pattern-collector': './lib/ui-pattern-collector.mjs',
   './ui-pattern-consistency': './lib/ui-pattern-consistency.mjs',
   './ui-pattern-consistency-browser': './lib/ui-pattern-consistency-browser.mjs',
+  './ui-pattern-evidence-draft': './lib/ui-pattern-evidence-draft.mjs',
+  './ui-pattern-evidence-progress': './lib/ui-pattern-evidence-progress.mjs',
   './ui-patterns': './lib/ui-patterns.mjs',
   './visuals': './lib/visuals.mjs',
   './verdicts': './lib/verdicts.mjs',
@@ -298,7 +300,7 @@ function verifyRepositoryBoundary() {
     const source = readFileSync(join(ROOT, 'test', name), 'utf8');
     return count + [...source.matchAll(/^test\(/gm)].length;
   }, 0);
-  assert.equal(testCount, 378);
+  assert.equal(testCount, 380);
 }
 
 function verifyPackedBoundary() {

@@ -863,6 +863,51 @@ from an older browser origin. Only point another session at the same output
 directory if you intend to resume that exact saved checkpoint. The standalone
 `patterns evidence-review` command and existing receipts still work.
 
+#### Resume saved decisions after a rerun
+
+Keep the old evidence pack, its exact working draft, and the saved review
+archive. Prepare the rerun in a **different output directory**. With the
+normal `patterns evidence-review` arguments for the new pack, add
+`--format json --ui-pattern-handoff-from predecessor.json`. This explicit
+action creates a successor work-in-progress checkpoint; it does not
+submit the draft. Open that successor with the normal Evidence workflow
+without `--ui-pattern-handoff-from`.
+
+The local JSON file gives the old stage's coordinates, not its decisions:
+
+```json
+{
+  "root": "../previous-checkout",
+  "manifest": "evidence/browser/manifest.json",
+  "review": "ux-guard/ui-pattern-review.json",
+  "priorPackRoot": "evidence/archive",
+  "outputDir": "evidence/previous-review",
+  "checkpoint": "4:<64-character checkpoint SHA-256>"
+}
+```
+
+Use the predecessor's exact checkpoint version shown in the draft API.
+Supply `historyRoot` if its review needs a retirement archive;
+`progressRoot` and `progressPath` can point at an independently stored
+working draft. If the predecessor was prepared with explicit native
+visual bindings, include its original `popupPurposes`,
+`searchObservations`, `inlineCommands`, or `badgeSources` lists and the
+applicable `tabsModel`, `inlineModel`, `textEntryModel`, or `badgeMatch`
+switches. Both plans are rebuilt locally. Runners that already use
+`planUiPatternEvidenceDraft` can call the packaged `handoffEvidenceProgress`
+API with those native plans and checkpoint locations.
+
+The handoff keeps a saved Yes or reasoned No only if its pattern criteria,
+scope, action trace, purpose/state evidence, crop, and verified PNG and DOM
+bytes still match. A replacement must match on **both** sides. Changed,
+missing, ambiguous, and insufficient rows remain pending; model hints
+are not carried as choices. The report names what was carried and why a
+row was left behind. A later Save in the successor takes precedence over
+retrying the handoff. The original slot and its decisions remain
+unchanged. Directly opening an old slot against a new pack still fails;
+the handoff does not carry receipts, style references, or approval and
+does not change gates or scores.
+
 #### Optional model first pass
 
 Use the same `patterns evidence-review` arguments with `--format json`

@@ -17,6 +17,7 @@ import { DEFAULT_UI_PATTERN_PATHS as paths, verifyUiPatternRefreshApprovals } fr
 import {
   assessUiPatternEvidenceDraft, loadUiPatternEvidenceDispositions, planUiPatternEvidenceDraft, writeUiPatternEvidenceReceipt,
 } from '../lib/ui-pattern-evidence-draft.mjs';
+import { handoffEvidenceProgress, readEvidenceProgress, storeEvidenceProgress } from '../lib/ui-pattern-evidence-progress.mjs';
 import {
   applyUiPatternVisualManifest, createUiPatternCandidate, createUiPatternVisualManifest,
   emptyUiPatternReview, migrateUiPatternReview, prepareUiPatternReviewDraft, serializeUiPatternArtifact,
@@ -110,7 +111,7 @@ function fixture(options = {}) {
         dom: html,
         asset: {
           id, kind: 'context', evidenceMode: incomplete ? 'checkpoint-context' : 'element-observation',
-          path: step === '1' ? media : 'evidence/extra.png', mediaType: 'image/png',
+          path: step === '1' ? media : step === '2' ? 'evidence/extra.png' : `evidence/extra-${step}.png`, mediaType: 'image/png',
           width: 4, height: 4, alt: message, state: 'journey-visible', variantLabel: 'Guide',
           ...(!incomplete ? { crop: bounds } : {}),
           paintAttestation: {
@@ -135,13 +136,13 @@ function fixture(options = {}) {
             semanticSubtype: notification ? 'notification-toast' : 'dialog-guidance',
             semanticReason: notification ? 'Transient completion feedback.' : 'Guidance inside a dialog.',
             patternVariantId: notification ? toastVariant : variant, elementFingerprint: sha256(token).slice(0, 24),
-            domRef: { path: step === '1' ? 'evidence/checkpoint.html' : 'evidence/extra.html', sha256: sha256(html) },
+            domRef: { path: step === '1' ? 'evidence/checkpoint.html' : step === '2' ? 'evidence/extra.html' : `evidence/extra-${step}.html`, sha256: sha256(html) },
             runtime: {
               adapter: notification && !(!prior && options.unsupported) ? 'test-adapter-v1' : 'local-v1',
               component: notification ? 'Notification' : 'Alert', role: 'alert',
               nativeSemantics: { tag: 'div', type: null }, props: notification ? {} : { variant: 'light' },
               ancestry: notification ? { notification: true } : { dialog: true },
-              state: { busy: false, disabled: false, expanded: false, pressed: false, selected: false },
+              state: { busy: false, disabled: false, expanded: false, pressed: false, selected: step === '3' && !!options.handoffState },
               accessibility: { text: message, describedBy: notification ? null : description, labelledBy: null },
             },
           },
@@ -153,6 +154,7 @@ function fixture(options = {}) {
       tag: !prior && options.target ? 'em' : 'span', incomplete: !prior && options.incomplete });
     const pack = options.toast === 'only' ? [] : [first];
     if (!prior && options.extra) pack.push(make({ id: 'human-choice', step: '2', name: 'another-form', token: 'local-extra' }));
+    if (!prior && options.handoffPeer) pack.push(make({ id: 'peer-choice', step: '3', name: 'peer-form', token: 'local-peer' }));
     if (toast) {
       const notification = make({ id: prior ? 'toast-archive' : 'toast-current', step: '2',
         name: !prior && options.toastCheckpoint ? 'before-submit' : 'journey-complete',
@@ -177,7 +179,8 @@ function fixture(options = {}) {
     });
     const files = { [policyPath]: format(policy), [reportPath]: format(report) };
     const declarations = pack.map(({ asset, dom }) => {
-      const image = png(!prior && options.visual ? raw => { raw[options.visual === 'crop' ? 17 : 1] = 123; } : undefined);
+      const image = png(prior && options.handoffPrevious ? raw => { raw[1] = 55; } :
+        !prior && options.visual ? raw => { raw[options.visual === 'crop' ? 17 : 1] = 123; } : undefined);
       if (!prior && options.visual === 'invalid-crc') image[image.length - 1] ^= 1;
       files[asset.path] = image;
       files[asset.source.domRef.path] = dom;
@@ -244,6 +247,81 @@ function fixture(options = {}) {
   const next = { root, candidate, review, retirementPolicyPath: policyPath };
   return { archive, root, previous, next, plan: () => planUiPatternEvidenceDraft(previous, next, archive) };
 }
+
+function stageHandoff(before, after, dispositions = {}) {
+  const path = 'draft.json';
+  const original = before.plan(), successor = after.plan();
+  const decisions = original.rows.map(({ id }) =>
+    ({ id, disposition: dispositions[id] ?? 'correct', rationale: `The owner considered ${id}.` }));
+  const stored = storeEvidenceProgress(before.root, path, original, { bindingHash: original.bindingHash, decisions,
+    skipped: original.rows.map(({ id }) => id), baseVersion: null });
+  return { path, decisions, original, successor, stored,
+    args: { predecessor: { root: before.root, path, plan: original, checkpoint: stored.version },
+      successor: { root: after.root, path, plan: successor } } };
+}
+
+test('native handoff persists only exact unchanged choices and preserves provenance on reopen and later Save', () => {
+  const source = fixture({ extra: true, handoffPeer: true });
+  const target = fixture({ extra: true, handoffPeer: true, handoffState: true });
+  const { path, original, successor, args, decisions } = stageHandoff(source, target, { 'human-choice': 'misclassified' });
+  assert.notEqual(original.bindingHash, successor.bindingHash);
+  assert.throws(() => readEvidenceProgress(source.root, path, successor), /does not match the exact current evidence pack/);
+  const handoff = handoffEvidenceProgress(args);
+  assert.equal(handoff.status, 'staged');
+  assert.deepEqual(handoff.results, [
+    { id: 'human-choice', status: 'carried' },
+    { id: 'peer-choice', status: 'changed-review-basis', changes: ['current'] },
+  ]);
+  assert.deepEqual(handoff.checkpoint.decisions, decisions.slice(0, 1));
+  assert.deepEqual(handoff.checkpoint.skipped, []);
+  assert.deepEqual(readEvidenceProgress(target.root, path, target.plan()), handoff.checkpoint);
+  assert(!handoff.checkpoint.completing);
+  const saved = storeEvidenceProgress(target.root, path, successor, {
+    bindingHash: successor.bindingHash, baseVersion: handoff.checkpoint.version,
+    decisions: [{ id: 'peer-choice', disposition: 'correct', rationale: 'Judged the new state.' }], skipped: [],
+  });
+  assert.deepEqual(saved.handoff, handoff.checkpoint.handoff);
+  assert.equal(handoffEvidenceProgress(args).status, 'already-staged');
+  assert.deepEqual(handoffEvidenceProgress(args).checkpoint, saved);
+  assert.deepEqual(readEvidenceProgress(source.root, path, original).decisions, decisions);
+});
+
+test('native handoff separates changed previous proof and criteria from insufficiency and cannot use a caller plan or unbound proof', () => {
+  const source = fixture({ scope: true, extra: true });
+  const target = fixture({ scope: true, extra: true, handoffPrevious: true });
+  const { path, args } = stageHandoff(source, target, { 'human-choice': 'not-enough-evidence' });
+  assert.deepEqual(handoffEvidenceProgress(args).results, [
+    { id: 'fresh-observation', status: 'changed-review-basis', changes: ['previous'] },
+    { id: 'human-choice', status: 'insufficient-proof' },
+  ]);
+  assert.equal(readEvidenceProgress(target.root, path, args.successor.plan), null);
+  assert.throws(() => handoffEvidenceProgress({ ...args, successor: { ...args.successor, plan: { ...args.successor.plan } } }),
+    /natively rebuilt/);
+  const changedScope = fixture({ extra: true });
+  const scopeArgs = { ...args, successor: { root: changedScope.root, path, plan: changedScope.plan() } };
+  assert.deepEqual(handoffEvidenceProgress(scopeArgs).results, [
+    { id: 'fresh-observation', status: 'no-successor-review-row' },
+    { id: 'human-choice', status: 'insufficient-proof' },
+  ]);
+  const purposeChanged = stageHandoff(fixture({ extra: true }), fixture({ extra: true, scope: true }));
+  assert.deepEqual(handoffEvidenceProgress(purposeChanged.args).results,
+    [{ id: 'human-choice', status: 'changed-review-basis', changes: ['current'] }]);
+  // An unrelated existing successor draft is not silently merged or replaced.
+  const conflict = stageHandoff(fixture({ extra: true }), fixture({ extra: true }));
+  const { root, plan } = conflict.args.successor;
+  storeEvidenceProgress(root, path, plan, { bindingHash: plan.bindingHash, decisions: [
+    { id: 'human-choice', disposition: 'misclassified', rationale: 'Separate owner choice.' },
+  ], skipped: [] });
+  assert.throws(() => handoffEvidenceProgress(conflict.args), /will not overwrite an existing successor draft/);
+  writeFileSync(join(target.root, 'evidence/checkpoint.html'), '<main>different bytes</main>');
+  assert.deepEqual(handoffEvidenceProgress(args).results, [
+    { id: 'fresh-observation', status: 'unverified-proof' },
+    { id: 'human-choice', status: 'insufficient-proof' },
+  ]);
+  writeFileSync(join(target.root, 'evidence/journeys.json'), '{}');
+  assert.throws(() => handoffEvidenceProgress(args), /journey report does not match/);
+  assert.equal(readEvidenceProgress(target.root, path, args.successor.plan), null);
+});
 
 test('a fresh independently bound re-audit carries exact reviewed screenshots or only identical target pixels', () => {
   for (const visual of [undefined, 'surroundings']) {

@@ -34,6 +34,8 @@ const EXPORTS = [
   'ui-pattern-collector',
   'ui-pattern-consistency',
   'ui-pattern-consistency-browser',
+  'ui-pattern-evidence-draft',
+  'ui-pattern-evidence-progress',
   'ui-patterns',
   'visuals',
   'verdicts',
