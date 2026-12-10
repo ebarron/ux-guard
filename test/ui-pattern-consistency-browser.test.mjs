@@ -105,7 +105,7 @@ function bindings() {
 function nativeStage(repo, commit, {
   drift = false, sightings = 1, missing = false, unmatched = false, duplicate = false, absentColor = false,
   disposition = 'correct', detachedDraft = false, familyDefaultOnly = false, interfaceCommit = commit,
-  coverageOnly = false,
+  coverageOnly = false, unmappedLast = false,
 } = {}) {
   const color = drift ? 'red' : 'blue';
   const variant = drift ? 'light' : 'filled';
@@ -131,7 +131,7 @@ function nativeStage(repo, commit, {
   const reportText = text(report);
   const files = { [POLICY]: policyText, [reportPath]: reportText };
   const images = new Map();
-  const assets = [], observations = [], checkpoints = [];
+  const assets = [], unmappedObservations = [], observations = [], checkpoints = [];
   for (let step = 1; step <= sightings; step++) {
     const checkpoint = `capture-${step}`;
     const button = `<button type="submit" data-testid="${unmatched ? 'one-off' : 'create'}" data-variant="${variant}"${absentColor ? '' : ` data-color="${color}"`}>Create record</button>`;
@@ -148,6 +148,7 @@ function nativeStage(repo, commit, {
     checkpoints.push(cp);
     if (missing) continue;
     const id = `observation-${step}`;
+    const unmapped = unmappedLast && step === sightings;
     const node = documentElements(parse(html)).find(({ tagName }) => tagName === 'button');
     const { identityHash, nodeIdentityHash } = capturedPaintIdentity(node);
     const paintAttestation = {
@@ -166,15 +167,17 @@ function nativeStage(repo, commit, {
       props: { variant, ...(absentColor ? {} : { color }) }, ancestry: {}, accessibility: { text: 'Create record' },
       state: { busy: false, disabled: false, expanded: false, pressed: false, selected: false },
     };
-    assets.push({
+    (unmapped ? unmappedObservations : assets).push({
       id, kind: 'context', evidenceMode: 'element-observation', path: imagePath,
       sha256: `sha256:${screenshot.sha256}`, mediaType: 'image/png', ...VIEWPORT, alt: 'Submit record',
       state: 'journey-visible', variantLabel: 'Submit button', crop: RECT, paintAttestation,
       source: {
         type: 'executed-browser-journey-context', interfaceId: 'browser-ui', executionStatus: 'successful',
-        ...SCOPE, route: cp.route, checkpoint, step: `${step}`, domRef: dom, runtime, patternVariantId,
-        associationMode: 'runtime-static-variant', semanticPatternId: unmatched ? null : drift ? QUIET : PRIMARY,
-        semanticClassification: unmatched ? 'unresolved' : 'classified',
+        ...SCOPE, route: cp.route, checkpoint, step: `${step}`, domRef: dom, runtime,
+        patternVariantId: unmapped ? null : patternVariantId,
+        associationMode: unmapped ? 'runtime-unmapped' : 'runtime-static-variant',
+        semanticPatternId: unmapped || unmatched ? null : drift ? QUIET : PRIMARY,
+        semanticClassification: unmapped || unmatched ? 'unresolved' : 'classified',
         semanticReason: 'Fixture records the collector styling suggestion.',
         semanticSubtype: null, elementFingerprint: identityHash,
       },
@@ -186,6 +189,12 @@ function nativeStage(repo, commit, {
       screenshot, dom, visualEvidenceMode: 'element-observation', crop: RECT, paintAttestation,
       resolvedComponent: runtime.component, adapter: runtime.adapter, role: runtime.role, props: runtime.props,
       ancestry: runtime.ancestry, accessibility: runtime.accessibility, state: runtime.state, nativeSemantics: runtime.nativeSemantics,
+      ...(unmappedLast ? {
+        patternVariantId: unmapped ? null : patternVariantId,
+        semanticPatternId: unmapped || unmatched ? null : drift ? QUIET : PRIMARY,
+        semanticClassification: unmapped || unmatched ? 'unresolved' : 'classified',
+        semanticReason: 'Fixture records the collector styling suggestion.', semanticSubtype: null,
+      } : {}),
     });
   }
   const collectionStatus = missing ? 'observed-empty' : unmatched ? 'observed-unresolved' : 'observed-classified';
@@ -211,6 +220,7 @@ function nativeStage(repo, commit, {
       atomicCheckpoints: checkpoints.map((cp) => ({
         ...SCOPE, step: `${cp.step}`, checkpoint: cp.name, imageSha256: `sha256:${cp.screenshot.sha256}`, inventory: cp.atomicControls,
       })),
+      ...(unmappedObservations.length ? { unmappedObservations } : {}),
     },
     patterns: assets.length ? [{ patternId: patternVariantId, status: 'available', reason: null, contextReason: null, assets }] : [],
   });
@@ -291,21 +301,8 @@ function normalizedInput(reference, current) {
     evidence: current.evidence, evidenceHash: current.evidenceHash };
 }
 
-test('native saved proof and repeated changed captures reach the adopted ratchet and reviewed metric', () => {
-  const repo = repository();
-  const baseline = nativeStage(repo, repo.base);
-  const reference = baseline.produce(true);
-  assert.ok(reference.evidence.observations[0].referenceReviewHash);
-  const candidate = nativeStage(repo, repo.head, { drift: true, sightings: 2 });
-  const current = candidate.produce();
-  const input = normalizedInput(reference, current);
-  const assessment = assessPatternConsistency(input);
-  assert.equal(assessment.counts['style-drift'], 1);
-  assert.equal(assessment.rows[0].familyId, PRIMARY);
-  assert.equal(assessment.rows[0].sightings.length, 2);
-  assert.equal(assessment.rows[0].sightings[0].style.variant, 'light');
-
-  const result = createAuthoritativeRatchetDecision({
+function adoptedRatchet(repo, candidate, reference, current, input) {
+  return createAuthoritativeRatchetDecision({
     bundle: {
       authority: 'trusted-base-advisory', rollout: 'advisory', audit: {},
       baseCommit: repo.base, candidateCommit: repo.head, journeys: candidate.report,
@@ -323,6 +320,31 @@ test('native saved proof and repeated changed captures reach the adopted ratchet
       candidateEvidence: current.evidence, candidateEvidenceHash: current.evidenceHash,
     }],
   });
+}
+
+function driftTargets(input) {
+  const targets = ownerTargets(policy, { metrics: [
+    { metric: PATTERN_STYLE_DRIFT_METRIC, journeyRef: 'journey.create-record.browser-ui.standard', operator: 'at-most', value: 0 },
+  ] });
+  targets.sourceArtifacts.push({ id: 'pattern-consistency-policy', path: 'fixture/policy.json', sha256: input.policyHash.slice(7) });
+  targets.canonicalHash = ownerTargetsHash(targets);
+  return targets;
+}
+
+test('native saved proof and repeated changed captures reach the adopted ratchet and reviewed metric', () => {
+  const repo = repository();
+  const reference = nativeStage(repo, repo.base).produce(true);
+  assert.ok(reference.evidence.observations[0].referenceReviewHash);
+  const candidate = nativeStage(repo, repo.head, { drift: true, sightings: 2 });
+  const current = candidate.produce();
+  const input = normalizedInput(reference, current);
+  const assessment = assessPatternConsistency(input);
+  assert.equal(assessment.counts['style-drift'], 1);
+  assert.equal(assessment.rows[0].familyId, PRIMARY);
+  assert.equal(assessment.rows[0].sightings.length, 2);
+  assert.equal(assessment.rows[0].sightings[0].style.variant, 'light');
+
+  const result = adoptedRatchet(repo, candidate, reference, current, input);
   assert.equal(result.recommendedExit, 1);
   assert.equal(result.categories.codeRegression[0].type, 'pattern-style-regression');
 
@@ -331,15 +353,43 @@ test('native saved proof and repeated changed captures reach the adopted ratchet
   ] });
   const historical = interfaceEvidenceEvaluations(current.browserReport, { targets: originalTargets });
   assert.equal(historical[0].score.value, 75);
-  const targets = ownerTargets(policy, { metrics: [
-    { metric: PATTERN_STYLE_DRIFT_METRIC, journeyRef: 'journey.create-record.browser-ui.standard', operator: 'at-most', value: 0 },
-  ] });
-  targets.sourceArtifacts.push({ id: 'pattern-consistency-policy', path: 'fixture/policy.json', sha256: input.policyHash.slice(7) });
-  targets.canonicalHash = ownerTargetsHash(targets);
+  const targets = driftTargets(input);
   const evaluated = evaluatePatternConsistencyScore(input, { report: current.browserReport, targets, targetsHash: targets.canonicalHash });
   assert.equal(evaluated.score.value, 0);
   assert.equal(evaluated.assessment.metric.value, 1);
   assert.deepEqual(interfaceEvidenceEvaluations(current.browserReport, { targets: originalTargets }), historical);
+});
+
+test('exact unmapped sightings prevent complete coverage without hiding known adopted style drift', () => {
+  const repo = repository();
+  const reference = nativeStage(repo, repo.base).produce(true);
+  const candidate = nativeStage(repo, repo.head, { drift: true, sightings: 2, unmappedLast: true });
+  const current = candidate.produce();
+  const input = normalizedInput(reference, current);
+  const result = adoptedRatchet(repo, candidate, reference, current, input);
+  const [comparison] = result.patternConsistency;
+  assert.equal(result.recommendedExit, 2);
+  assert.equal(result.categories.executionOrEvidence[0].type, 'pattern-consistency-coverage-unavailable');
+  assert.equal(result.categories.codeRegression[0].type, 'pattern-style-regression');
+  assert.deepEqual(comparison.candidate.coverage, { status: 'incomplete', expected: 1, rated: 1 });
+  const [unmapped] = comparison.candidate.unboundSightings;
+  assert.deepEqual([unmapped.id, unmapped.reason, unmapped.nextAction],
+    ['observation-2', 'no-catalog-association', 'review-alignment-or-new-purpose']);
+  const targets = driftTargets(input);
+  const evaluated = evaluatePatternConsistencyScore(input, { report: current.browserReport, targets, targetsHash: targets.canonicalHash });
+  assert.equal(evaluated.status, 'not-scored');
+  assert.equal(evaluated.assessment.metric.value, null);
+
+  // This diagnostic is the same painted, selector-bound button as the mapped
+  // observation. It must not be eligible for a review disposition or reference.
+  const mixedReference = nativeStage(repo, repo.base, { sightings: 2, unmappedLast: true }).produce(true);
+  assert.equal(mixedReference.evidence.observations[0].referenceFamilyId, PRIMARY);
+  assert.equal(mixedReference.evidence.observations[1].controlId, null);
+  assert.equal(mixedReference.evidence.observations[1].referenceReviewHash, undefined);
+  const bad = normalizedInput(mixedReference, current);
+  bad.policy.references[0].proofObservationId = 'observation-2';
+  bad.policyHash = patternConsistencyDigest(bad.policy);
+  assert.throws(() => assessPatternConsistency(bad), /no matching accepted proof/);
 });
 
 test('native adapter rejects unbound commit scope profile authority and edited source', () => {

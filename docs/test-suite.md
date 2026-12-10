@@ -1,6 +1,6 @@
 # Test suite catalog
 
-ux-guard has exactly 371 generic tests. This catalog was built from the test
+ux-guard has exactly 372 generic tests. This catalog was built from the test
 names discovered by Node's test runner, not from a feature checklist. Run
 `npm test` to execute them and `npm run check:test-catalog` to verify that this
 page still matches the test files and names.
@@ -383,9 +383,10 @@ application.
 - `collector conformance downgrades legacy envelopes to checkpoint context` — Proves legacy proof claims remain readable but cannot qualify as element evidence.
 - `collector conformance reports unchanged repositories at supported lower levels` — Proves repositories without runtime integration degrade to static or checkpoint capability rather than requiring product changes.
 
-## `test/ui-pattern-consistency-browser.test.mjs` (4 tests)
+## `test/ui-pattern-consistency-browser.test.mjs` (5 tests)
 
 - `native saved proof and repeated changed captures reach the adopted ratchet and reviewed metric` — Verifies stage envelopes, DOM, PNGs, and a committed native owner decision before producing one same-family drift and a separate score.
+- `exact unmapped sightings prevent complete coverage without hiding known adopted style drift` — An accounted but unassigned sighting cannot establish a reference or complete a scoreable denominator, even when its selector fits a known control.
 - `native adapter rejects unbound commit scope profile authority and edited source` — Rejects a wrong checkout, variant, viewport, candidate or envelope digest, mismatched Browser report, changed committed automation, or altered capture bytes.
 - `native adapter preserves unmatched and ambiguous sightings without fabricating a bound control` — Keeps unbound sightings separate from control counts and reports missing observations, style facts, and controls awaiting alignment without a score.
 - `observed style and advisory or excluded native review cannot establish a reference` — Requires an exact effective saved owner decision for the matching family, not a candidate observation, uncommitted review, draft, broad default, or exclusion.

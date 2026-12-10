@@ -213,10 +213,20 @@ Frozen review packs alone do not enable this route. The fast review output
 does not supply independently reviewed and pinned journey/selector/purpose
 bindings, a matching adopted consistency scope, or reviewed pattern numeric
 targets. Choose proof with the supported stable DOM/state/style fields; where
-those fields are absent, it remains unobserved or insufficient. Producers must
-retain observed-but-unmatched source records through the verified manifest
-join; a pack that drops a source observation is rejected by the existing
-verifier.
+those fields are absent, it remains unobserved or insufficient.
+
+A v2 visual manifest can retain observations with no static variant or
+semantic association in `journeyCoverage.unmappedObservations`. These are
+executed context assets with `associationMode: "runtime-unmapped"`, a null
+variant and semantic pattern, and an unresolved classification. They stay
+outside `patterns`; the strict verifier accounts for the two sets of assets
+one-to-one against the original envelopes and rechecks their media copies
+and original associations. Dropping, duplicating, or reassigning an observation
+is rejected. The native producer keeps these sightings as unbound diagnostics
+for their journey, even when a selector fits a known control. They cannot
+establish a reference or complete a denominator. Known style drift stays
+visible in an adopted comparison, but incomplete coverage remains unavailable
+and cannot be scored.
 
 ## Detection versus merge prevention
 
