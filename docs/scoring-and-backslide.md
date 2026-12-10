@@ -215,6 +215,33 @@ bindings, a matching adopted consistency scope, or reviewed pattern numeric
 targets. Choose proof with the supported stable DOM/state/style fields; where
 those fields are absent, it remains unobserved or insufficient.
 
+For native destination links, consumers may instead opt into binding profile
+**v2** (links only; v1 button profiles are unchanged). Use the same common
+fields as v1 plus `linkStyleProfile: "destination-link-computed-v1"` and
+`styleProperties: ["border-radius"]`. The collector must explicitly enable
+that same profile at screenshot capture. A control contains `controlId`,
+`route`, `purpose`, `name`, and `referencePatternId`, plus:
+
+- `markerId`: a unique HTML ID on the native anchor or one of its descendants.
+- `navigationTestId`: a unique `data-testid` on the anchor's enclosing
+  navigation region or an ancestor of that region.
+- `href`: the exact plain root-relative destination; no query or fragment.
+- `currentSource`: `aria-current` (page) or `data-active` (true), declared by
+  the reviewer. Conflicting signals cannot resolve a state. `data-active`
+  verifies visual state only; it is not proof of `aria-current` accessibility.
+
+The adapter verifies the original envelope against the exact manifest,
+captured DOM, and report. It independently checks link role, markers, nearest
+navigation identity, destination, name and state. It distinguishes
+`current-enabled` and `regular-enabled` (and the corresponding `-disabled`
+states), with separate `-hover`, `-focus`, and `-focus-visible` suffixes when
+observed. Popup, expansion and command behavior are not inferred from link
+style. Unsupported or unmapped evidence stays diagnostic. Only the recorded
+simple computed radius is measured by v2; a passed comparison is not a
+review of other CSS properties, accessibility, or unobserved controls.
+The same exact saved family reconciliation and explicit effective
+per-observation reference acceptance remain required.
+
 A v2 visual manifest can retain observations with no static variant or
 semantic association in `journeyCoverage.unmappedObservations`. These are
 executed context assets with `associationMode: "runtime-unmapped"`, a null

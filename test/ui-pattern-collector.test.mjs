@@ -6,6 +6,8 @@ import {
   UI_PATTERN_PAINT_ATTESTATION_VERSION,
   UI_PATTERN_PAINT_HIT_TEST_ALGORITHM,
   UI_PATTERN_PAINT_MIN_VISIBLE_FRACTION,
+  UI_PATTERN_DESTINATION_LINK_STYLE_PROFILE,
+  capturePlaywrightPaintAttestations,
   inspectUiPatternCollectorConformance,
   paintAttestationProof,
   reconcilePaintAttestation,
@@ -26,6 +28,48 @@ function areaHitTest(targetHits = 25, samples = 25) {
     minimumVisibleFraction: UI_PATTERN_PAINT_MIN_VISIBLE_FRACTION,
   };
 }
+
+test('destination-link capture pins stable computed radius only to qualified native paint', async () => {
+  const linkState = {
+    href: '/storage', active: 'true', current: null, disabled: null, focusVisible: false, navIdentity: 'exact nav',
+  };
+  const atCapture = { ...sample(), nodeIdentity: 'exact link', button: false, hasPopup: null,
+    interaction: '[false,false,false,null,null,null,null,null,null]', linkRadius: '4px', linkState };
+  const run = async (after = {}, profile = UI_PATTERN_DESTINATION_LINK_STYLE_PROFILE) => {
+    let captured = false;
+    const locator = { evaluateAll: async (_fn, options) => {
+      if (!options.collectDestinationLinkStyle) {
+        const { linkState, linkRadius, ...legacy } = atCapture;
+        return [legacy];
+      }
+      return [{ ...atCapture, ...(captured ? after : {}) }];
+    } };
+    const { attestations } = await capturePlaywrightPaintAttestations({
+      targets: [{ id: 'link', locator }], linkStyleProfile: profile ?? undefined,
+      capture: async () => { captured = true; return 'checkpoint PNG'; },
+    });
+    return attestations.link[0];
+  };
+  const paint = await run();
+  assert.deepEqual(paint.linkStyle, { profile: UI_PATTERN_DESTINATION_LINK_STYLE_PROFILE, borderRadius: '4px' });
+  assert.equal(paint.linkState.active, 'true');
+  assert.equal(paint.linkState.href, '/storage');
+  assert.equal(validatePaintAttestation(paint), paint);
+  assert.equal((await run({}, null)).linkStyle, undefined);
+  for (const change of [
+    { linkRadius: '17px' }, { linkState: { ...linkState, active: null } },
+    { nodeIdentity: 'role or identity changed' }, { outcome: 'rejected' },
+  ]) {
+    const result = await run(change);
+    assert.equal(result.linkStyle, undefined);
+    assert.equal(result.linkState, undefined);
+  }
+  await assert.rejects(run({}, 'another-profile'), /unsupported destination-link/);
+  assert.throws(() => validatePaintAttestation({ ...paint, linkState: undefined }), /exact paint/);
+  assert.throws(() => validatePaintAttestation({
+    ...paint, linkStyle: { ...paint.linkStyle, borderRadius: 'guessed value' },
+  }), /exact paint/);
+});
 
 function sample(overrides = {}) {
   return {

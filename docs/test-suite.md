@@ -1,6 +1,6 @@
 # Test suite catalog
 
-ux-guard has exactly 372 generic tests. This catalog was built from the test
+ux-guard has exactly 375 named generic tests. This catalog was built from the test
 names discovered by Node's test runner, not from a feature checklist. Run
 `npm test` to execute them and `npm run check:test-catalog` to verify that this
 page still matches the test files and names.
@@ -369,8 +369,9 @@ application.
 - `target ratchet compares direction from the immutable operational floor` — Proves an improvement advances the target floor and later movement toward old debt is a regression.
 - `target breaches render independently with actionable recommendations` — Proves target failures remain separate from quality findings and receive specific remediation text.
 
-## `test/ui-pattern-collector.test.mjs` (11 tests)
+## `test/ui-pattern-collector.test.mjs` (12 tests)
 
+- `destination-link capture pins stable computed radius only to qualified native paint` — Checks opt-in stable style capture across the PNG boundary and rejects unstable state, geometry proof, or unsupported style data.
 - `paint attestation accepts stable visible paint and retains a focus rectangle` — Proves capture-stable visible geometry produces eligible element proof and preserves optional control-detail geometry.
 - `focus detail is retained only for an attested atomic control identity` — Proves composite or unrelated descendant controls cannot become a misleading magnified proof inset.
 - `paint attestation rejects geometry or identity changes around capture` — Proves stale elements and moving rectangles fail closed across the screenshot boundary.
@@ -383,8 +384,10 @@ application.
 - `collector conformance downgrades legacy envelopes to checkpoint context` — Proves legacy proof claims remain readable but cannot qualify as element evidence.
 - `collector conformance reports unchanged repositories at supported lower levels` — Proves repositories without runtime integration degrade to static or checkpoint capability rather than requiring product changes.
 
-## `test/ui-pattern-consistency-browser.test.mjs` (5 tests)
+## `test/ui-pattern-consistency-browser.test.mjs` (7 tests)
 
+- `native destination-link style keeps retained purpose and state and reports one drift with partial coverage` — Exercises an explicitly accepted link reference, one drift across repeated sightings, and unavailable numerical evidence for incomplete coverage.
+- `destination-link capture does not infer unavailable facts, reconcile altered nesting, or relabel hover as rest` — Rejects missing computed style, ambiguous markers, altered navigation identity, and default-only reference acceptance; hover remains a distinct state.
 - `native saved proof and repeated changed captures reach the adopted ratchet and reviewed metric` — Verifies stage envelopes, DOM, PNGs, and a committed native owner decision before producing one same-family drift and a separate score.
 - `exact unmapped sightings prevent complete coverage without hiding known adopted style drift` — An accounted but unassigned sighting cannot establish a reference or complete a scoreable denominator, even when its selector fits a known control.
 - `native adapter rejects unbound commit scope profile authority and edited source` — Rejects a wrong checkout, variant, viewport, candidate or envelope digest, mismatched Browser report, changed committed automation, or altered capture bytes.

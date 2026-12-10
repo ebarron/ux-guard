@@ -161,6 +161,17 @@ For actual atomic visual evidence, adapters can target supported locators
 with the same helper and emit distinct observations; collecting the inventory
 never creates proof or changes approval.
 
+For destination-link consistency, opt in with `linkStyleProfile:
+UI_PATTERN_DESTINATION_LINK_STYLE_PROFILE` when calling
+`capturePlaywrightPaintAttestations`. Include native anchors inside navigation
+in the existing observation targets. The helper adds paired `linkState` and
+`linkStyle` facts only if the physical node, interaction state, navigation
+ancestor, and simple computed `border-radius` are stable around the screenshot
+and ordinary element paint qualifies. Preserve both fields on that exact
+observation and its corresponding manifest asset; do not reconstruct the
+computed value afterward. Opting out preserves the old attestation bytes.
+Computed style neither assigns semantic purpose nor approves a reference.
+
 ## Runtime Divider structure
 
 `@edjbarron/ux-guard/divider-evidence` classifies hash-bound runtime separator

@@ -12,6 +12,7 @@ import { createAuthoritativeRatchetDecision } from '../lib/ratchet.mjs';
 import { createRunEnvelope, policyDigest, resolveRunIdentity, sha256 } from '../lib/run-contract.mjs';
 import { ownerTargetsHash } from '../lib/targets.mjs';
 import { capturedPaintIdentity, documentElements } from '../lib/ui-pattern-captured-dom.mjs';
+import { UI_PATTERN_DESTINATION_LINK_STYLE_PROFILE } from '../lib/ui-pattern-collector.mjs';
 import {
   NATIVE_CONTROL_BINDINGS_KIND, produceNativeControlConsistencyEvidence,
 } from '../lib/ui-pattern-consistency-browser.mjs';
@@ -36,6 +37,7 @@ const THEME = 'fixture-light';
 const COLLECTOR = 'fixture-v2';
 const PRIMARY = 'ui-pattern.semantic.primary-action';
 const QUIET = 'ui-pattern.semantic.quiet-action';
+const NAVIGATION = 'ui-pattern.semantic.application-navigation';
 const AUTOMATION = 'e2e/standard.spec.ts';
 const SOURCE = 'export const operation = { testId: "create", action: "create-record" };\n';
 const CANDIDATE = 'evidence/candidate.json';
@@ -102,22 +104,37 @@ function bindings() {
   };
 }
 
+function linkBindings() {
+  return {
+    ...bindings(), version: 2, linkStyleProfile: UI_PATTERN_DESTINATION_LINK_STYLE_PROFILE,
+    styleProperties: ['border-radius'],
+    controls: [{
+      controlId: 'record-list', route: '/records', markerId: 'current-records', navigationTestId: 'sidebar',
+      purpose: 'navigate-to-record-list', href: '/records', name: 'Records', currentSource: 'aria-current',
+      referencePatternId: NAVIGATION,
+    }],
+  };
+}
+
 function nativeStage(repo, commit, {
   drift = false, sightings = 1, missing = false, unmatched = false, duplicate = false, absentColor = false,
   disposition = 'correct', detachedDraft = false, familyDefaultOnly = false, interfaceCommit = commit,
-  coverageOnly = false, unmappedLast = false,
+  coverageOnly = false, unmappedLast = false, link = false, missingStyle = false, badNavigation = false, hover = false,
+  contextOnly = false,
 } = {}) {
   const color = drift ? 'red' : 'blue';
   const variant = drift ? 'light' : 'filled';
+  const component = link ? 'NativeLink' : 'Button';
+  const familyId = link ? NAVIGATION : PRIMARY;
   const seed = createUiPatternCandidate({
     scan: {
       files: ['src/Form.tsx'], occurrences: [],
-      componentUsages: [{ component: 'Button', props: { color, variant }, file: 'src/Form.tsx', line: 1, column: 1 }],
+      componentUsages: [{ component, props: link ? {} : { color, variant }, file: 'src/Form.tsx', line: 1, column: 1 }],
     },
-    config: { patterns: { components: { module: '@product/base' }, semantic: { profile: 'action-buttons-v1' } } },
+    config: { patterns: { components: { module: '@product/base' }, semantic: { profile: link ? 'design-system-v1' : 'action-buttons-v1' } } },
     baseline: { debt: {} }, source: {},
   });
-  const patternVariantId = seed.implementationVariants.find(({ matcher }) => matcher.component === 'Button').id;
+  const patternVariantId = seed.implementationVariants.find(({ matcher }) => matcher.component === component).id;
   const reportPath = 'evidence/journeys.json';
   const policyText = text(policy);
   const recorder = createJourneyRecorder(SCOPE);
@@ -135,7 +152,9 @@ function nativeStage(repo, commit, {
   for (let step = 1; step <= sightings; step++) {
     const checkpoint = `capture-${step}`;
     const button = `<button type="submit" data-testid="${unmatched ? 'one-off' : 'create'}" data-variant="${variant}"${absentColor ? '' : ` data-color="${color}"`}>Create record</button>`;
-    const html = `<main>${missing ? '' : button}${duplicate ? button : ''}</main>`;
+    const anchor = `<a href="/records" aria-current="page"><span id="${unmatched ? 'one-off' : 'current-records'}">Records</span></a>`;
+    const html = link ? `<div data-testid="sidebar"><nav>${missing ? '' : anchor}${duplicate ? anchor : ''}</nav></div>`
+      : `<main>${missing ? '' : button}${duplicate ? button : ''}</main>`;
     const imageBytes = png(drift);
     const imagePath = `evidence/${checkpoint}.png`;
     const domPath = `evidence/${checkpoint}.html`;
@@ -149,7 +168,9 @@ function nativeStage(repo, commit, {
     if (missing) continue;
     const id = `observation-${step}`;
     const unmapped = unmappedLast && step === sightings;
-    const node = documentElements(parse(html)).find(({ tagName }) => tagName === 'button');
+    const evidenceMode = contextOnly ? 'checkpoint-context' : 'element-observation';
+    const nodes = documentElements(parse(html));
+    const node = nodes.find(({ tagName }) => tagName === (link ? 'a' : 'button'));
     const { identityHash, nodeIdentityHash } = capturedPaintIdentity(node);
     const paintAttestation = {
       kind: 'ux-guard-element-paint-attestation', version: 2, outcome: 'painted',
@@ -159,24 +180,30 @@ function nativeStage(repo, commit, {
       geometry: { before: RECT, after: RECT, visible: RECT, viewport: VIEWPORT, intersectionRatio: 1 },
       visibility: { checkVisibilitySupported: true, checkVisibilityResult: true, effectiveOpacity: 1,
         display: 'block', visibility: 'visible', contentVisibility: 'visible' },
-      semanticFacts: { nodeIdentityHash, interactionStable: true, button: true, hasPopup: null,
-        interaction: '[false,false,false,null,null,null,null,null,null]' },
+      semanticFacts: { nodeIdentityHash, interactionStable: true, button: !link, hasPopup: null,
+        interaction: JSON.stringify([false, hover, false, null, null, null, link ? 'page' : null, null, null]) },
+      ...(link && !missingStyle ? {
+        linkState: { href: '/records', active: null, current: 'page', disabled: null, focusVisible: false,
+          navigationIdentityHash: badNavigation ? 'f'.repeat(64) : capturedPaintIdentity(nodes.find(({ tagName }) => tagName === 'nav')).nodeIdentityHash },
+        linkStyle: { profile: UI_PATTERN_DESTINATION_LINK_STYLE_PROFILE, borderRadius: drift ? '17px' : '4px' },
+      } : {}),
     };
     const runtime = {
-      component: 'Button', adapter: COLLECTOR, role: null, nativeSemantics: { tag: 'button', type: 'submit' },
-      props: { variant, ...(absentColor ? {} : { color }) }, ancestry: {}, accessibility: { text: 'Create record' },
+      component, adapter: COLLECTOR, role: null, nativeSemantics: link ? { tag: 'a', type: null } : { tag: 'button', type: 'submit' },
+      props: link ? {} : { variant, ...(absentColor ? {} : { color }) },
+      ancestry: link ? { nav: true } : {}, accessibility: { text: link ? 'Records' : 'Create record' },
       state: { busy: false, disabled: false, expanded: false, pressed: false, selected: false },
     };
     (unmapped ? unmappedObservations : assets).push({
-      id, kind: 'context', evidenceMode: 'element-observation', path: imagePath,
+      id, kind: 'context', evidenceMode, path: imagePath,
       sha256: `sha256:${screenshot.sha256}`, mediaType: 'image/png', ...VIEWPORT, alt: 'Submit record',
-      state: 'journey-visible', variantLabel: 'Submit button', crop: RECT, paintAttestation,
+      state: 'journey-visible', variantLabel: 'Submit button', ...(contextOnly ? {} : { crop: RECT }), paintAttestation,
       source: {
         type: 'executed-browser-journey-context', interfaceId: 'browser-ui', executionStatus: 'successful',
         ...SCOPE, route: cp.route, checkpoint, step: `${step}`, domRef: dom, runtime,
         patternVariantId: unmapped ? null : patternVariantId,
         associationMode: unmapped ? 'runtime-unmapped' : 'runtime-static-variant',
-        semanticPatternId: unmapped || unmatched ? null : drift ? QUIET : PRIMARY,
+        semanticPatternId: unmapped || unmatched ? null : drift && !link ? QUIET : familyId,
         semanticClassification: unmapped || unmatched ? 'unresolved' : 'classified',
         semanticReason: 'Fixture records the collector styling suggestion.',
         semanticSubtype: null, elementFingerprint: identityHash,
@@ -186,12 +213,12 @@ function nativeStage(repo, commit, {
     observations.push({
       id, useCaseId: SCOPE.useCaseId, journeyId: SCOPE.journeyId, journeyVariantId: SCOPE.variantId,
       checkpoint, step, route: cp.route, executionStatus: 'successful', fingerprint: identityHash,
-      screenshot, dom, visualEvidenceMode: 'element-observation', crop: RECT, paintAttestation,
+      screenshot, dom, visualEvidenceMode: evidenceMode, crop: contextOnly ? null : RECT, paintAttestation,
       resolvedComponent: runtime.component, adapter: runtime.adapter, role: runtime.role, props: runtime.props,
       ancestry: runtime.ancestry, accessibility: runtime.accessibility, state: runtime.state, nativeSemantics: runtime.nativeSemantics,
       ...(unmappedLast ? {
         patternVariantId: unmapped ? null : patternVariantId,
-        semanticPatternId: unmapped || unmatched ? null : drift ? QUIET : PRIMARY,
+        semanticPatternId: unmapped || unmatched ? null : drift && !link ? QUIET : familyId,
         semanticClassification: unmapped || unmatched ? 'unresolved' : 'classified',
         semanticReason: 'Fixture records the collector styling suggestion.', semanticSubtype: null,
       } : {}),
@@ -229,13 +256,13 @@ function nativeStage(repo, commit, {
   const candidate = applyUiPatternVisualManifest(seed, manifest, { path, sha256: digest(files[path]) });
   files[CANDIDATE] = serializeUiPatternArtifact(candidate);
   let referenceReview;
-  if (!drift && !unmatched && assets.length) {
+  if (!drift && !unmatched && !contextOnly && assets.length) {
     const review = emptyUiPatternReview(CANDIDATE, candidate.canonicalHash);
-    const family = candidate.patterns.find(({ id }) => id === PRIMARY);
+    const family = candidate.patterns.find(({ id }) => id === familyId);
     const evidence = family.visualEvidence.assets.filter(({ kind }) => kind === 'context');
-    review.decisions[PRIMARY] = { status: 'approved', allowedContexts: family.allowedContexts };
+    review.decisions[familyId] = { status: 'approved', allowedContexts: family.allowedContexts };
     const snapshot = Object.fromEntries(evidence.map((asset) => [asset.id, uiPatternObservationSnapshot(asset)]));
-    review.evidenceReviews[PRIMARY] = {
+    review.evidenceReviews[familyId] = {
       snapshot, familyDefault: familyDefaultOnly ? { disposition: 'correct', rationale: null } : null,
       variantDefaults: {},
       observationOverrides: familyDefaultOnly ? {} : Object.fromEntries(Object.entries(snapshot).map(([id, expected]) => [id, {
@@ -261,7 +288,7 @@ function nativeStage(repo, commit, {
   const root = tempRepo(files);
   for (const [imagePath, imageBytes] of images) writeFileSync(join(root, imagePath), imageBytes);
   const baseArgs = {
-    root, repositoryRoot: repo.root, candidatePath: CANDIDATE, journeyPolicyPath: POLICY, bindings: bindings(),
+    root, repositoryRoot: repo.root, candidatePath: CANDIDATE, journeyPolicyPath: POLICY, bindings: link ? linkBindings() : bindings(),
     trusted: {
       commit, candidateHash: digest(files[CANDIDATE]), envelopes: [{ path: ENVELOPE, sha256: digest(files[ENVELOPE]) }],
       browserReport: { path: INTERFACE, sha256: digest(files[INTERFACE]) },
@@ -330,6 +357,56 @@ function driftTargets(input) {
   targets.canonicalHash = ownerTargetsHash(targets);
   return targets;
 }
+
+test('native destination-link style keeps retained purpose and state and reports one drift with partial coverage', () => {
+  const repo = repository();
+  const baseline = nativeStage(repo, repo.base, { link: true });
+  const reference = baseline.produce(true);
+  assert.deepEqual(reference.evidence.observations[0].style, { 'border-radius': '4px' });
+  assert.equal(reference.evidence.observations[0].referenceFamilyId, NAVIGATION);
+  const candidate = nativeStage(repo, repo.head, { link: true, drift: true, sightings: 2 });
+  const current = candidate.produce();
+  const policy = { ...reviewedPolicy(reference), inventory: 'partial',
+    references: [{ id: 'list-style', familyId: NAVIGATION, purpose: 'navigate-to-record-list', role: 'link',
+      state: 'current-enabled', style: { 'border-radius': '4px' }, proofObservationId: 'observation-1' }],
+    controls: [{ controlId: 'record-list', state: 'current-enabled', referenceId: 'list-style' }],
+  };
+  const input = { ...normalizedInput(reference, current), policy, policyHash: patternConsistencyDigest(policy) };
+  const result = adoptedRatchet(repo, candidate, reference, current, input);
+  assert.equal(result.categories.codeRegression[0].type, 'pattern-style-regression');
+  const [comparison] = result.patternConsistency;
+  assert.equal(comparison.status, 'not-evaluated');
+  assert.deepEqual(comparison.candidate.coverage, { status: 'incomplete', expected: null, rated: 1 });
+  assert.deepEqual(comparison.candidate.rows.map(({ familyId, state, status, sightings }) =>
+    [familyId, state, status, sightings.length]), [[NAVIGATION, 'current-enabled', 'style-drift', 2]]);
+  assert.equal(comparison.candidate.metric.value, null);
+  assert.throws(() => assessPatternConsistency({
+    ...input, policy: { ...policy, referenceEvidenceHash: baseline.produce().evidenceHash },
+    policyHash: patternConsistencyDigest({ ...policy, referenceEvidenceHash: baseline.produce().evidenceHash }),
+    referenceEvidence: baseline.produce().evidence,
+  }), /no matching accepted proof/);
+});
+
+test('destination-link capture does not infer unavailable facts, reconcile altered nesting, or relabel hover as rest', () => {
+  const repo = repository();
+  for (const [options, reason] of [
+    [{ missingStyle: true }, 'native-link-style-facts-unavailable'],
+    [{ contextOnly: true }, 'no-qualified-element-paint'],
+    [{ duplicate: true }, 'ambiguous-stable-selector'],
+    [{ badNavigation: true }, 'native-link-role-destination-or-state-not-reconciled'],
+    [{ unmatched: true }, 'no-reviewed-control-binding'],
+  ]) {
+    const stage = nativeStage(repo, repo.base, { link: true, ...options });
+    const [row] = stage.produce().evidence.observations;
+    assert.equal(row.reason, reason);
+    assert.equal(row.style, null);
+    assert.equal(row.controlId, null);
+  }
+  const hover = nativeStage(repo, repo.base, { link: true, hover: true });
+  assert.equal(hover.produce().evidence.observations[0].state, 'current-enabled-hover');
+  const defaultReview = nativeStage(repo, repo.base, { link: true, familyDefaultOnly: true });
+  assert.equal(defaultReview.produce(true).evidence.observations[0].reason, 'no-exact-owner-reference-acceptance');
+});
 
 test('native saved proof and repeated changed captures reach the adopted ratchet and reviewed metric', () => {
   const repo = repository();
