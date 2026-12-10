@@ -240,7 +240,54 @@ style. Unsupported or unmapped evidence stays diagnostic. Only the recorded
 simple computed radius is measured by v2; a passed comparison is not a
 review of other CSS properties, accessibility, or unobserved controls.
 The same exact saved family reconciliation and explicit effective
-per-observation reference acceptance remain required.
+per-observation reference acceptance remain required for `referenceReview`.
+
+### A separate scoped visual reference
+
+When the reviewed link capture and the broad catalog review are in different
+runs, pass `trusted.scopedStyleReference` on the **reference** call only,
+instead of `trusted.referenceReview`. The main call still describes the
+exact narrow capture and reviewed v2 binding. Supply the following from the
+trusted runner, never from candidate or advisory review input:
+
+- `discoveryPath`: the original producer discovery JSON relative to the
+  narrow stage. Its bytes and canonical identity must match the manifest
+  and original envelopes.
+- `decision: { path, sha256, commit }`: the reviewed visual-only decision
+  file, present in the narrow stage and byte-identical to the file at the
+  independently selected decision commit in `repositoryRoot`. Do not pin a
+  self-reported hash or turn a draft/proposal into this input.
+- `catalog: { root, candidate: { path, sha256 }, review: { path, sha256, commit },
+  journeyPolicyPath, envelopes, history? }`: the independent broad evidence
+  root, exact attached candidate and committed saved review, policy path and
+  `{ path, sha256 }` for every successful journey envelope. If the review
+  contains approved retirement receipts, also supply
+  `history: { root, candidateHash, reviewHash }` for the pinned archive at
+  the usual native candidate/review paths, with the original executed report
+  and policy. The original approval gate runs against the reconstructed
+  broad pack with its reverified witnesses. An unsaved plan or transient carry
+  is not a saved broad approval. Unresolved evidence is not discarded or
+  replaced by the link decision.
+
+The decision document has `kind: "ux-guard-reviewed-scoped-style-reference"`,
+`version: 1`, `effect: "style-reference-only"`, and `reviewId`. It names the
+exact `scope`, `styleProfileDigest`, `familyId`, `observationId`, `controlId`,
+`purpose`, `role`, `state` and `style` (the measured `border-radius`). Its
+`capture` contains `commit`, `candidateHash`, `discoveryHash`, `manifestHash`,
+`reportHash`, `journeyPolicyHash`, `envelope: { path, sha256 }`, `checkpoint`,
+`step` (the observation's string step), `route`, `screenshotHash`, `domHash`
+and `paintHash` (`patternConsistencyDigest` of the native paint attestation).
+All hashes use the `sha256:` prefix. The target must be an original mapped
+observation with qualified native two-sided style facts. Its selector,
+purpose, role and state come from the reviewed binding, not its style or
+collector association.
+
+Only that observation gets reference authority (its `referenceReviewHash`
+is the decision file hash). The packs are never merged. This input neither
+records a membership disposition nor adopts a rule, establishes complete
+coverage, waives accessibility, or enables scoring. Use independent normal
+measurement calls for floor/current evidence and the existing reviewed
+consistency policy and targets for adoption and scoring.
 
 A v2 visual manifest can retain observations with no static variant or
 semantic association in `journeyCoverage.unmappedObservations`. These are

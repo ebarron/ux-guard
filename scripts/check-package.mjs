@@ -298,7 +298,7 @@ function verifyRepositoryBoundary() {
     const source = readFileSync(join(ROOT, 'test', name), 'utf8');
     return count + [...source.matchAll(/^test\(/gm)].length;
   }, 0);
-  assert.equal(testCount, 375);
+  assert.equal(testCount, 378);
 }
 
 function verifyPackedBoundary() {

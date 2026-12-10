@@ -1,6 +1,6 @@
 # Test suite catalog
 
-ux-guard has exactly 375 named generic tests. This catalog was built from the test
+ux-guard has exactly 378 named generic tests. This catalog was built from the test
 names discovered by Node's test runner, not from a feature checklist. Run
 `npm test` to execute them and `npm run check:test-catalog` to verify that this
 page still matches the test files and names.
@@ -384,8 +384,11 @@ application.
 - `collector conformance downgrades legacy envelopes to checkpoint context` — Proves legacy proof claims remain readable but cannot qualify as element evidence.
 - `collector conformance reports unchanged repositories at supported lower levels` — Proves repositories without runtime integration degrade to static or checkpoint capability rather than requiring product changes.
 
-## `test/ui-pattern-consistency-browser.test.mjs` (7 tests)
+## `test/ui-pattern-consistency-browser.test.mjs` (10 tests)
 
+- `independent scoped style reference preserves verified broad history and reports one drift without a score` — Verifies independent captures, a saved broad review with retirement proof, one scoped visual decision, and a deduplicated drift with incomplete coverage.
+- `scoped style references reject draft authority, altered capture identity and mixed packs` — Rejects unauthorized choices and mismatched discovery, envelope, scope, profile, observed state or two-sided style facts.
+- `scoped style references never waive broad evidence blockers or missing retirement proof` — Requires the pinned archive and still applies the family gate to unresolved evidence.
 - `native destination-link style keeps retained purpose and state and reports one drift with partial coverage` — Exercises an explicitly accepted link reference, one drift across repeated sightings, and unavailable numerical evidence for incomplete coverage.
 - `destination-link capture does not infer unavailable facts, reconcile altered nesting, or relabel hover as rest` — Rejects missing computed style, ambiguous markers, altered navigation identity, and default-only reference acceptance; hover remains a distinct state.
 - `native saved proof and repeated changed captures reach the adopted ratchet and reviewed metric` — Verifies stage envelopes, DOM, PNGs, and a committed native owner decision before producing one same-family drift and a separate score.
