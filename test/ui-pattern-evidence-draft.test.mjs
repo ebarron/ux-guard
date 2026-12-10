@@ -203,11 +203,11 @@ test('model evidence groups preserve control identity and bind each assessment t
   assert.match(missing.assessmentBlocked, /Current/);
   assert.match(pair.assessmentBlocked, /Archived/);
   const response = {
-    kind: 'ux-guard-evidence-assessments', version: 1, reviewer: { provider: 'Test', model: 'Fixture' },
+    kind: 'ux-guard-evidence-assessments', version: 2, reviewer: { provider: 'Test', model: 'Fixture' },
     bindingHash: plan.bindingHash, requestSha256: request.requestSha256,
     assessments: [{ id: 'one', observationSha256: yes.observationSha256, verdict: 'yes', reason: 'Unique registered link.' }],
   };
-  assert.equal(readEvidenceAssessments(request, response).one.verdict, 'yes');
+  assert.equal(readEvidenceAssessments(request, response).suggestions.one.verdict, 'yes');
   for (const bad of [
     { bindingHash: 'wrong' },
     { requestSha256: sha256('wrong') },
@@ -217,16 +217,77 @@ test('model evidence groups preserve control identity and bind each assessment t
   ]) assert.throws(() => readEvidenceAssessments(request, { ...response, ...bad }));
 });
 
+test('model rubric separates same use from style, different intent, and proof gaps', () => {
+  const rows = ['changed-style', 'exemplar', 'lookalike', 'legitimate-state', 'one-off', 'occluded'].map(id => ({
+    id, patternId: 'nav', classification: 'new',
+    current: { screenshot: { sha256: sha256(id === 'lookalike' ? 'exemplar' : id) },
+      snapshot: { implementationVariantId: 'variant', route: '/home' } }, previous: null,
+  }));
+  const { request } = evidenceAssessmentRequest({
+    plan: { ...plan, rows },
+    presentation: { families: { nav: { name: 'Navigation' } },
+      captures: Object.fromEntries(rows.map(row => [row.id, { current: { bounds: 'crop' } }])) },
+    coreCatalog: [{ id: 'nav', name: 'Navigation', supportedStates: ['current'] }],
+    oldAssets: new Map(), newAssets: new Map(rows.map(row => [row.id, row.id])),
+    currentFacts: id => id === 'occluded' ? null : id === 'lookalike'
+      ? { tag: 'button', text: 'Disconnect' } : { tag: 'a', attributes: { href: '/destination' } },
+  });
+  assert.match(request.rubric.instructions.join(' '), /same use, even if it is styled differently/);
+  assert.match(request.rubric.instructions.join(' '), /looks?|controls look identical/);
+  assert.match(request.rubric.instructions.join(' '), /not a style violation or a catalog gap/);
+  assert.deepEqual(request.coreCatalog[0].supportedStates, ['current']);
+  const assessments = request.observations.map(({ id, observationSha256 }, i) => ({
+    id, observationSha256, verdict: ['yes', 'yes', 'no', 'yes', 'no', 'uncertain'][i],
+    reason: ['Same destination, visually emphasized', 'Opens one destination', 'Disconnects; does not navigate',
+      'Current location; state justifies emphasis', 'Distinct temporary workspace preset', 'Target obscured'][i],
+  }));
+  const finding = (index, kind, extra = {}) => ({ id: assessments[index].id,
+    observationSha256: assessments[index].observationSha256, kind, reason: 'Potential issue; check the stated purpose.', ...extra });
+  const mismatch = finding(0, 'style-alignment', { reference: { id: 'exemplar', side: 'current' } });
+  const uncovered = finding(4, 'catalog-coverage');
+  const report = { kind: 'ux-guard-evidence-assessments', version: 2,
+    bindingHash: request.bindingHash, requestSha256: request.requestSha256,
+    reviewer: { provider: 'Test', model: 'Fixture' }, assessments, findings: [uncovered, mismatch] };
+  const { suggestions, advisory } = readEvidenceAssessments(request, report);
+  assert.equal(suggestions['changed-style'].verdict, 'yes');
+  assert.equal(suggestions.lookalike.verdict, 'no'); // Identical image hash is not a family match.
+  assert.equal(suggestions['legitimate-state'].verdict, 'yes');
+  assert.deepEqual(advisory.findings.map(({ id }) => id), ['changed-style', 'one-off']);
+  assert.equal(advisory.findings[0].comparison.screenshot.sha256, rows[1].current.screenshot.sha256);
+  assert.equal(advisory.status, 'advisory-only');
+  for (const invalid of [
+    finding(5, 'catalog-coverage'), finding(5, 'style-alignment'), finding(2, 'style-alignment'),
+    finding(3, 'catalog-coverage'), { ...mismatch, observationSha256: sha256('wrong') },
+    { ...mismatch, reference: { id: 'lookalike', side: 'current' } },
+    { ...mismatch, reference: { id: 'occluded', side: 'current' } },
+  ]) assert.throws(() => readEvidenceAssessments(request, { ...report, findings: [invalid] }));
+  assert.throws(() => readEvidenceAssessments(request, { ...report, findings: [mismatch, mismatch] }));
+  const legacyDigest = sha256({ kind: request.kind, version: 1, bindingHash: request.bindingHash, observations: request.observations });
+  const { findings: ignored, ...legacy } = report;
+  assert.throws(() => readEvidenceAssessments(request, { ...legacy, version: 1 }));
+  const compatible = readEvidenceAssessments(request, { ...legacy, version: 1, requestSha256: legacyDigest });
+  assert.equal(compatible.advisory, null);
+  assert.equal(compatible.suggestions['changed-style'].digest,
+    sha256([legacyDigest, assessments[0].observationSha256, 'Test · Fixture', 'yes', assessments[0].reason]));
+});
+
 test('saved model selections retain attribution but never alter completed receipt replay', async () => {
   const root = mkdtempSync(join(tmpdir(), 'ux-guard-evidence-model-progress-'));
   const path = 'draft.json';
   const digest = sha256('model observation');
   const model = { two: { digest, verdict: 'no', reason: 'This is not a destination.' } };
-  const bound = { ...plan, presentation: { model } };
+  const advisory = { kind: 'ux-guard-evidence-advisory-findings', version: 1, findings: [{ id: 'two', kind: 'catalog-coverage' }] };
+  const bound = { ...plan, presentation: { model, advisory } };
   const session = await serveUiPatternEvidenceDraft({ root, path, plan: bound, reload: () => bound });
   const client = evidenceClient(session);
   const selected = { id: 'two', disposition: 'misclassified', rationale: model.two.reason, suggestion: digest };
   try {
+    const url = new URL(session.url);
+    const findings = new URL('/api/advisory-findings', url);
+    assert.equal((await fetch(findings)).status, 403);
+    assert.deepEqual(await fetch(findings, { headers: {
+      'X-UX-Guard-Token': new URLSearchParams(url.hash.slice(1)).get('token'),
+    } }).then(response => response.json()), advisory);
     const partial = { bindingHash: bound.bindingHash, baseVersion: null, decisions: [selected], skipped: [] };
     assert.equal((await client.save({ ...partial, decisions: [{ ...selected, rationale: 'Other.' }] })).status, 409);
     assert.equal((await client.save({ ...partial, decisions: [{ ...selected, suggestion: sha256('wrong') }] })).status, 409);

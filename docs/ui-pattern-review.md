@@ -813,30 +813,52 @@ changes the archive, or activates a policy.
 
 The desktop draft shows target crops with inline **Yes**, **No**,
 **View in context**, and **Decide later**. The context view opens the
-original screenshot and capture metadata. Repeated evidence is grouped
+original screenshot, approved criteria, and capture metadata. **Yes**
+means the control does the same job, with a matching interaction role and
+meaningful state or impact, even if it is styled differently. An apparent
+lookalike that does a different job is not the same use. A replacement
+must also be able to stand for the archived use it would replace.
+Repeated evidence is grouped
 only when the verified control, semantics, and applicable scope match.
 For example, the same recorded application navigation destination can
 appear across journeys; a whole sidebar or different destination cannot
 join that group. Each capture remains individually editable. **Yes to
 remaining in this group** only fills unanswered rows that were not deferred
 or flagged by the model. Optional `--review-workspace-session <file>`
-adds a link to the existing Review workspace (use cases, pattern catalog,
-and audit). It doesn't start another workspace or merge its saved state.
+opens the existing workspace directly on its **UI patterns** tab in a
+new tab. Use cases and audit are available there. It doesn't start another
+workspace, expose a cross-origin API, or merge its saved state.
 
 #### Optional model first pass
 
 Use the same `patterns evidence-review` arguments with `--format json`
 to export `assessmentRequest`. It identifies the exact current and archived
 media and DOM hashes, crop bounds, matched DOM semantics, case and
-checkpoint, and applicable pattern criterion. Give the relevant byte-checked
+checkpoint, and applicable pattern criterion. The version 2 request
+supplies the saved core pattern purposes and a rubric for judging job,
+role, state and impact separately from style. Give the relevant byte-checked
 crops and context to a model you choose; the CLI does not choose a provider
 or transmit data. Write a local `ux-guard-evidence-assessments` JSON document
-with `version: 1`, the request's `bindingHash` and `requestSha256`,
+with `version: 2`, the request's `bindingHash` and `requestSha256`,
 `reviewer: { provider, model }`, and an `assessments` array. Each entry
 must have the exact `id` and `observationSha256` of an assessed observation,
 a `verdict` (`yes`, `no`, or `uncertain`), and a short evidence-based `reason`.
 The model may abstain or omit observations. An input marked
 `assessmentBlocked` cannot receive a Yes or No suggestion.
+
+The optional `findings` array is independent of choices. Each entry has
+the exact `id` and `observationSha256`, a `kind`, and a specific `reason`.
+Use `style-alignment` only for a proven Yes where a visible treatment
+appears out of step for the same job, after accounting for allowed states
+and variants. When there is a verified comparison, use `reference` with the
+other Yes observation’s `id` and `side: "current"`, or the same observation’s
+`id` and `side: "previous"` for a verified replacement pair. Use
+`catalog-coverage` only for a proven No with a distinct job that appears
+uncovered by the supplied core definitions. Not every No is a gap: there
+may be an existing better match or a legitimate reason for separate
+treatment. Weak captures belong in evidence gaps, not either findings lane.
+Older version 1 reports still replay against their exact original request
+projection, without findings.
 
 Open the interactive draft with `--ui-pattern-assessments <repo-relative-file>`.
 Supported Yes and No suggestions start selected in a fresh draft, are
@@ -846,6 +868,18 @@ suggestions does not fill them. **Save draft** is an explicit action that
 can keep these selections in one pass. Model attribution stays in the work
 in progress, not the completed receipt. It is not approval or
 automatic carry-forward.
+
+**Advisory findings** can be filtered in the draft and inspected in
+context without any additional decision. **Download findings JSON** (or
+run `--format json --ui-pattern-assessments <repo-relative-file>` and
+read `assessmentAdvisory`) returns the bound observation, screenshot and
+DOM hashes, optional comparison proof, and original manifest, report and
+catalog binding. This is a work list, not a catalog change, baseline,
+scoring input or replacement receipt. For a deterministic regression check,
+first adopt the intended family/variant and its expected style for an
+explicit role, state and impact in the catalog. Then bind the applicable
+check to that reference and verify independently captured evidence in
+that scope. A model finding or unresolved proof is not an expected value.
 
 **Save draft** and the saved status stay visible at the top as you scroll.
 Select **Decide later** on any capture you want to leave pending. **Save draft** keeps the choices and notes you've
