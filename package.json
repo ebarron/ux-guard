@@ -47,6 +47,8 @@
     "./table-evidence": "./lib/table-evidence.mjs",
     "./targets": "./lib/targets.mjs",
     "./ui-pattern-collector": "./lib/ui-pattern-collector.mjs",
+    "./ui-pattern-consistency": "./lib/ui-pattern-consistency.mjs",
+    "./ui-pattern-consistency-browser": "./lib/ui-pattern-consistency-browser.mjs",
     "./ui-patterns": "./lib/ui-patterns.mjs",
     "./visuals": "./lib/visuals.mjs",
     "./verdicts": "./lib/verdicts.mjs"

@@ -7,8 +7,14 @@ import { test } from 'node:test';
 import { createAuthoritativeAdvisory } from '../lib/authoritative.mjs';
 import { createJourneyPolicy } from '../lib/journey-policy.mjs';
 import { createJourneyRecorder } from '../lib/journeys.mjs';
-import { resolveRunIdentity } from '../lib/run-contract.mjs';
+import { policyDigest, resolveRunIdentity } from '../lib/run-contract.mjs';
 import { createJourneyShard, writeJourneyShard } from '../lib/shards.mjs';
+import {
+  PATTERN_CONSISTENCY_EVIDENCE_KIND,
+  PATTERN_CONSISTENCY_POLICY_KIND,
+  PATTERN_CONSISTENCY_VERSION,
+  patternConsistencyDigest,
+} from '../lib/ui-pattern-consistency.mjs';
 import {
   canonicalHash,
   createVisualManifest,
@@ -93,6 +99,11 @@ test('trusted authoritative regeneration owns aggregation, policy, and verdicts'
     'src/Page.tsx': PAGE,
   });
   const base = commit(root, 'trusted base');
+  execFileSync('git', [
+    '-c', 'user.email=test@example.invalid', '-c', 'user.name=ux-guard-test',
+    'commit', '--allow-empty', '-qm', 'candidate',
+  ], { cwd: root });
+  const candidate = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
   const shards = join(root, 'candidate-shards');
   mkdirSync(shards);
   const recorder = createJourneyRecorder({
@@ -104,7 +115,7 @@ test('trusted authoritative regeneration owns aggregation, policy, and verdicts'
   const journey = recorder.finish({ status: 'successful' });
   const runIdentity = resolveRunIdentity(root, {
     policy,
-    candidateCommit: base,
+    candidateCommit: candidate,
     baseCommit: base,
     browser: { name: 'chromium', profile: 'Reviewed desktop' },
     adapters: { playwright: '1', repetitions: '3' },
@@ -172,7 +183,7 @@ test('trusted authoritative regeneration owns aggregation, policy, and verdicts'
   const bundle = createAuthoritativeAdvisory({
     root,
     base,
-    candidate: base,
+    candidate,
     shards,
     visuals: visualRoot,
     profile: 'Reviewed desktop',
@@ -186,6 +197,48 @@ test('trusted authoritative regeneration owns aggregation, policy, and verdicts'
   assert.equal(bundle.verdict.visuals.candidate.images, 2);
   assert.match(bundle.markdown, /trusted authoritative advisory report/);
   assert.doesNotMatch(bundle.markdown, /Candidate ux-guard code performed/);
+
+  const { useCaseId, journeyId, variantId } = bundle.verdict.journeys[0];
+  const scope = { useCaseId, journeyId, variantId };
+  const styleProfileDigest = `sha256:${'a'.repeat(64)}`;
+  const subject = { purpose: 'create-record', role: 'button', state: 'normal' };
+  const controlId = 'submit';
+  const proofObservationId = 'create-submit';
+  const pack = (commit, color) => ({
+    kind: PATTERN_CONSISTENCY_EVIDENCE_KIND, version: PATTERN_CONSISTENCY_VERSION,
+    commit, scope, styleProfileDigest, journeyPolicyDigest: policyDigest(policy), interfaceEvidenceHash: null,
+    observations: [{
+      id: proofObservationId, controlId, ...subject, style: { color },
+      disposition: 'accepted', captureHash: `sha256:${(color === 'blue' ? 'b' : 'c').repeat(64)}`,
+    }],
+  });
+  const floorEvidence = pack(base, 'blue');
+  const candidateEvidence = pack(candidate, 'red');
+  const referenceEvidence = structuredClone(floorEvidence);
+  referenceEvidence.observations[0].referenceReviewHash = `sha256:${'d'.repeat(64)}`;
+  referenceEvidence.observations[0].referenceFamilyId = 'primary';
+  const reviewedPatterns = {
+    kind: PATTERN_CONSISTENCY_POLICY_KIND, version: PATTERN_CONSISTENCY_VERSION,
+    approval: { status: 'reviewed', reviewId: 'fixture-review' },
+    scope, styleProfileDigest, journeyPolicyDigest: policyDigest(policy),
+    inventory: 'complete', regression: 'adopted',
+    referenceEvidenceHash: patternConsistencyDigest(referenceEvidence),
+    references: [{ id: 'primary', familyId: 'primary', proofObservationId, ...subject, style: { color: 'blue' } }],
+    controls: [{ controlId, state: subject.state, referenceId: 'primary' }],
+  };
+  const withPatterns = createAuthoritativeAdvisory({
+    root, base, candidate, shards, visuals: visualRoot, profile: 'Reviewed desktop',
+    patternConsistency: [{
+      policy: reviewedPatterns, policyHash: patternConsistencyDigest(reviewedPatterns),
+      referenceEvidence, floorEvidence, candidateEvidence,
+      floorEvidenceHash: patternConsistencyDigest(floorEvidence),
+      candidateEvidenceHash: patternConsistencyDigest(candidateEvidence),
+    }],
+  });
+  assert.equal(withPatterns.decision.patternConsistency[0].status, 'regression');
+  assert.ok(withPatterns.decision.categories.codeRegression.some(({ type }) => type === 'pattern-style-regression'));
+  assert.deepEqual(withPatterns.verdict, bundle.verdict);
+  assert.equal(Object.hasOwn(bundle.decision, 'patternConsistency'), false);
 });
 
 function visualContracts() {

@@ -62,6 +62,8 @@ const EXPORTS = {
   './table-evidence': './lib/table-evidence.mjs',
   './targets': './lib/targets.mjs',
   './ui-pattern-collector': './lib/ui-pattern-collector.mjs',
+  './ui-pattern-consistency': './lib/ui-pattern-consistency.mjs',
+  './ui-pattern-consistency-browser': './lib/ui-pattern-consistency-browser.mjs',
   './ui-patterns': './lib/ui-patterns.mjs',
   './visuals': './lib/visuals.mjs',
   './verdicts': './lib/verdicts.mjs',
@@ -107,6 +109,8 @@ const LIBRARY_FILES = [
   'ui-pattern-advisory.mjs',
   'ui-pattern-captured-dom.mjs',
   'ui-pattern-collector.mjs',
+  'ui-pattern-consistency-browser.mjs',
+  'ui-pattern-consistency.mjs',
   'ui-pattern-evidence-assessment.mjs',
   'ui-pattern-evidence-draft-server.mjs',
   'ui-pattern-evidence-draft.mjs',
@@ -294,7 +298,7 @@ function verifyRepositoryBoundary() {
     const source = readFileSync(join(ROOT, 'test', name), 'utf8');
     return count + [...source.matchAll(/^test\(/gm)].length;
   }, 0);
-  assert.equal(testCount, 360);
+  assert.equal(testCount, 371);
 }
 
 function verifyPackedBoundary() {

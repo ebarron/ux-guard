@@ -1,0 +1,434 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { test } from 'node:test';
+import { deflateSync } from 'node:zlib';
+import { parse } from 'parse5';
+import { createInterfaceEvidenceReport, interfaceEvidenceEvaluations } from '../lib/interface-evidence.mjs';
+import { createJourneyRecorder, createJourneyReport } from '../lib/journeys.mjs';
+import { createAuthoritativeRatchetDecision } from '../lib/ratchet.mjs';
+import { createRunEnvelope, policyDigest, resolveRunIdentity, sha256 } from '../lib/run-contract.mjs';
+import { ownerTargetsHash } from '../lib/targets.mjs';
+import { capturedPaintIdentity, documentElements } from '../lib/ui-pattern-captured-dom.mjs';
+import {
+  NATIVE_CONTROL_BINDINGS_KIND, produceNativeControlConsistencyEvidence,
+} from '../lib/ui-pattern-consistency-browser.mjs';
+import {
+  assessPatternConsistency, evaluatePatternConsistencyScore, PATTERN_CONSISTENCY_POLICY_KIND,
+  PATTERN_STYLE_DRIFT_METRIC, patternConsistencyDigest,
+} from '../lib/ui-pattern-consistency.mjs';
+import {
+  applyUiPatternVisualManifest, createUiPatternCandidate, createUiPatternVisualManifest,
+  emptyUiPatternReview, finalizeUiPatternReview, serializeUiPatternArtifact, uiPatternObservationSnapshot,
+} from '../lib/ui-patterns.mjs';
+import { ownerTargets, policy as journeyPolicy } from './contract-helpers.mjs';
+import { tempRepo } from './helpers.mjs';
+
+const policy = journeyPolicy();
+const JUDGE = policyDigest(policy);
+const SCOPE = { useCaseId: 'create-record', journeyId: 'standard', variantId: 'standard' };
+const BROWSER = { name: 'chromium', profile: 'Fixture desktop' };
+const VIEWPORT = { width: 4, height: 4 };
+const RECT = { x: 0, y: 0, ...VIEWPORT };
+const THEME = 'fixture-light';
+const COLLECTOR = 'fixture-v2';
+const PRIMARY = 'ui-pattern.semantic.primary-action';
+const QUIET = 'ui-pattern.semantic.quiet-action';
+const AUTOMATION = 'e2e/standard.spec.ts';
+const SOURCE = 'export const operation = { testId: "create", action: "create-record" };\n';
+const CANDIDATE = 'evidence/candidate.json';
+const POLICY = 'evidence/journeys-policy.json';
+const REVIEW = 'evidence/saved-review.json';
+const ENVELOPE = 'evidence/context.json';
+const INTERFACE = 'evidence/browser-interface.json';
+const digest = (text) => `sha256:${sha256(text)}`;
+const text = (value) => `${JSON.stringify(value, null, 2)}\n`;
+
+function png(red) {
+  const chunk = (name, data) => {
+    const prefix = Buffer.alloc(8);
+    prefix.writeUInt32BE(data.length);
+    prefix.write(name, 4);
+    let crc = -1;
+    for (const byte of Buffer.concat([prefix.subarray(4), data])) {
+      crc ^= byte;
+      for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+    }
+    const suffix = Buffer.alloc(4);
+    suffix.writeUInt32BE((crc ^ -1) >>> 0);
+    return Buffer.concat([prefix, data, suffix]);
+  };
+  const rows = Buffer.alloc(4 * 13);
+  for (let row = 0; row < 4; row++) {
+    for (let col = 0; col < 4; col++) rows[row * 13 + 1 + col * 3 + (red ? 0 : 2)] = 255;
+  }
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    chunk('IHDR', Buffer.from([0, 0, 0, 4, 0, 0, 0, 4, 8, 2, 0, 0, 0])),
+    chunk('IDAT', deflateSync(rows)), chunk('IEND', Buffer.alloc(0))]);
+}
+
+function repository() {
+  const root = tempRepo({ [AUTOMATION]: SOURCE });
+  const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+  const commit = () => {
+    git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
+      '-c', 'commit.gpgsign=false', 'commit', '--allow-empty', '--no-verify', '-qm', 'Fixture checkout');
+    return git('rev-parse', 'HEAD');
+  };
+  git('init', '-q'); git('add', '--', AUTOMATION);
+  return { root, base: commit(), head: commit(), commitFile: (path, contents) => {
+    const file = join(root, path);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, contents);
+    git('add', '--', path);
+    return commit();
+  } };
+}
+
+function bindings() {
+  return {
+    kind: NATIVE_CONTROL_BINDINGS_KIND, version: 1,
+    approval: { status: 'reviewed', reviewId: 'fixture-owner' },
+    scope: SCOPE, journeyPolicyDigest: JUDGE, browser: BROWSER, theme: THEME,
+    viewport: VIEWPORT, collector: COLLECTOR, routes: ['/records'],
+    automation: { path: AUTOMATION, sha256: digest(SOURCE) },
+    styleProperties: ['variant', 'color'],
+    controls: [{
+      controlId: 'create-record', route: '/records', testId: 'create', purpose: 'create-record',
+      type: 'submit', name: 'Create record', referencePatternId: PRIMARY,
+    }],
+  };
+}
+
+function nativeStage(repo, commit, {
+  drift = false, sightings = 1, missing = false, unmatched = false, duplicate = false, absentColor = false,
+  disposition = 'correct', detachedDraft = false, familyDefaultOnly = false, interfaceCommit = commit,
+  coverageOnly = false,
+} = {}) {
+  const color = drift ? 'red' : 'blue';
+  const variant = drift ? 'light' : 'filled';
+  const seed = createUiPatternCandidate({
+    scan: {
+      files: ['src/Form.tsx'], occurrences: [],
+      componentUsages: [{ component: 'Button', props: { color, variant }, file: 'src/Form.tsx', line: 1, column: 1 }],
+    },
+    config: { patterns: { components: { module: '@product/base' }, semantic: { profile: 'action-buttons-v1' } } },
+    baseline: { debt: {} }, source: {},
+  });
+  const patternVariantId = seed.implementationVariants.find(({ matcher }) => matcher.component === 'Button').id;
+  const reportPath = 'evidence/journeys.json';
+  const policyText = text(policy);
+  const recorder = createJourneyRecorder(SCOPE);
+  recorder.beginStep('open'); recorder.record('editedFields', 4); recorder.endStep();
+  const report = createJourneyReport([recorder.finish({ status: 'successful' })], {
+    catalog: ['create-record'], policy,
+    run: createRunEnvelope(resolveRunIdentity(repo.root, { policy, candidateCommit: commit, browser: BROWSER }), {
+      statuses: ['successful'],
+    }),
+  });
+  const reportText = text(report);
+  const files = { [POLICY]: policyText, [reportPath]: reportText };
+  const images = new Map();
+  const assets = [], observations = [], checkpoints = [];
+  for (let step = 1; step <= sightings; step++) {
+    const checkpoint = `capture-${step}`;
+    const button = `<button type="submit" data-testid="${unmatched ? 'one-off' : 'create'}" data-variant="${variant}"${absentColor ? '' : ` data-color="${color}"`}>Create record</button>`;
+    const html = `<main>${missing ? '' : button}${duplicate ? button : ''}</main>`;
+    const imageBytes = png(drift);
+    const imagePath = `evidence/${checkpoint}.png`;
+    const domPath = `evidence/${checkpoint}.html`;
+    const screenshot = { path: imagePath, sha256: createHash('sha256').update(imageBytes).digest('hex'), ...VIEWPORT };
+    const dom = { path: domPath, sha256: sha256(html) };
+    images.set(imagePath, imageBytes);
+    files[domPath] = html;
+    const cp = { name: checkpoint, step, route: '/records', screenshot, dom,
+      atomicControls: { version: 1, controls: [] }, observationIds: [] };
+    checkpoints.push(cp);
+    if (missing) continue;
+    const id = `observation-${step}`;
+    const node = documentElements(parse(html)).find(({ tagName }) => tagName === 'button');
+    const { identityHash, nodeIdentityHash } = capturedPaintIdentity(node);
+    const paintAttestation = {
+      kind: 'ux-guard-element-paint-attestation', version: 2, outcome: 'painted',
+      identityStable: true, geometryStable: true, identityHash, reasonCodes: ['capture-stable', 'painted'],
+      hitTest: { algorithm: 'area-grid-v1', rows: 5, columns: 5, samples: 25, targetHits: 25,
+        visibleFraction: 1, minimumVisibleFraction: 2 / 3 },
+      geometry: { before: RECT, after: RECT, visible: RECT, viewport: VIEWPORT, intersectionRatio: 1 },
+      visibility: { checkVisibilitySupported: true, checkVisibilityResult: true, effectiveOpacity: 1,
+        display: 'block', visibility: 'visible', contentVisibility: 'visible' },
+      semanticFacts: { nodeIdentityHash, interactionStable: true, button: true, hasPopup: null,
+        interaction: '[false,false,false,null,null,null,null,null,null]' },
+    };
+    const runtime = {
+      component: 'Button', adapter: COLLECTOR, role: null, nativeSemantics: { tag: 'button', type: 'submit' },
+      props: { variant, ...(absentColor ? {} : { color }) }, ancestry: {}, accessibility: { text: 'Create record' },
+      state: { busy: false, disabled: false, expanded: false, pressed: false, selected: false },
+    };
+    assets.push({
+      id, kind: 'context', evidenceMode: 'element-observation', path: imagePath,
+      sha256: `sha256:${screenshot.sha256}`, mediaType: 'image/png', ...VIEWPORT, alt: 'Submit record',
+      state: 'journey-visible', variantLabel: 'Submit button', crop: RECT, paintAttestation,
+      source: {
+        type: 'executed-browser-journey-context', interfaceId: 'browser-ui', executionStatus: 'successful',
+        ...SCOPE, route: cp.route, checkpoint, step: `${step}`, domRef: dom, runtime, patternVariantId,
+        associationMode: 'runtime-static-variant', semanticPatternId: unmatched ? null : drift ? QUIET : PRIMARY,
+        semanticClassification: unmatched ? 'unresolved' : 'classified',
+        semanticReason: 'Fixture records the collector styling suggestion.',
+        semanticSubtype: null, elementFingerprint: identityHash,
+      },
+    });
+    cp.observationIds.push(id);
+    observations.push({
+      id, useCaseId: SCOPE.useCaseId, journeyId: SCOPE.journeyId, journeyVariantId: SCOPE.variantId,
+      checkpoint, step, route: cp.route, executionStatus: 'successful', fingerprint: identityHash,
+      screenshot, dom, visualEvidenceMode: 'element-observation', crop: RECT, paintAttestation,
+      resolvedComponent: runtime.component, adapter: runtime.adapter, role: runtime.role, props: runtime.props,
+      ancestry: runtime.ancestry, accessibility: runtime.accessibility, state: runtime.state, nativeSemantics: runtime.nativeSemantics,
+    });
+  }
+  const collectionStatus = missing ? 'observed-empty' : unmatched ? 'observed-unresolved' : 'observed-classified';
+  const provenance = {
+    candidateCanonicalHash: seed.canonicalHash, candidateSha256: sha256(serializeUiPatternArtifact(seed)),
+    journeyPolicySha256: sha256(policyText), collector: COLLECTOR,
+  };
+  const envelope = {
+    kind: 'ux-guard-ui-pattern-context-envelope', version: 2, canonicalHash: '',
+    ...SCOPE, attempted: true, interfaceId: 'browser-ui', executionStatus: 'successful',
+    collectionStatus, errors: [], provenance, checkpoints, observations,
+  };
+  envelope.canonicalHash = sha256(envelope);
+  files[ENVELOPE] = text(envelope);
+  const manifest = createUiPatternVisualManifest({
+    source: {
+      candidateCanonicalHash: provenance.candidateCanonicalHash, candidateSha256: `sha256:${provenance.candidateSha256}`,
+      journeyPolicySha256: `sha256:${provenance.journeyPolicySha256}`, contextCollector: COLLECTOR,
+      theme: THEME, producer: 'fixture', journeyReport: { path: reportPath, sha256: digest(reportText), policyDigest: JUDGE },
+    },
+    journeyCoverage: {
+      version: 1, journeys: [{ ...SCOPE, status: collectionStatus, checkpointCount: checkpoints.length, observationCount: observations.length }],
+      atomicCheckpoints: checkpoints.map((cp) => ({
+        ...SCOPE, step: `${cp.step}`, checkpoint: cp.name, imageSha256: `sha256:${cp.screenshot.sha256}`, inventory: cp.atomicControls,
+      })),
+    },
+    patterns: assets.length ? [{ patternId: patternVariantId, status: 'available', reason: null, contextReason: null, assets }] : [],
+  });
+  const path = 'evidence/manifest.json';
+  files[path] = serializeUiPatternArtifact(manifest);
+  const candidate = applyUiPatternVisualManifest(seed, manifest, { path, sha256: digest(files[path]) });
+  files[CANDIDATE] = serializeUiPatternArtifact(candidate);
+  let referenceReview;
+  if (!drift && !unmatched && assets.length) {
+    const review = emptyUiPatternReview(CANDIDATE, candidate.canonicalHash);
+    const family = candidate.patterns.find(({ id }) => id === PRIMARY);
+    const evidence = family.visualEvidence.assets.filter(({ kind }) => kind === 'context');
+    review.decisions[PRIMARY] = { status: 'approved', allowedContexts: family.allowedContexts };
+    const snapshot = Object.fromEntries(evidence.map((asset) => [asset.id, uiPatternObservationSnapshot(asset)]));
+    review.evidenceReviews[PRIMARY] = {
+      snapshot, familyDefault: familyDefaultOnly ? { disposition: 'correct', rationale: null } : null,
+      variantDefaults: {},
+      observationOverrides: familyDefaultOnly ? {} : Object.fromEntries(Object.entries(snapshot).map(([id, expected]) => [id, {
+        expected, disposition, rationale: disposition === 'correct' ? null : 'Outside this reviewed purpose.',
+      }])),
+    };
+    files[REVIEW] = detachedDraft ? text({ kind: 'ux-guard-ui-pattern-evidence-draft', status: 'draft-not-authority' })
+      : serializeUiPatternArtifact(finalizeUiPatternReview(review, candidate));
+    referenceReview = { path: REVIEW, sha256: digest(files[REVIEW]), commit: repo.commitFile(REVIEW, files[REVIEW]) };
+  }
+  files[INTERFACE] = text(createInterfaceEvidenceReport({
+    interfaceId: 'browser-ui', producer: { name: 'native-fixture', version: '1', command: 'test fixture' },
+    repository: { commit: interfaceCommit, dirty: false },
+    useCases: [{
+      useCaseId: SCOPE.useCaseId, mapping: { status: 'candidate', source: AUTOMATION, rationale: 'Fixture.' },
+      delivery: { status: 'delivered', rationale: 'Executed outcome.', evidence: [reportPath] },
+      journeys: [{
+        journeyId: SCOPE.journeyId, variantId: SCOPE.variantId, status: 'successful', metrics: { editedFields: 4 },
+        assertions: [{ assertionId: 'created', status: 'pass', dimension: 'efficiency', summary: 'Created.', evidence: [reportPath] }],
+      }],
+    }],
+  }));
+  const root = tempRepo(files);
+  for (const [imagePath, imageBytes] of images) writeFileSync(join(root, imagePath), imageBytes);
+  const baseArgs = {
+    root, repositoryRoot: repo.root, candidatePath: CANDIDATE, journeyPolicyPath: POLICY, bindings: bindings(),
+    trusted: {
+      commit, candidateHash: digest(files[CANDIDATE]), envelopes: [{ path: ENVELOPE, sha256: digest(files[ENVELOPE]) }],
+      browserReport: { path: INTERFACE, sha256: digest(files[INTERFACE]) },
+    },
+  };
+  if (coverageOnly) baseArgs.bindings.controls[0].referencePatternId = null;
+  baseArgs.bindingsHash = patternConsistencyDigest(baseArgs.bindings);
+  return {
+    report, args: baseArgs, referenceReview,
+    produce(reference = false) {
+      return produceNativeControlConsistencyEvidence({
+        ...baseArgs, trusted: {
+          ...baseArgs.trusted,
+          ...(reference ? { referenceReview } : {}),
+        },
+      });
+    },
+  };
+}
+
+function reviewedPolicy(reference) {
+  return {
+    kind: PATTERN_CONSISTENCY_POLICY_KIND, version: 1, approval: { status: 'reviewed', reviewId: 'fixture-pattern-review' },
+    referenceEvidenceHash: reference.evidenceHash, journeyPolicyDigest: JUDGE,
+    styleProfileDigest: reference.evidence.styleProfileDigest, scope: SCOPE, inventory: 'complete', regression: 'adopted',
+    references: [{
+      id: 'primary-create', familyId: PRIMARY, purpose: 'create-record', role: 'button', state: 'enabled',
+      style: { variant: 'filled', color: 'blue' }, proofObservationId: 'observation-1',
+    }],
+    controls: [{ controlId: 'create-record', state: 'enabled', referenceId: 'primary-create' }],
+  };
+}
+
+function normalizedInput(reference, current) {
+  const policy = reviewedPolicy(reference);
+  return { policy, policyHash: patternConsistencyDigest(policy), referenceEvidence: reference.evidence,
+    evidence: current.evidence, evidenceHash: current.evidenceHash };
+}
+
+test('native saved proof and repeated changed captures reach the adopted ratchet and reviewed metric', () => {
+  const repo = repository();
+  const baseline = nativeStage(repo, repo.base);
+  const reference = baseline.produce(true);
+  assert.ok(reference.evidence.observations[0].referenceReviewHash);
+  const candidate = nativeStage(repo, repo.head, { drift: true, sightings: 2 });
+  const current = candidate.produce();
+  const input = normalizedInput(reference, current);
+  const assessment = assessPatternConsistency(input);
+  assert.equal(assessment.counts['style-drift'], 1);
+  assert.equal(assessment.rows[0].familyId, PRIMARY);
+  assert.equal(assessment.rows[0].sightings.length, 2);
+  assert.equal(assessment.rows[0].sightings[0].style.variant, 'light');
+
+  const result = createAuthoritativeRatchetDecision({
+    bundle: {
+      authority: 'trusted-base-advisory', rollout: 'advisory', audit: {},
+      baseCommit: repo.base, candidateCommit: repo.head, journeys: candidate.report,
+      verdict: {
+        run: candidate.report.run, readiness: { trustedExecution: true },
+        journeys: [{ ...SCOPE, executionStatus: 'successful' }],
+        targetAttainment: { status: 'met' }, regression: { status: 'unchanged' },
+      },
+    },
+    producer: { evidence: 'trusted-base-owned', aggregation: 'trusted-base-owned',
+      candidateProductCodeExecuted: true, candidateHarnessExecuted: false },
+    patternConsistency: [{
+      policy: input.policy, policyHash: input.policyHash, referenceEvidence: reference.evidence,
+      floorEvidence: reference.evidence, floorEvidenceHash: reference.evidenceHash,
+      candidateEvidence: current.evidence, candidateEvidenceHash: current.evidenceHash,
+    }],
+  });
+  assert.equal(result.recommendedExit, 1);
+  assert.equal(result.categories.codeRegression[0].type, 'pattern-style-regression');
+
+  const originalTargets = ownerTargets(policy, { metrics: [
+    { metric: 'editedFields', journeyRef: 'journey.create-record.standard', operator: 'at-most', value: 3 },
+  ] });
+  const historical = interfaceEvidenceEvaluations(current.browserReport, { targets: originalTargets });
+  assert.equal(historical[0].score.value, 75);
+  const targets = ownerTargets(policy, { metrics: [
+    { metric: PATTERN_STYLE_DRIFT_METRIC, journeyRef: 'journey.create-record.browser-ui.standard', operator: 'at-most', value: 0 },
+  ] });
+  targets.sourceArtifacts.push({ id: 'pattern-consistency-policy', path: 'fixture/policy.json', sha256: input.policyHash.slice(7) });
+  targets.canonicalHash = ownerTargetsHash(targets);
+  const evaluated = evaluatePatternConsistencyScore(input, { report: current.browserReport, targets, targetsHash: targets.canonicalHash });
+  assert.equal(evaluated.score.value, 0);
+  assert.equal(evaluated.assessment.metric.value, 1);
+  assert.deepEqual(interfaceEvidenceEvaluations(current.browserReport, { targets: originalTargets }), historical);
+});
+
+test('native adapter rejects unbound commit scope profile authority and edited source', () => {
+  const repo = repository();
+  const stage = nativeStage(repo, repo.base);
+  const args = stage.args;
+  assert.throws(() => produceNativeControlConsistencyEvidence({
+    ...args, trusted: { ...args.trusted, commit: repo.head },
+  }), /reviewed checkout/);
+  assert.throws(() => produceNativeControlConsistencyEvidence({
+    ...args, trusted: { ...args.trusted, envelopes: [{ path: ENVELOPE, sha256: digest('fake receipt') }] },
+  }), /independently pinned/);
+  assert.throws(() => produceNativeControlConsistencyEvidence({
+    ...args, trusted: { ...args.trusted, candidateHash: digest('wrong candidate') },
+  }), /attached pattern candidate does not match trusted bytes/);
+  const badScope = { ...args.bindings, scope: { ...SCOPE, variantId: 'another' } };
+  assert.throws(() => produceNativeControlConsistencyEvidence({
+    ...args, bindings: badScope, bindingsHash: patternConsistencyDigest(badScope),
+  }), /reviewed checkout/);
+  const badViewport = { ...args.bindings, viewport: { ...VIEWPORT, width: 8 } };
+  assert.throws(() => produceNativeControlConsistencyEvidence({
+    ...args, bindings: badViewport, bindingsHash: patternConsistencyDigest(badViewport),
+  }), /reviewed viewport/);
+  assert.throws(() => nativeStage(repo, repo.base, { interfaceCommit: repo.head }).produce(), /clean successful scoped checkout/);
+  const changed = repo.commitFile(AUTOMATION, `${SOURCE}// Changed producer.\n`);
+  assert.throws(() => nativeStage(repo, changed).produce(), /automation source is missing or changed/);
+  writeFileSync(join(args.root, 'evidence/capture-1.html'), '<button>Unrelated control</button>');
+  assert.throws(() => stage.produce(), /unverified checkpoint/);
+});
+
+test('native adapter preserves unmatched and ambiguous sightings without fabricating a bound control', () => {
+  const repo = repository();
+  const reference = nativeStage(repo, repo.base).produce(true);
+  const checks = [
+    [{ unmatched: true, sightings: 2 }, 'unmatched', 'no-reviewed-control-binding', 2],
+    [{ duplicate: true }, 'insufficient', 'ambiguous-stable-selector', 1],
+  ];
+  for (const [options, disposition, reason, total] of checks) {
+    const current = nativeStage(repo, repo.head, options).produce();
+    const assessed = assessPatternConsistency(normalizedInput(reference, current));
+    assert.equal(assessed.metric.value, null);
+    assert.equal(assessed.counts.unobserved, 1);
+    assert.equal(assessed.coverage.rated, 0);
+    assert.equal(assessed.unboundSightings.length, total);
+    for (const row of assessed.unboundSightings) {
+      assert.deepEqual([row.disposition, row.reason], [disposition, reason]);
+      assert.equal(row.nextAction, disposition === 'unmatched' ? 'review-alignment-or-new-purpose' : undefined);
+    }
+  }
+  const missing = nativeStage(repo, repo.head, { missing: true }).produce();
+  const absent = assessPatternConsistency(normalizedInput(reference, missing));
+  assert.equal(absent.counts.unobserved, 1);
+  assert.equal(absent.metric.value, null);
+  const noColor = nativeStage(repo, repo.head, { absentColor: true }).produce();
+  const style = assessPatternConsistency(normalizedInput(reference, noColor));
+  assert.equal(style.counts.insufficient, 1);
+  assert.equal(style.metric.value, null);
+  const alignmentReference = nativeStage(repo, repo.base, { coverageOnly: true }).produce(true);
+  const alignmentCurrent = nativeStage(repo, repo.head, { coverageOnly: true }).produce();
+  const alignment = normalizedInput(alignmentReference, alignmentCurrent);
+  alignment.policy.references = [];
+  alignment.policy.controls[0].referenceId = null;
+  alignment.policyHash = patternConsistencyDigest(alignment.policy);
+  const assessed = assessPatternConsistency(alignment);
+  assert.equal(assessed.counts.unmatched, 1);
+  assert.equal(assessed.rows[0].nextAction, 'review-alignment-or-new-purpose');
+  assert.equal(assessed.metric.value, null);
+});
+
+test('observed style and advisory or excluded native review cannot establish a reference', () => {
+  const repo = repository();
+  const current = nativeStage(repo, repo.head, { drift: true }).produce();
+  const stage = nativeStage(repo, repo.base);
+  const observedOnly = stage.produce();
+  assert.throws(() => assessPatternConsistency(normalizedInput(observedOnly, current)), /no matching accepted proof/);
+  const { args, referenceReview } = stage;
+  assert.throws(() => produceNativeControlConsistencyEvidence({
+    ...args, trusted: { ...args.trusted, referenceReview: { ...referenceReview, commit: repo.base } },
+  }), /independently trusted review commit/);
+  const wrongFamily = normalizedInput(stage.produce(true), current);
+  wrongFamily.policy.references[0].familyId = QUIET;
+  wrongFamily.policyHash = patternConsistencyDigest(wrongFamily.policy);
+  assert.throws(() => assessPatternConsistency(wrongFamily), /no matching accepted proof/);
+  const model = nativeStage(repo, repo.base, { detachedDraft: true });
+  assert.throws(() => model.produce(true), /unsupported contract/);
+  const defaultOnly = nativeStage(repo, repo.base, { familyDefaultOnly: true }).produce(true);
+  assert.equal(defaultOnly.evidence.observations[0].reason, 'no-exact-owner-reference-acceptance');
+  assert.throws(() => assessPatternConsistency(normalizedInput(defaultOnly, current)), /no matching accepted proof/);
+  const excluded = nativeStage(repo, repo.base, { disposition: 'misclassified', absentColor: true }).produce(true);
+  assert.equal(excluded.evidence.observations[0].disposition, 'excluded');
+  assert.throws(() => assessPatternConsistency(normalizedInput(excluded, current)), /no matching accepted proof/);
+});
