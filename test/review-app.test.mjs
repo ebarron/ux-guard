@@ -437,6 +437,7 @@ async function loadApp(
     existingServer = null,
     storage = new Map(),
     waitForInitialRender = true,
+    performance = undefined,
   } = {},
 ) {
   const reviewContext = (await import('./review-helpers.mjs')).context(root);
@@ -458,6 +459,7 @@ async function loadApp(
       : '';
   };
   const window = {
+    performance,
     location: {
       hash: initialHash,
       pathname: '/',
@@ -629,8 +631,13 @@ test('review startup shows static loading feedback and can retry a failed state 
   let releaseFirstAttempt;
   const firstAttempt = new Promise((resolve) => { releaseFirstAttempt = resolve; });
   let stateRequests = 0;
+  const measurements = [];
   const { document } = await loadApp(t, {
     waitForInitialRender: false,
+    performance: {
+      now: () => 123,
+      measure: (name, { start }) => measurements.push({ name, start }),
+    },
     wrapFetch: (request) => async (path, init) => {
       if (path === '/api/state' && ++stateRequests === 1) {
         await firstAttempt;
@@ -653,6 +660,7 @@ test('review startup shows static loading feedback and can retry a failed state 
   assert.equal(main.hidden, true);
   assert.match(document.getElementById('review-load-error').textContent, /Transient failure/);
   assert.equal(retry.hidden, false);
+  assert.deepEqual(measurements, []);
 
   retry.click();
   retry.click();
@@ -663,6 +671,7 @@ test('review startup shows static loading feedback and can retry a failed state 
   assert.equal(document.getElementById('review-startup').hidden, true);
   assert.equal(document.getElementById('review-navigation').hidden, false);
   assert.equal(main.getAttribute('aria-busy'), null);
+  assert.deepEqual(measurements, [{ name: 'ux-guard:review-usable', start: 0 }]);
 });
 
 test('private Review links recover a blocked Audit route and keep credentials out of navigation', async (t) => {

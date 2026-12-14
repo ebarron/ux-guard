@@ -35,6 +35,29 @@ Other prompts the bundled skill understands:
 > Help me resolve the remaining unmapped workflows and exclusions. Do not
 > approve or activate anything.
 
+## Measure local Review load time
+
+- The Review terminal prints **Startup timing** once per launch, with the
+  setup time before the app is ready to open.
+- In the browser's Performance panel, look for `ux-guard:review-usable`,
+  `ux-guard:evidence-ready`, and `ux-guard:audit-ready` under user timings.
+  Review usable runs from navigation until the rendered Review controls can
+  be used. Evidence ready runs from navigation for a direct Evidence link,
+  or from opening the tab, until its verified workspace and controls have
+  rendered. It does not wait for on-demand screenshots. Audit ready measures
+  loading and rendering a saved Audit in the selected tab.
+- In the browser's Network panel, inspect the `Server-Timing` response
+  header on the authenticated state, draft, or audit request. It separates
+  review refresh and evaluation, pattern state, evidence reconstruction and
+  replacement checks, audit evaluation and report generation, and JSON
+  encoding as applicable. `total` ends before response transfer and browser
+  rendering, so it is not the time the user waited.
+
+These are elapsed times and fixed phase labels only. They are kept in the
+local terminal and browser; Review doesn't record or transmit a telemetry
+history. Compare like-for-like loads: the same inputs and initial tab, a
+fresh tab for each navigation, and no competing Review requests.
+
 ## Author a use case
 
 Ask Claude or Cursor, with the bundled `ux-guard` Agent Skill:

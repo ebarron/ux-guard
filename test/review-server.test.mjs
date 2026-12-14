@@ -105,6 +105,15 @@ function api(server, path, body) {
   });
 }
 
+function assertTiming(response, expected) {
+  const entries = response.headers['server-timing'].split(', ');
+  assert.deepEqual(entries.map(entry => {
+    const match = /^([a-z-]+);dur=(\d+\.\d\d)$/.exec(entry);
+    assert.ok(match, 'timing contains only a phase name and milliseconds');
+    return match[1];
+  }), [...expected, 'total']);
+}
+
 async function started() {
   const ctx = prepared(reviewRepo());
   const server = await startReviewServer(ctx);
@@ -313,6 +322,7 @@ test('one Review session serves exact archived catalog proof and isolated eviden
   const catalog = ctx.uiPatterns;
   const plan = {
     bindingHash: sha256('fixture'), rows: [{ id: 'a' }, { id: 'b' }], unresolved: [],
+    replacementProposal: { metadata: { proposalHash: sha256('proposal') } },
     binding: { candidate: { path: catalog.paths.candidate, sha256: catalog.candidateSha256 },
       savedReview: { path: catalog.paths.review, sha256: catalog.reviewSha256, revision: catalog.review.revision },
       prior: { root: archive }, current: { root: ctx.root } },
@@ -323,7 +333,8 @@ test('one Review session serves exact archived catalog proof and isolated eviden
   };
   let stale = false;
   const stage = { root: ctx.root, path: 'stage/evidence-dispositions.draft.json', plan,
-    reload: () => stale ? { ...plan, bindingHash: sha256('new binding') } : plan };
+    reload: () => stale ? { ...plan, bindingHash: sha256('new binding'),
+      replacementProposal: { metadata: { proposalHash: sha256('new proposal') } } } : plan };
   for (const invalid of [{ ...stage, root: dirname(ctx.root) }, { ...stage, path: '../evidence-dispositions.draft.json' },
     { ...stage, path: 'archive/evidence-dispositions.draft.json' }, { ...stage, path: catalog.paths.review },
     { ...stage, plan: { ...plan, binding: { ...plan.binding, savedReview: { ...plan.binding.savedReview, sha256: sha256('other') } } } }]) {
@@ -343,15 +354,21 @@ test('one Review session serves exact archived catalog proof and isolated eviden
   const progress = `${draft}/progress`;
   const send = (path, body, extra) => call(server, { path, method: 'POST', headers: { ...headers, ...extra }, body: JSON.stringify(body) });
   assert.equal((await call(server, { path: '/' })).headers['content-security-policy'].includes("frame-ancestors 'none'"), true);
-  const state = (await api(server, '/api/state')).json;
+  const stateResponse = await api(server, '/api/state');
+  assertTiming(stateResponse, ['review-refresh', 'rerun-handoff', 'review-evaluation', 'pattern-state', 'json']);
+  const state = stateResponse.json;
   assert.equal(state.evidenceDraft, true);
   assert.equal(state.rerunHandoff.context.savedReview.revision, ctx.review.revision);
   const audited = await api(server, '/api/audit');
   assert.equal(audited.status, 200);
+  assertTiming(audited, ['review-refresh', 'audit-authority', 'audit-evaluation', 'audit-report', 'rerun-marker', 'json']);
   assert.deepEqual((await api(server, `/api/pattern-visual-content/${digest}`)).bytes, bytes);
-  assert.equal((await call(server, { path: draft })).status, 401);
+  const unauthorized = await call(server, { path: draft });
+  assert.equal(unauthorized.status, 401);
+  assert.equal(unauthorized.headers['server-timing'], undefined);
   assert.equal((await call(server, { path: `${draft}?token=${server.token}` })).status, 401);
   const read = await api(server, draft);
+  assertTiming(read, ['stage-rebuild', 'draft-progress', 'json']);
   assert.equal(read.json.bindingHash, plan.bindingHash);
   assert.equal(read.json.checkpoint, null);
   const other = await startReviewServer(ctx, { stagedEvidence: { ...stage, path: 'other/evidence-dispositions.draft.json' } });
@@ -368,6 +385,7 @@ test('one Review session serves exact archived catalog proof and isolated eviden
   assert.deepEqual(checkpoint.decisions, body.decisions);
   assert.equal((await api(other, draft)).json.checkpoint, null);
   stale = true;
+  assert.equal((await api(server, draft)).status, 409);
   const complete = { ...body, baseVersion: checkpoint.version, decisions: [...body.decisions, { id: 'b', disposition: 'correct', rationale: '' }] };
   assert.equal((await send(draft, complete)).status, 409);
   stale = false;

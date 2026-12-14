@@ -17,6 +17,7 @@ import {
   parseUiPatternReview,
   parseUiPatternVisualManifest,
   prepareUiPatternReviewDraft,
+  reconcileUiPatternEvidenceBatch,
   serializeUiPatternArtifact,
   uiPatternCompliance,
   uiPatternEvidenceReconciliation,
@@ -254,6 +255,21 @@ function booleanEvidenceFixture({ suffix = '' } = {}) {
       .visualEvidence.assets.filter(({ kind }) => kind === 'context'),
   };
 }
+
+test('batch reconciliation preserves individual results and revalidates each call', () => {
+  const { candidate, pattern } = booleanEvidenceFixture();
+  const review = emptyUiPatternReview(DEFAULT_UI_PATTERN_PATHS.candidate, candidate.canonicalHash);
+  const patternIds = candidate.patterns.filter(({ matcher }) => matcher.kind === 'semantic-pattern').map(({ id }) => id);
+  assert.ok(patternIds.includes(pattern.id));
+  const results = [...reconcileUiPatternEvidenceBatch(candidate, review, patternIds)];
+  assert.deepEqual(results, patternIds.map(id => [id, uiPatternEvidenceReconciliation(candidate, review, id)]));
+  assert.throws(() => reconcileUiPatternEvidenceBatch(candidate, review, ['unbound']), /unknown semantic pattern/);
+  review.revision += 1;
+  assert.throws(() => reconcileUiPatternEvidenceBatch(candidate, review, patternIds), /canonicalHash does not match content/);
+  review.revision -= 1;
+  candidate.source.changedAfterCheck = true;
+  assert.throws(() => reconcileUiPatternEvidenceBatch(candidate, review, patternIds), /canonicalHash does not match content/);
+});
 
 test('UI-pattern discovery groups matchers with stable IDs and exact locations', () => {
   const first = createUiPatternCandidate({
