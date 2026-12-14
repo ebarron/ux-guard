@@ -99,6 +99,7 @@ const LIBRARY_FILES = [
   'review-server.mjs',
   'review-session.mjs',
   'review-store.mjs',
+  'review-timing.mjs',
   'review-verification.mjs',
   'review-watch.mjs',
   'review.mjs',
@@ -302,7 +303,7 @@ function verifyRepositoryBoundary() {
     const source = readFileSync(join(ROOT, 'test', name), 'utf8');
     return count + [...source.matchAll(/^test\(/gm)].length;
   }, 0);
-  assert.equal(testCount, 393);
+  assert.equal(testCount, 395);
 }
 
 function verifyPackedBoundary() {
