@@ -1,6 +1,6 @@
 # Test suite catalog
 
-ux-guard has exactly 393 named generic tests. This catalog was built from the test
+ux-guard has exactly 395 named generic tests. This catalog was built from the test
 names discovered by Node's test runner, not from a feature checklist. Run
 `npm test` to execute them and `npm run check:test-catalog` to verify that this
 page still matches the test files and names.
@@ -425,7 +425,7 @@ application.
 - `local ID proof rejects duplicate, dangling, multiple and changed accessibility targets` — Proves ambiguous descriptions, broken references, changed meaning and unrelated references remain unmatched.
 - `local ID proof does not match bare IDs, changed structure or attributes, and unqualified paint` — Proves neither unstable visual context nor a different element can reuse an existing disposition.
 
-## `test/ui-pattern-reaudit-carry.test.mjs` (18 tests)
+## `test/ui-pattern-reaudit-carry.test.mjs` (19 tests)
 
 - `pinned supplemental notification proof discharges only its exact historical approval obligation` — Verifies a separate paint capture clears one historical obligation without granting membership or altering the legacy gate.
 - `supplemental approval proof rejects changed meaning, mixed pins, tampering and repeat claims` — Verifies the independently bound proof fails for changed state, scope, association, incompatible artifacts, or reuse.
@@ -436,6 +436,7 @@ application.
 - `replacement proposals reject stale pins and altered, ambiguous, or out-of-scope evidence` — Requires the exact archived authority and current scope, validated report and envelopes, and unique archived and current observations.
 - `only an explicitly recorded and independently pinned replacement clears its historical obligation` — Requires a same-origin affirmative receipt and trusted pin, and leaves separate family coverage and original history intact.
 - `prospective replacement authority fails closed on newer drafts, edits and cross-scope pins` — Binds authority to the latest exact native stage and ordinary draft or receipt.
+- `native draft reads reverify prospective proof without a separate inspection` — Returns the exact verified proposal and latest replacement basis once and rejects a different stage without writing progress.
 - `scrolling tab replacements need a fully painted selected tab and every uniquely identified control` — Rejects missing or clipped tab controls and missing panel relationships.
 - `a same-profile table replacement covers one undecided current row without voting or covering its history` — Requires expanded detail at the exact profile, preserves the original, and rejects subsequently decided rows.
 - `native handoff persists only exact unchanged choices and preserves provenance on reopen and later Save` — Carries an exact scoped decision, leaves changed state pending, and preserves newer successor work.
@@ -460,8 +461,9 @@ application.
 - `staging separates the exact help sighting without inheriting source counts or saved review` — Keeps the candidate ID stable across manifests, verifies original IDs and provenance, and preserves earlier evidence decisions without transferring them.
 - `bound Select picker is excluded from utility membership, proof and compliance without transferring saved intent` — Requires the exact archived DOM, paint and source occurrence, preserves historical disposition through utility scope qualification, and does not add approval proof to Select.
 
-## `test/ui-patterns.test.mjs` (39 tests)
+## `test/ui-patterns.test.mjs` (40 tests)
 
+- `batch reconciliation preserves individual results and revalidates each call` — Proves batched family results match individual reconciliation and reject unknown families and changed canonical inputs.
 - `UI-pattern discovery groups matchers with stable IDs and exact locations` — Proves finite discovery groups meaningful matchers deterministically while retaining exact source locations and inherited baseline provenance.
 - `catalog compliance distinguishes approved, prohibited, tolerated growth, and candidates` — Proves catalog intent yields compliant, violation, known-debt, and pending states without treating candidates as compliant.
 - `pattern review save is isolated from use-case review and reloads decisions` — Proves authoritative pattern intent and its inactive preview persist independently without rewriting the use-case review.

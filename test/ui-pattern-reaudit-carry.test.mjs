@@ -713,7 +713,7 @@ test('native draft reads reverify prospective proof without a separate inspectio
   async function getDraft() {
     let status, payload;
     await handle({ method: 'GET' }, { writeHead: value => { status = value; }, end: result => { payload = JSON.parse(result); } },
-      new URL('http://127.0.0.1/api/draft'), 'draft');
+      new URL('http://review.invalid/api/draft'), 'draft');
     return { status, payload };
   }
   const read = await getDraft();
