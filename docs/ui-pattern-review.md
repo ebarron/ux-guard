@@ -957,6 +957,41 @@ reports current credit as `supplementalCoverage` and historical credit as
 observations, retirement witnesses, review decisions, style or score inputs.
 Omit the pin to run the original standalone check.
 
+#### Inspect a separately captured replacement
+
+Use the existing staged Evidence review with
+`--ui-pattern-replacement-proposal <repo-relative-json>` (`--format json`
+for a read-only export through `patterns evidence-review`). The panel shows
+the archived and current examples side by side, with verified crops and full
+context links. It has no decision controls and does not change the working
+draft. A proposal is not historical continuity, coverage credit, retirement,
+or approval.
+
+Use the same version-1 pack coordinates as above, bound to the exact native
+stage: add `kind: "ux-guard-evidence-replacement-proposal"` and the
+`bindingHash` from the staged Evidence JSON. `primary.reviewHash` is the
+native stage's migrated review hash **before** applying new draft choices.
+Use explicit absolute pack roots from the trusted runner. Supply
+`groups: [{ patternId, archivedObservationIds, currentObservationIds }]`
+on each supplemental pack in place of `links`, `coverage`, or `tabLineage`.
+Each historical ID must be an exact accepted observation still missing in
+that pattern. Each current ID must independently qualify under the same
+reviewed criterion, role, checkpoint, state, implementation variant and
+render scope. The sets of observation scopes must match without ambiguity.
+The history and its retirement witnesses stay bound; archive and current
+journey policy digests are shown separately, not required to be equivalent.
+Leave unrelated or unproven scopes out of the groups.
+
+In the packaged runner, `planUiPatternEvidenceDraft(...).inspectReplacements(pin)`
+returns the verified `metadata` and a pinned `image(id, side)` reader without
+starting Review. No proposal file or JSON output is accepted as a receipt
+or approval input. An eventual actionable decision needs explicit policy
+support for a cross-pack replacement group, including exactly which archived
+obligations an owner may supersede prospectively and which current evidence
+becomes eligible in their place. Today, native owner replacement applies
+only to verified pairs in the same planned primary pack. Do not collect a
+Yes/No on a proposal that the current gate cannot act on.
+
 #### Optional model first pass
 
 Use the same `patterns evidence-review` arguments with `--format json`

@@ -14,12 +14,13 @@ import { createRunEnvelope, policyDigest, resolveRunIdentity, sha256 } from '../
 import { attr, capturedPaintIdentity, documentElements } from '../lib/ui-pattern-captured-dom.mjs';
 import { semanticPatternId } from '../lib/semantic-ui-patterns.mjs';
 import {
-  DEFAULT_UI_PATTERN_PATHS as paths, uiPatternRefreshApprovalReconciliations, verifyUiPatternRefreshApprovals,
+  DEFAULT_UI_PATTERN_PATHS as paths, loadUiPatternReviewContext, uiPatternRefreshApprovalReconciliations, verifyUiPatternRefreshApprovals,
 } from '../lib/ui-pattern-store.mjs';
 import {
   assessUiPatternEvidenceDraft, loadUiPatternEvidenceDispositions, planUiPatternEvidenceDraft, writeUiPatternEvidenceReceipt,
 } from '../lib/ui-pattern-evidence-draft.mjs';
 import { handoffEvidenceProgress, readEvidenceProgress, storeEvidenceProgress } from '../lib/ui-pattern-evidence-progress.mjs';
+import { evidenceDraftHandler } from '../lib/ui-pattern-evidence-draft-server.mjs';
 import {
   applyUiPatternVisualManifest, createUiPatternCandidate, createUiPatternVisualManifest,
   emptyUiPatternReview, migrateUiPatternReview, prepareUiPatternReviewDraft, serializeUiPatternArtifact,
@@ -301,6 +302,13 @@ function fixture(options = {}) {
     ...(tabs ? { tabPatternModelVersion: 1, resolveDomSnapshot: ref => pack.files[ref.path] } : {}) });
   const archived = buildPack(oldPolicy, seed, 'old-observation', true);
   const earlier = attach(archived);
+  if (options.changedCriterion) {
+    earlier.patterns.find(({ id }) => id === sectionFamily).purpose = 'An older purpose for this pattern.';
+    const { visualManifest, contextCoverage, ...authority } = earlier;
+    const withoutMedia = ({ visualEvidence, ...pattern }) => pattern;
+    earlier.canonicalHash = digest({ ...authority, canonicalHash: '', patterns: earlier.patterns.map(withoutMedia),
+      implementationVariants: earlier.implementationVariants.map(withoutMedia) });
+  }
   const original = emptyUiPatternReview(paths.candidate, earlier.canonicalHash);
   const choices = [
     ...(tabs ? [[sectionFamily, 'reviewed-tab']] : options.toast === 'only' ? [] : [[family, 'old-observation']]),
@@ -471,6 +479,91 @@ test('current family evidence cannot cast or borrow an individual membership cho
   const context = fixture({ tabs: true, supplement: true });
   context.supplementalProof.supplements[0].manifest.sha256 = digest('incorrect manifest');
   assert.throws(() => verifyUiPatternRefreshApprovals(context), /manifest .* does not match/);
+});
+
+function replacementFixture(options = {}) {
+  const { supplementalProof: pin, ...context } = fixture({ tabs: true, supplement: true, ...options });
+  const previous = loadUiPatternReviewContext(pin.archive.root, paths, { requireSaved: true });
+  const discovery = JSON.parse(readFileSync(join(context.evidenceRoot, pin.discoveryPath), 'utf8'));
+  const next = { ...context, root: context.evidenceRoot, evidenceRoot: undefined,
+    discovery: { canonicalHash: discovery.canonicalHash, sha256: sha256(readFileSync(join(context.evidenceRoot, pin.discoveryPath), 'utf8')) } };
+  const plan = planUiPatternEvidenceDraft(previous, next, pin.archive.root);
+  const { tabLineage, ...pack } = pin.supplements[0];
+  const input = { ...pin, kind: 'ux-guard-evidence-replacement-proposal', bindingHash: plan.bindingHash,
+    supplements: [{ ...pack, groups: [{ patternId: sectionFamily,
+      archivedObservationIds: ['reviewed-tab'], currentObservationIds: ['reviewed-tab'] }] }] };
+  return { next, plan, input };
+}
+
+test('replacement proposals verify separate captures without taking approval or lineage credit', async () => {
+  // Changed action scope and automation preclude continuity but not inspection.
+  const { next, plan, input } = replacementFixture({ scope: true, actionCode: true });
+  const before = [...uiPatternRefreshApprovalReconciliations(next)];
+  const archived = readFileSync(join(input.archive.root, paths.review));
+  const proposal = plan.inspectReplacements(input);
+  assert.deepEqual(plan.inspectReplacements(input).metadata, proposal.metadata);
+  const { groups: [group], proposalHash } = proposal.metadata;
+  assert.equal(group.continuity, 'not-proven');
+  assert.notEqual(group.archived[0].scopeSha256, group.current[0].scopeSha256);
+  assert.equal(proposal.metadata.ownerResponse, 'unavailable-until-native-replacement-authority');
+  assert.equal(proposal.metadata.gateEffect, 'none');
+  assert.deepEqual([...uiPatternRefreshApprovalReconciliations(next)], before);
+  assert.throws(() => verifyUiPatternRefreshApprovals({ ...next, supplementalProof: input }), /inspection proposals are not approval inputs/);
+  assert.deepEqual(readFileSync(join(input.archive.root, paths.review)), archived);
+  assert.equal(readEvidenceProgress(next.root, 'draft.json', plan), null);
+  const opened = { ...plan, replacementProposal: proposal };
+  let latest = opened;
+  const handle = evidenceDraftHandler({ root: next.root, path: 'draft.json', plan: opened, reload: () => latest });
+  async function get(route, params) {
+    let status, payload;
+    await handle({ method: 'GET' }, { writeHead: s => { status = s; }, end: result => { payload = result; } },
+      new URL(`http://127.0.0.1/?${new URLSearchParams(params)}`), route);
+    return { status, payload };
+  }
+  const draft = await get('draft');
+  assert.equal(draft.status, 200);
+  assert.equal(JSON.parse(draft.payload).replacementProposal.proposalHash, proposalHash);
+  for (const side of ['archived', 'current']) {
+    const image = await get('image', { id: 'reviewed-tab', side, proposal: proposalHash });
+    assert.equal(image.status, 200);
+    assert.equal(`sha256:${createHash('sha256').update(image.payload).digest('hex')}`, group[side][0].screenshot.sha256);
+  }
+  assert.equal((await get('image', { id: 'reviewed-tab', side: 'current', proposal: 'other' })).status, 409);
+  latest = plan;
+  assert.equal((await get('draft')).status, 409);
+  assert.equal(readEvidenceProgress(next.root, 'draft.json', plan), null);
+});
+
+test('replacement proposals reject stale pins and altered, ambiguous, or out-of-scope evidence', () => {
+  const { plan, input } = replacementFixture();
+  function verify(edit, expected) {
+    const pin = structuredClone(input);
+    edit(pin, pin.supplements[0].groups[0]);
+    assert.throws(() => plan.inspectReplacements(pin), expected);
+  }
+  verify(pin => { pin.bindingHash = 'other stage'; }, /exact native evidence stage/);
+  verify(pin => { pin.archive.candidateSha256 = '0'.repeat(64); }, /exact native evidence stage/);
+  verify(pin => { pin.primary.reviewHash = digest('new review'); }, /exact primary candidate and review/);
+  verify((_, group) => { group.archivedObservationIds.push('reviewed-tab'); }, /proposed more than once/);
+  verify((_, group) => { group.currentObservationIds = ['missing']; }, /no qualified supplemental element/);
+  verify(pin => { pin.supplements[0].envelopes = []; }, /missing successful journey envelopes/);
+  const staleFile = join(input.archive.root, paths.review);
+  writeFileSync(staleFile, Buffer.concat([readFileSync(staleFile), Buffer.from('\n')]));
+  assert.throws(() => plan.inspectReplacements(input), /archive candidate or saved review pin/);
+  for (const [options, expected] of [
+    [{ render: true }, /same discovery, policy, commit and render profile/],
+    [{ route: true }, /groups differ in observation scope/],
+    [{ changedCriterion: true }, /incompatible reviewed criterion/],
+  ]) {
+    const scenario = replacementFixture(options);
+    assert.throws(() => scenario.plan.inspectReplacements(scenario.input), expected);
+  }
+  const intact = replacementFixture();
+  const detached = intact.plan.inspectReplacements(intact.input);
+  const [sample] = detached.metadata.groups[0].current;
+  writeFileSync(join(intact.input.supplements[0].root, sample.screenshot.path), png(bytes => { bytes[3] = 9; }));
+  assert.throws(() => intact.plan.inspectReplacements(intact.input), /unverified checkpoint/);
+  assert.throws(() => detached.image(sample.id, 'current'), /candidate SHA-256/);
 });
 
 test('native handoff persists only exact unchanged choices and preserves provenance on reopen and later Save', () => {
