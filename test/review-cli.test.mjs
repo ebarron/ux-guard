@@ -19,7 +19,7 @@ import { reviewRerunMarkerPath } from '../lib/review-rerun.mjs';
 import { DEFAULT_REVIEW_PATHS, evaluateReview, saveReview, stageAuthoredDefinition } from '../lib/review-store.mjs';
 import { policyDigest, sha256 } from '../lib/run-contract.mjs';
 import {
-  createUiPatternCandidate, createUiPatternVisualManifest, emptyUiPatternReview,
+  createUiPatternCandidate, createUiPatternCatalog, createUiPatternVisualManifest, emptyUiPatternReview,
   parseUiPatternCandidate, parseUiPatternReview,
   prepareUiPatternReviewDraft, serializeUiPatternArtifact,
 } from '../lib/ui-patterns.mjs';
@@ -845,6 +845,147 @@ test('staged rerun verifies distinct historical and current pattern policies wit
   const completed = await review('rerun-complete', ...flags);
   assert.equal(completed.code, 0, completed.err);
   assert.equal(JSON.parse(completed.out).marker.status, 'completed-with-gaps');
+});
+
+test('combined Review verifies the archived pattern catalog apart from the staged draft and the current Audit report', async (t) => {
+  const project = config({ journeys: { policy: 'ux/policy.json', report: 'out/audit.json' } });
+  project.patterns.semantic = { profile: 'design-system-v1' };
+  project.patterns.components.names.push('ActionIcon', 'Text');
+  const old = observationPolicy();
+  const current = observationPolicy(['standard'], { rules: [] });
+  const policyPath = project.journeys.policy;
+  const reportPath = 'out/staged-evidence.json';
+  const manifestPath = 'ux-guard/evidence/ui-patterns/manifest.json';
+  const archive = 'ux-guard/archive';
+  const { root } = prepared(reviewRepo({
+    withConfig: false, git: true, extra: {
+      '.uxguard.json': project, [policyPath]: current,
+      'ux/patterns-baseline.json': { version: 1, controlValues: {},
+        debt: Object.fromEntries(['inline-style', 'hard-coded-color', 'px-literal',
+          'raw-button', 'icon-library'].map(key => [key, {}])) },
+    },
+  }));
+  const ctx = context(root);
+  saveReview(ctx, freshReview(ctx));
+  const read = path => readFileSync(join(root, path), 'utf8');
+  const put = (path, text) => {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), text);
+  };
+  const text = value => `${JSON.stringify(value, null, 2)}\n`;
+  const ref = content => `sha256:${sha256(content)}`;
+  const makeReport = (policy, profile) => text(createJourneyReport([measurement()], {
+    catalog: ['create-record'], policy,
+    run: runFor(policy, ['successful'], { browser: { name: 'chromium', profile } }),
+  }));
+  const oldPolicy = text(old);
+  const currentPolicy = read(policyPath);
+  const oldReport = makeReport(old, 'Historical');
+  const currentReport = makeReport(current, 'Evidence');
+  const auditReport = makeReport(current, 'Audit');
+  const makeManifest = (policyBytes, policy, report, binding = {}) =>
+    serializeUiPatternArtifact(createUiPatternVisualManifest({
+      source: { contextCollector: 'fixture', producer: 'fixture',
+        journeyPolicySha256: ref(policyBytes),
+        journeyReport: { path: reportPath, sha256: ref(report), policyDigest: policyDigest(policy) }, ...binding },
+      patterns: [], journeyCoverage: { version: 1, journeys: [{
+        useCaseId: 'create-record', journeyId: 'standard', variantId: 'standard',
+        status: 'observed-empty', checkpointCount: 0, observationCount: 0,
+      }], atomicCheckpoints: [] },
+    }));
+  const invoke = (...args) => run(['--root', root, ...args]);
+  const candidatePath = 'ux-guard/ui-pattern-candidate.json';
+  const reviewPath = 'ux-guard/ui-pattern-review.json';
+  const archiveManifest = makeManifest(oldPolicy, old, oldReport);
+  assert.equal((await invoke('patterns', 'prepare-review')).code, 0);
+  put(policyPath, oldPolicy);
+  put(reportPath, oldReport);
+  put(manifestPath, archiveManifest);
+  const attach = await invoke('patterns', 'attach-visuals');
+  assert.equal(attach.code, 0, attach.err);
+  const savedCandidate = parseUiPatternCandidate(read(candidatePath));
+  const savedReview = parseUiPatternReview(read(reviewPath), savedCandidate);
+  const previewPath = 'ux-guard/ui-pattern-catalog.preview.json';
+  put(previewPath, serializeUiPatternArtifact(createUiPatternCatalog(savedCandidate, savedReview)));
+  for (const path of [candidatePath, reviewPath, manifestPath, policyPath, reportPath]) {
+    put(`${archive}/${path}`, read(path));
+  }
+  const currentManifest = makeManifest(currentPolicy, current, currentReport, {
+    candidateCanonicalHash: savedCandidate.canonicalHash, candidateSha256: ref(read(candidatePath)),
+  });
+  put(policyPath, currentPolicy);
+  put(reportPath, currentReport);
+  put(project.journeys.report, auditReport);
+  put(manifestPath, currentManifest);
+  const evidence = ['--ui-pattern-review', reviewPath, '--ui-pattern-manifest', manifestPath,
+    '--ui-pattern-prior-pack-root', archive, '--ui-pattern-output-dir', 'out/draft'];
+  const standalone = await invoke('patterns', 'evidence-review', ...evidence, '--format', 'json');
+  assert.equal(standalone.code, 0, standalone.err);
+  const output = capture();
+  let serve;
+  const address = new Promise((resolve, reject) => {
+    const write = output.io.out.write;
+    output.io.out.write = chunk => {
+      write(chunk);
+      const link = /Open (http:\/\/127\.0\.0\.1:\d+)\/#token=([a-f0-9]{64})/.exec(output.out);
+      if (link) resolve(link);
+    };
+    serve = main(['--root', root, 'review', '--no-open', '--base', 'HEAD', '--staged-evidence',
+      '--journey-report', project.journeys.report, ...evidence], output.io);
+    serve.then(code => reject(new Error(`Review exited ${code}: ${output.err}`)), reject);
+  });
+  const [, origin, token] = await address;
+  const headers = { 'x-ux-guard-token': token, origin };
+  const get = path => fetch(`${origin}${path}`, { headers });
+  t.after(async () => {
+    await fetch(`${origin}/api/close`, { method: 'POST',
+      headers: { ...headers, 'content-type': 'application/json' }, body: '{}' });
+    await serve;
+  });
+  const standaloneAudit = await invoke('review', 'audit', '--base', 'HEAD', '--format', 'json');
+  assert.equal(standaloneAudit.code, 0, standaloneAudit.err);
+  const before = listFiles(root);
+  const state = await (await get('/api/state')).json();
+  assert.equal(state.evidenceDraft, true);
+  assert.equal(state.rerunHandoff.context.savedReview.sha256, sha256(read(ctx.reviewPath)));
+  const auditPath = '/api/audit';
+  const evidencePayload = await (await get('/api/review-evidence/draft')).json();
+  assert.equal(evidencePayload.bindingHash, JSON.parse(standalone.out).bindingHash);
+  assert.equal(evidencePayload.checkpoint, null);
+  async function audit() {
+    const response = await get(auditPath);
+    const payload = await response.json();
+    assert.equal(response.status, 200, payload.error);
+    return payload;
+  }
+  const first = await audit();
+  const { provenance, controls } = first.audit;
+  assert.equal(provenance.journeyEvidence.path, project.journeys.report);
+  assert.equal(provenance.journeyEvidence.sha256, sha256(auditReport));
+  assert.deepEqual(provenance.journeyEvidence, JSON.parse(standaloneAudit.out).provenance.journeyEvidence);
+  assert.equal(controls.audit.reviewedCatalog.candidate.visualManifest.sha256, ref(archiveManifest));
+  assert.equal(first.rerunHandoff.context.savedReview.sha256, provenance.review.sha256);
+  assert.ok(first.report.path);
+  for (const [path, invalid] of [
+    [`${archive}/${manifestPath}`, currentManifest],
+    [`${archive}/${manifestPath}`, `${archiveManifest}\n`],
+    [manifestPath, archiveManifest],
+    [manifestPath, `${currentManifest}\n`],
+    [reportPath, oldReport],
+  ]) {
+    const valid = read(path);
+    put(path, invalid);
+    try {
+      const response = await get(auditPath);
+      assert.equal(response.status, 400);
+      assert.match((await response.json()).error, /does not match (the candidate binding|its manifest)/);
+    } finally {
+      put(path, valid);
+    }
+  }
+  assert.equal((await audit()).audit.canonicalHash, first.audit.canonicalHash);
+  assert.deepEqual(listFiles(root), before);
+  assert.ok(!listFiles(root).includes(reviewRerunMarkerPath(ctx.reviewPath)), 'loading or refreshing Audit does not start a rerun');
 });
 
 test('staged rerun rejects bypasses, partial outputs, substitutes and owner changes', async () => {

@@ -316,10 +316,12 @@ reused across controlled restarts, rejects traversal, symbolic links, invalid
 schema, foreign ownership, and group/other permissions, and is never read from
 checked-in configuration. Deleting it rotates the link.
 
-The session token is in the printed URL fragment. The page stores it for the
-origin and removes it from the address bar; that cleanup does not mutate or
-invalidate the original private link. API requests must carry that token, a
-loopback `Host` header, and a same-origin JSON body within the size limit.
+The session token is in the printed URL fragment. The page stores it for this
+tab and origin so navigation and reloads can use it, then removes it from the
+address bar. To open another tab, use the original private link. Pasting that
+link into an unloaded Review page restarts its session bootstrap. API requests
+must carry that token, a loopback `Host` header, and a same-origin JSON body
+within the size limit.
 Responses set a restrictive
 content security policy and forbid framing, caching, and content sniffing.
 There is no telemetry and no external asset.
