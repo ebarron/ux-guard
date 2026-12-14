@@ -711,6 +711,8 @@ test('scrolling tab replacements need a fully painted selected tab and every uni
     const invalid = replacementFixture({ scrollTabs: true, ...options });
     assert.throws(() => invalid.plan.inspectReplacements(invalid.input), /qualified supplemental element|qualified replacement/);
   }
+  const changedSelection = replacementFixture({ scrollTabs: true, tabs: 'selection' });
+  assert.throws(() => changedSelection.plan.inspectReplacements(changedSelection.input), /groups differ in observation scope/);
 });
 
 test('a same-profile table replacement covers one undecided current row without voting or covering its history', () => {
