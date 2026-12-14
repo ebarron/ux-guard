@@ -28,6 +28,7 @@ import {
 } from '../lib/ui-pattern-store.mjs';
 import { semanticPatternId } from '../lib/semantic-ui-patterns.mjs';
 import { evidenceReviewVariantGroups, groupEquivalentEvidence } from '../lib/review-app/evidence-groups.js';
+import { EVIDENCE_STYLES } from '../lib/ui-pattern-evidence-draft-server.mjs';
 import { reviewAuditFixture, reviewRerunAuthorityFixture } from './review-audit-helpers.mjs';
 import { CATALOG } from './helpers.mjs';
 import { context, draft, freshReview, listFiles, prepared, reviewRepo } from './review-helpers.mjs';
@@ -4944,6 +4945,56 @@ test('the stylesheet provides visible focus, reduced motion, and dark mode witho
     /\.pattern-decision-option:not\(\[data-dismissed\]\):focus-within/,
   );
   assert.doesNotMatch(css, /url\(|@import|https?:/);
+
+  // Evidence is in a shadow root: check its own rules against both actual
+  // Review palettes, not just the shell's dark mode media query.
+  const palettes = [...css.matchAll(/:root\s*\{([^}]+)\}/g)].map(([, block]) =>
+    Object.fromEntries([...block.matchAll(/(--[\w-]+):\s*(#[0-9a-f]{6});/gi)].map(([, name, value]) => [name, value])));
+  assert.equal(palettes.length, 2);
+  const rules = Object.fromEntries([...EVIDENCE_STYLES.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .map(([, selector, block]) => [selector.trim(), block]));
+  const token = (selector, property) => {
+    const value = rules[selector]?.match(new RegExp(`(?:^|;)\\s*${property}:([^;]+)`))?.[1];
+    const name = value?.match(/var\((--[\w-]+),\s*[A-Za-z]+\)/)?.[1];
+    assert.ok(name, `Evidence ${selector} ${property} must use a theme color with a system fallback`);
+    return name;
+  };
+  const luma = (hex) => {
+    assert.match(hex, /^#[0-9a-f]{6}$/i);
+    const channels = hex.slice(1).match(/../g).map((part) => {
+      const channel = parseInt(part, 16) / 255;
+      return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+  };
+  const textPairs = ['body,:host', '.row,#context-view', 'nav,#advisory,#review-bar',
+    'select,textarea,button,input', ':is(button,select,textarea,input):disabled',
+    '#save-progress:not(:disabled),.tile [aria-pressed="true"]:not(:disabled)']
+    .map((selector) => [token(selector, 'color'), token(selector, 'background')]);
+  const surface = token('.row,#context-view', 'background');
+  const page = token('body,:host', 'background');
+  const info = token('nav,#advisory,#review-bar', 'background');
+  textPairs.push(
+    [token('.hint', 'color'), surface],
+    [token('a', 'color'), surface],
+    [token('a', 'color'), info],
+    [token(':is(input,textarea)::placeholder', 'color'), token('select,textarea,button,input', 'background')],
+  );
+  const focus = token(':is(button,summary,a,select,textarea,input):focus-visible', 'outline');
+  const border = token('select,textarea,button,input', 'border');
+  const contrastPairs = [...textPairs.map((pair) => [...pair, 4.5]),
+    ...[surface, page, info].flatMap((background) => [[focus, background, 3], [border, background, 3]])];
+  for (const [index, colors] of palettes.entries()) {
+    for (const [foreground, background, minimum] of contrastPairs) {
+      const pair = [luma(colors[foreground]), luma(colors[background])];
+      const ratio = (Math.max(...pair) + 0.05) / (Math.min(...pair) + 0.05);
+      assert.ok(ratio >= minimum, `Evidence ${foreground} on ${background}: ${ratio.toFixed(2)} in ${index ? 'dark' : 'light'} mode`);
+    }
+  }
+  assert.match(rules[':root'], /color-scheme:light dark/);
+  assert.match(rules[':is(button,select,textarea,input):disabled'], /opacity:1(?:;|$)/);
+  assert.doesNotMatch(EVIDENCE_STYLES, /url\(|@import|https?:/);
+
   const js = readFileSync(join(APP, 'app.js'), 'utf8');
   assert.doesNotMatch(js, /innerHTML|insertAdjacentHTML|eval\(|new Function|https?:\/\//);
 });
