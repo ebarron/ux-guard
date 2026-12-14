@@ -432,21 +432,23 @@ async function loadApp(
     audit = null,
     rerunAuthority = audit && reviewRerunAuthorityFixture,
     initialRoute = '',
+    initialFragment = null,
+    existingServer = null,
+    storage = new Map(),
     waitForInitialRender = true,
   } = {},
 ) {
   const reviewContext = (await import('./review-helpers.mjs')).context(root);
   reviewContext.uiPatterns = loadUiPatternReviewContext(root);
-  const server = await startReviewServer(reviewContext, { audit, rerunAuthority });
+  const server = existingServer ?? await startReviewServer(reviewContext, { audit, rerunAuthority });
   const document = createDocument(readFileSync(join(APP, 'index.html'), 'utf8'));
-  const storage = new Map();
   const windowListeners = new Map();
   const confirmCalls = [];
   const clipboard = { denied: false, writes: [] };
   const intervals = [];
   let reloads = 0;
   const request = (path, init) => nodeFetch(`${server.origin}${path}`, init);
-  const initialHash = `#token=${server.token}${initialRoute}`;
+  const initialHash = initialFragment ?? `#token=${server.token}${initialRoute}`;
   const historyEntries = [initialHash];
   let historyIndex = 0;
   const applyHistoryPath = (path) => {
@@ -486,7 +488,11 @@ async function loadApp(
         window.dispatchEvent(makeEvent('popstate'));
       },
     },
-    sessionStorage: { getItem: (key) => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, String(value)) },
+    sessionStorage: {
+      getItem: (key) => storage.get(key) ?? null,
+      setItem: (key, value) => storage.set(key, String(value)),
+      removeItem: (key) => storage.delete(key),
+    },
     setTimeout: (...args) => timers.setTimeout(...args),
     clearTimeout: (handle) => timers.clearTimeout(handle),
     setInterval: (callback, delay) => {
@@ -537,7 +543,7 @@ async function loadApp(
       if (descriptor) Object.defineProperty(globalThis, key, descriptor);
       else delete globalThis[key];
     }
-    await server.close();
+    if (!existingServer) await server.close();
   });
   runs += 1;
   await import(`${pathToFileURL(join(APP, 'app.js')).href}?run=${runs}`);
@@ -656,6 +662,78 @@ test('review startup shows static loading feedback and can retry a failed state 
   assert.equal(document.getElementById('review-startup').hidden, true);
   assert.equal(document.getElementById('review-navigation').hidden, false);
   assert.equal(main.getAttribute('aria-busy'), null);
+});
+
+test('private Review links recover a blocked Audit route and keep credentials out of navigation', async (t) => {
+  const root = prepared(reviewRepo()).root;
+  const ctx = context(root);
+  saveReview(ctx, freshReview(ctx));
+  ctx.uiPatterns = loadUiPatternReviewContext(root);
+  const server = await startReviewServer(ctx, {
+    audit: () => reviewAuditFixture(ctx),
+    rerunAuthority: reviewRerunAuthorityFixture,
+  });
+  t.after(() => server.close());
+  const route = 'tab=audit&audit-area=overview';
+  const privateFragment = `#token=${server.token}&tab=audit`;
+  const tokenKey = 'ux-guard-review-token';
+  const storage = new Map();
+  const load = (subtest, initialFragment, options = {}) =>
+    loadApp(subtest, { root, existingServer: server, initialFragment, storage, ...options });
+
+  await t.test('a tokenless URL in a fresh tab is blocked; a private fragment in that tab requests a reload', async (st) => {
+    const app = await load(st, `#${route}`, { waitForInitialRender: false });
+    assert.match(app.document.getElementById('review-load-error').textContent, /needs its session link/);
+    assert.equal(app.document.getElementById('main').hidden, true);
+    app.window.location.hash = privateFragment;
+    app.window.dispatchEvent(makeEvent('popstate'));
+    app.window.dispatchEvent(makeEvent('hashchange'));
+    assert.equal(app.reloads, 1);
+    assert.ok(app.window.location.hash.startsWith('#token='), 'reload retains the credential for bootstrap');
+  });
+
+  await t.test('bootstrap scrubs the link; Audit area navigation and history do not lose the tab credential', async (st) => {
+    const app = await load(st, privateFragment);
+    const { document, window } = app;
+    await until(() => document.getElementById('audit-area-tab-overview'), 'the saved Audit overview');
+    assert.equal(window.location.hash, `#${route}`);
+    assert.ok(storage.has(tokenKey));
+    document.getElementById('audit-area-tab-use-cases').click();
+    assert.equal(window.location.hash, '#tab=audit&audit-area=use-cases');
+    window.history.back();
+    assert.equal(window.location.hash, `#${route}`);
+    window.location.hash = privateFragment;
+    window.dispatchEvent(makeEvent('popstate'));
+    window.dispatchEvent(makeEvent('hashchange'));
+    assert.equal(window.location.hash, `#${route}`);
+    assert.equal(app.reloads, 0);
+  });
+
+  await t.test('a same-tab reload of the scrubbed URL authenticates from that tab’s storage', async (st) => {
+    const { document, window } = await load(st, `#${route}`);
+    assert.equal(document.getElementById('tab-audit').getAttribute('aria-selected'), 'true');
+    assert.equal(window.location.hash, `#${route}`);
+  });
+
+  const invalidSessions = [
+    ['explicit malformed link', `#token=not-a-token&${route}`, storage],
+    ['explicit stale link', `#token=${'0'.repeat(64)}&${route}`, storage],
+    ['stale tab credential', `#${route}`, new Map([[tokenKey, '0'.repeat(64)]])],
+  ];
+  for (const [label, hash, prior] of invalidSessions) {
+    await t.test(`a rejected ${label} cannot silently reuse a stored credential`, async (st) => {
+      const priorStorage = new Map(prior);
+      const app = await load(st, hash, {
+        storage: priorStorage, waitForInitialRender: false,
+      });
+      await until(() => !app.document.getElementById('review-load-failure').hidden, 'the rejected session link');
+      assert.match(app.document.getElementById('review-load-error').textContent, /needs its session link/);
+      assert.equal(app.document.getElementById('review-load-retry').hidden, true);
+      assert.equal(app.document.getElementById('main').hidden, true);
+      assert.equal(app.window.location.hash, `#${route}`);
+      assert.equal(priorStorage.has(tokenKey), false);
+    });
+  }
 });
 
 function auditLabels(document) {
@@ -3272,6 +3350,7 @@ test('the Audit tab shows the saved advisory result and excludes unsaved edits',
   const auditGate = new Promise((resolve) => {
     releaseAudit = resolve;
   });
+  let auditLoads = 0;
   saveReview(ctx, {
     ...freshReview(ctx),
     proposals: { 'review-dashboard': { action: 'approve' } },
@@ -3279,10 +3358,18 @@ test('the Audit tab shows the saved advisory result and excludes unsaved edits',
   const before = listFiles(root);
   const { document, window, server, clipboard } = await loadApp(t, {
     root,
-    audit: () => reviewAuditFixture(ctx),
+    audit: () => {
+      auditLoads++;
+      const saved = reviewAuditFixture(ctx);
+      saved.controls.audit.reviewedCatalog = { candidate: {} };
+      return saved;
+    },
     wrapFetch: (request) => async (path, init) => {
       const response = await request(path, init);
       if (path === '/api/audit') await auditGate;
+      if (path === '/api/state') {
+        return Response.json({ ...await response.json(), evidenceDraft: true });
+      }
       return response;
     },
     initialRoute:
@@ -3336,6 +3423,15 @@ test('the Audit tab shows the saved advisory result and excludes unsaved edits',
   assert.match(audit.textContent, /enforcement (?:is|are) off/);
   assert.match(audit.textContent, /OverviewUse casesSurfaces & workflowsUI patternsCatalog & evidence/);
   assert.match(audit.textContent, /Browser UI, Agentic, and API are independent/);
+  document.getElementById('audit-area-tab-ui-patterns').click();
+  assert.match(audit.textContent, /uses the saved pattern catalog and its archived proof.*current Evidence draft is separate/);
+  document.getElementById('audit-area-tab-catalog-evidence').click();
+  const refresh = audit.querySelector('button[data-focus-key="refresh-audit"]');
+  assert.equal(refresh.textContent, 'Refresh saved audit');
+  refresh.click();
+  await until(() => auditLoads === 2 &&
+    audit.querySelector('button[data-focus-key="refresh-audit"]')?.textContent === 'Refresh saved audit',
+  'saved Audit refresh');
   document.getElementById('audit-area-tab-overview').click();
   const refreshBanner = document.getElementById('audit-refresh-banner');
   assert.match(refreshBanner.textContent, /Audit refresh required/);

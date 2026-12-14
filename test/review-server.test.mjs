@@ -303,6 +303,7 @@ test('the review server binds only to loopback and serves self-contained assets 
 test('one Review session serves exact archived catalog proof and isolated evidence decisions', async (t) => {
   const { ctx, server: original, bytes, digest, visualPath } = await startedWithPatternVisual();
   await original.close();
+  saveReview(ctx, freshReview(ctx));
   t.after(() => rmSync(ctx.root, { recursive: true, force: true }));
   const archive = join(ctx.root, 'archive');
   mkdirSync(dirname(join(archive, visualPath)), { recursive: true });
@@ -328,7 +329,11 @@ test('one Review session serves exact archived catalog proof and isolated eviden
     { ...stage, plan: { ...plan, binding: { ...plan.binding, savedReview: { ...plan.binding.savedReview, sha256: sha256('other') } } } }]) {
     await assert.rejects(startReviewServer(ctx, { stagedEvidence: invalid }));
   }
-  const server = await startReviewServer(ctx, { stagedEvidence: stage });
+  const server = await startReviewServer(ctx, {
+    stagedEvidence: stage,
+    audit: () => reviewAuditFixture(ctx),
+    rerunAuthority: () => reviewRerunAuthorityFixture(ctx),
+  });
   t.after(() => server.close());
   const headers = { origin: server.origin, 'x-ux-guard-token': server.token, 'content-type': 'application/json' };
   const reviewScopes = [ctx.candidatePath, ctx.reviewPath, ctx.previewPath, catalog.paths.review, catalog.paths.preview];
@@ -338,7 +343,11 @@ test('one Review session serves exact archived catalog proof and isolated eviden
   const progress = `${draft}/progress`;
   const send = (path, body, extra) => call(server, { path, method: 'POST', headers: { ...headers, ...extra }, body: JSON.stringify(body) });
   assert.equal((await call(server, { path: '/' })).headers['content-security-policy'].includes("frame-ancestors 'none'"), true);
-  assert.equal((await api(server, '/api/state')).json.evidenceDraft, true);
+  const state = (await api(server, '/api/state')).json;
+  assert.equal(state.evidenceDraft, true);
+  assert.equal(state.rerunHandoff.context.savedReview.revision, ctx.review.revision);
+  const audited = await api(server, '/api/audit');
+  assert.equal(audited.status, 200);
   assert.deepEqual((await api(server, `/api/pattern-visual-content/${digest}`)).bytes, bytes);
   assert.equal((await call(server, { path: draft })).status, 401);
   assert.equal((await call(server, { path: `${draft}?token=${server.token}` })).status, 401);
@@ -365,6 +374,10 @@ test('one Review session serves exact archived catalog proof and isolated eviden
   assert.equal((await send(draft, complete)).status, 201);
   assert.deepEqual(snapshots(), before);
   assert.equal((await api(server, draft)).json.saved, true);
+  const refreshed = await api(server, '/api/audit');
+  assert.equal(refreshed.status, 200);
+  assert.equal(refreshed.json.audit.canonicalHash, audited.json.audit.canonicalHash);
+  assert.deepEqual(refreshed.json.rerunHandoff, audited.json.rerunHandoff);
 });
 
 test('the review API requires the session token and a loopback Host header', async (t) => {

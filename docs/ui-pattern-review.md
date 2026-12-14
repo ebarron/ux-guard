@@ -851,8 +851,12 @@ must be in the same repository. The command checks the selected saved
 pattern candidate, review, and catalog preview and verifies both evidence
 packs before binding one private local session. **UI patterns** shows those
 saved definitions and archived proof; **Evidence** uses the verified fresh
-pack. For a configured audit, supply the existing Audit options and open
-**Audit** when needed; entering Evidence does not run an audit.
+pack. Add `--base <trusted-ref>` and any existing Audit options (for example
+`--journey-report <path>`) to enable **Audit** in this same workspace.
+Audit checks the saved pattern catalog against its archived proof. Audit
+measurements still use the trusted policy and the independently selected
+Audit report; draft choices and the archive's report do not replace them.
+Entering Evidence does not run an audit.
 
 The Evidence tab keeps its own **Save draft** and **Record complete evidence
 draft** actions. In Evidence, the Save keyboard shortcut checkpoints only

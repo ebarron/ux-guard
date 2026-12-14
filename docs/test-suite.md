@@ -1,6 +1,6 @@
 # Test suite catalog
 
-ux-guard has exactly 391 named generic tests. This catalog was built from the test
+ux-guard has exactly 393 named generic tests. This catalog was built from the test
 names discovered by Node's test runner, not from a feature checklist. Run
 `npm test` to execute them and `npm run check:test-catalog` to verify that this
 page still matches the test files and names.
@@ -188,12 +188,13 @@ application.
 - `visual changes await review unless a directional rule proves regression` — Proves exact-pixel change is a review candidate rather than an invented directional regression.
 - `candidate-controlled evidence producer fails closed` — Proves unattested or candidate-owned measurement production can never return a clean recommendation.
 
-## `test/review-app.test.mjs` (29 tests)
+## `test/review-app.test.mjs` (30 tests)
 
 - `review app bounds repeated checkpoint rendering while preserving expansion` — Proves only equivalent sightings share a representative, retaining original occurrences while differences in image, interaction state, family, and granular decisions remain separate.
 - `Tabs review sections group by observed variant without merging proof or inventing a family` — Proves display groups separate supported tab variants while retaining equivalent sightings within each group.
 - `Repeated row disclosures retain each target and do not collapse different states, styles or decisions` — Proves repeated controls keep each original occurrence and that state, style, image, conflict, and row-specific decisions remain distinct.
 - `review startup shows static loading feedback and can retry a failed state request` — Proves loading feedback is available before scripts or data, and a failed state request can be retried without duplicate loads or exposing review controls early.
+- `private Review links recover a blocked Audit route and keep credentials out of navigation` — Covers a fresh tab with no session link, pasting a private link into a blocked tab, Audit area history and same-tab reload, and explicit invalid or expired credentials.
 - `the review page has landmarks, a skip link, live regions, and a labelled tab pattern` — Proves the review page exposes a skip link, header, navigation, and main landmarks, polite status and alert regions, and tabs that control labelled panels.
 - `every rendered control is labelled and every reference resolves across views` — Proves every input, select, and textarea in every use-case and coverage view has a label, every ARIA or label reference names an element that exists, and no empty placeholder renders as visible text.
 - `UI patterns support deep-link detail, decision save feedback, and isolated persistence` — Proves pattern review deep links, source detail, decision editing, save confirmation, reload, and separation from use-case decisions.
@@ -225,7 +226,7 @@ application.
 - `review source fingerprint is deterministic and changes with UI or model source` — Proves the source manifest is stable for unchanged files and changes for either review assets or model modules.
 - `served review build separates deterministic source identity from process identity` — Proves restarts retain source identity while exposing a distinct process ID and start time.
 
-## `test/review-cli.test.mjs` (23 tests)
+## `test/review-cli.test.mjs` (24 tests)
 
 - `review without a candidate explains what is missing, offers the agent prompt, and writes nothing` — Proves the default command explains the missing assessment, prints the copyable agent prompt in text and JSON, and leaves the repository untouched.
 - `an explicit candidate path that does not exist is an input error with guidance` — Proves a named but missing candidate fails with exit 2 and a next step instead of falling back silently.
@@ -241,6 +242,7 @@ application.
 - `rerun stages a changed assessment and completes over the byte-exact owner review` — Proves refresh and completion use separately generated assessment files, preserve frozen owner bytes, and repeat without mutation.
 - `rerun audit and completion revalidate the explicit pattern archive and original saved review` — Proves the prior candidate must match byte-for-byte, the selected owner revision cannot be substituted, and missing journey context still prevents completion.
 - `staged rerun verifies distinct historical and current pattern policies without replacing the saved review` — Checks staged carry-forward and completion with independent policy bindings, rejects policy swaps, manifest changes and a report linked to the wrong policy, and preserves both the saved review and staged outputs.
+- `combined Review verifies the archived pattern catalog apart from the staged draft and the current Audit report` — Exercises both native routes with deliberately different archive, draft, and Audit report bindings. Confirms standalone behavior, refuses swapped or tampered manifests, and checks that loading and refreshing Audit does not start a rerun or write the checkout.
 - `staged rerun rejects bypasses, partial outputs, substitutes and owner changes` — Proves stage and marker ties fail closed on missing receipts, modified outputs, rehashed substitutions, same-intent byte edits, and real later saves.
 - `a stale finding permits a fresh handoff and marker but cannot be audited or completed` — Proves stale requirement bindings cannot suppress Copy or a fresh start, existing runs remain untouched, and audit and completion still reject those findings; a mismatched preview blocks the handoff and start.
 - `review audit separates local outcomes, score readiness, trust, and incompatible journey evidence` — Proves successful and failed local execution remain explicit audit outcomes, target readiness and provenance stay independent, and unrelated old-version journey evidence remains incompatible and fail-closed for enforcement.
