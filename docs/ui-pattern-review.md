@@ -1066,8 +1066,8 @@ Open the interactive draft with `--ui-pattern-assessments <repo-relative-file>`.
 Supported Yes and No suggestions start selected in a fresh draft, are
 clearly attributed, and remain editable. Existing drafts and older tab
 choices (including pending and skipped items) take priority; importing
-suggestions does not fill them. **Save draft** is an explicit action that
-can keep these selections in one pass. Model attribution stays in the work
+suggestions does not fill them. **Save capture choices in progress** is an
+explicit action that can keep these selections in one pass. Model attribution stays in the work
 in progress, not the completed receipt. It is not approval or
 automatic carry-forward.
 
@@ -1083,22 +1083,33 @@ explicit role, state and impact in the catalog. Then bind the applicable
 check to that reference and verify independently captured evidence in
 that scope. A model finding or unresolved proof is not an expected value.
 
-**Save draft** and the saved status stay visible at the top as you scroll.
-Select **Decide later** on any capture you want to leave pending. **Save draft** keeps the choices and notes you've
-entered, including unfinished reasons and skipped recommendations. Pending
-items don't need a reason. If you have no edits to save, the bar tells you.
+**Needs your attention** counts proposed replacement groups and unfinished
+assessments separately. Use **Browse all captures and saved choices** to
+search and review the full set in batches. **More evidence details** keeps
+proof gaps, carried captures, and advisory findings available without making
+them review actions.
+
+**Save capture choices in progress** keeps the choices and notes you've
+entered, including unfinished reasons and skipped recommendations. Select
+**Decide later** on any capture you want to leave pending. Pending items
+don't need a reason.
 Open the same private review in a new tab to resume the saved draft. If
 another tab has saved changes, the older tab cannot overwrite them. Its edits
 stay in that tab so you can compare with the saved version before using
 **Discard this tab’s edits and load saved draft**.
 
-The bar counts pending choices and reasons needed to complete the review
-separately. **Find next unfinished item** clears the filters and focuses the
-first remaining choice or unfinished reason, including skipped recommendations.
-You can also filter to **Pending or needs a reason**. The separate **Record
-complete evidence draft** action appears once every required choice and
-reason is present. It writes the validated receipt. Neither action changes
-approvals or completes the audit.
+**Go to next unfinished capture** focuses the first remaining assessment or
+unfinished reason, including skipped recommendations. **Record completed
+capture assessments** appears once every required choice and reason is present.
+It writes the validated draft receipt without taking screenshots, accepting
+replacements, or completing the audit.
+
+Use **Proposed evidence replacements** to inspect and explicitly accept
+qualified new captures for the specific obligations in a group. Accepting a
+group records a separate replacement decision; it does not change the
+original assessment or pin the replacement for use. Saving capture choices
+refreshes the proposals in place. A proposal that can no longer be accepted
+because of a saved assessment stays visible under **Other proposals**.
 
 Saved progress lives beside the receipt in its private `.work-in-progress`
 directory, bound to the exact staged evidence. That directory is not a

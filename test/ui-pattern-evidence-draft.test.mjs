@@ -152,11 +152,15 @@ test('interrupted completion retries only identical decisions and preserves the 
     const complete = { ...payload, baseVersion: checkpoint.version };
     assert.equal((await client.complete({ ...complete, decisions: [payload.decisions[0]] })).status, 409);
     assert.deepEqual((await client.get()).checkpoint, checkpoint);
-    assert.equal((await client.complete(complete)).status, 201);
+    const recorded = await client.complete(complete);
+    assert.equal(recorded.status, 201);
+    assert.deepEqual((await recorded.json()).recordedDecisions, payload.decisions);
     const full = join(root, path);
     const original = readFileSync(full, 'utf8');
     assert.deepEqual(JSON.parse(original), makeUiPatternEvidenceReceipt(plan, payload));
-    assert.equal((await client.get()).checkpoint, null);
+    const reopened = await client.get();
+    assert.equal(reopened.checkpoint, null);
+    assert.deepEqual(reopened.recordedDecisions, payload.decisions);
     assert.equal((await client.save({ ...partial, baseVersion: checkpoint.version })).status, 409);
     assert.equal(readFileSync(full, 'utf8'), original);
 

@@ -740,8 +740,8 @@ test('scrolling tab replacements need a fully painted selected tab and every uni
   assert.throws(() => changedSelection.plan.inspectReplacements(changedSelection.input), /groups differ in observation scope/);
 });
 
-test('a same-profile table replacement covers one undecided current row without voting or covering its history', () => {
-  const { next, plan, path, authority, policy, choice } = enrolledReplacement({ table: true });
+test('a same-profile table replacement covers one undecided current row without voting or covering its history', async () => {
+  const { next, plan, path, authority, policy, choice, replacementProposal } = enrolledReplacement({ table: true });
   const row = context => [...uiPatternRefreshApprovalReconciliations(context)].find(row => row.patternId === tableFamily);
   const before = row(prospectiveReplacementContext(authority));
   assert.equal(before.observations.find(o => o.assetId === 'pending-table').evidenceStatus, 'new');
@@ -757,9 +757,36 @@ test('a same-profile table replacement covers one undecided current row without 
   assert.equal(accepted.prospectiveReplacements[0].supersededPrimaryObservationId, 'pending-table');
   assert.equal(accepted.prospectiveReplacements[0].effect, 'prospective-current-evidence-replacement');
   assert.equal(readEvidenceProgress(next.root, path, plan), null);
-  storeEvidenceProgress(next.root, path, plan, { bindingHash: plan.bindingHash, baseVersion: null, skipped: [],
-    decisions: [{ id: 'pending-table', disposition: 'misclassified', rationale: 'Separate current decision.' }] });
-  assert.equal(prepareProspectiveReplacementReview(authority).groups[0].actionable, false);
+  const opened = { ...plan, replacementProposal, replacementAuthority: authority };
+  let rebuilds = 0;
+  const handle = evidenceDraftHandler({ root: next.root, path, plan: opened, reload: () => { rebuilds++; return opened; } });
+  const origin = 'http://review.invalid';
+  const decisions = [{ id: 'pending-table', disposition: 'correct', rationale: '' }];
+  const submitted = { bindingHash: plan.bindingHash, baseVersion: null, skipped: [], decisions };
+  async function send(route, method, data) {
+    let status, response;
+    await handle({ method, headers: { origin, 'content-type': 'application/json' },
+      setEncoding() {}, async *[Symbol.asyncIterator]() { yield JSON.stringify(data); } },
+    { writeHead: value => { status = value; }, end: value => { response = JSON.parse(value); } },
+    new URL(`/api/${route}`, origin), route, origin);
+    return { status, response };
+  }
+  const progress = await send('draft/progress', 'POST', submitted);
+  assert.equal(progress.status, 200);
+  assert.deepEqual(progress.response.checkpoint.decisions, decisions);
+  assert.notEqual(progress.response.replacementReview.basisHash, choice.basisHash);
+  assert.equal(progress.response.replacementReview.groups[0].actionable, false);
+  assert.equal(rebuilds, 1);
+  const complete = await send('draft', 'POST', { ...submitted, baseVersion: progress.response.checkpoint.version });
+  assert.equal(complete.status, 201);
+  assert.deepEqual(complete.response.recordedDecisions, decisions);
+  assert.notEqual(complete.response.replacementReview.basisHash, progress.response.replacementReview.basisHash);
+  assert.equal(complete.response.replacementReview.groups[0].actionable, false);
+  assert.ok(!complete.response.replacementReview.groups[0].record);
+  assert.equal(rebuilds, 2);
+  const reopened = await send('draft', 'GET');
+  assert.deepEqual(reopened.response.recordedDecisions, decisions);
+  assert.deepEqual(reopened.response.replacementReview, complete.response.replacementReview);
   assert.throws(() => row(prospectiveReplacementContext(pinned)), /stale/);
   for (const options of [{ render: true }, { collapsedTable: true }]) {
     const invalid = replacementFixture({ table: true, ...options });

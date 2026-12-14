@@ -1,6 +1,6 @@
 # Test suite catalog
 
-ux-guard has exactly 395 named generic tests. This catalog was built from the test
+ux-guard has exactly 397 named generic tests. This catalog was built from the test
 names discovered by Node's test runner, not from a feature checklist. Run
 `npm test` to execute them and `npm run check:test-catalog` to verify that this
 page still matches the test files and names.
@@ -188,7 +188,7 @@ application.
 - `visual changes await review unless a directional rule proves regression` — Proves exact-pixel change is a review candidate rather than an invented directional regression.
 - `candidate-controlled evidence producer fails closed` — Proves unattested or candidate-owned measurement production can never return a clean recommendation.
 
-## `test/review-app.test.mjs` (30 tests)
+## `test/review-app.test.mjs` (32 tests)
 
 - `review app bounds repeated checkpoint rendering while preserving expansion` — Proves only equivalent sightings share a representative, retaining original occurrences while differences in image, interaction state, family, and granular decisions remain separate.
 - `Tabs review sections group by observed variant without merging proof or inventing a family` — Proves display groups separate supported tab variants while retaining equivalent sightings within each group.
@@ -219,6 +219,8 @@ application.
 - `a clean stale client reloads when the stable server fingerprint changes` — Proves a clean long-lived tab cannot keep rendering an obsolete review bundle after the stable watch process begins serving a newer source fingerprint.
 - `closing cancels queued and in-flight evaluation before a new review session` — Proves closing or tearing down a review invalidates delayed evaluation work so an old session cannot send its token to or update a later session.
 - `an exclusion without a rationale is flagged in place and stays unresolved` — Proves excluding an item demands its own rationale, marks the field invalid with a linked message, and keeps the item unresolved.
+- `Evidence opens on one capture assessment and four separate replacement decisions, with full context and filters on demand` — Proves the actionable queue keeps unlike decisions separate, bounds the complete capture view, and preserves direct proposal and contextual image access.
+- `Evidence refreshes the proposal basis on either ordinary save and never changes previously saved choices` — Proves ordinary saves update proposal controls without a second GET, retain the exact earlier choices, and use the newly validated basis for any separate replacement action.
 - `the stylesheet provides visible focus, reduced motion, and dark mode without external assets` — Proves the app ships visible focus, reduced-motion, and dark-mode styles and loads no external resources or HTML-injection paths.
 
 ## `test/review-build.test.mjs` (2 tests)

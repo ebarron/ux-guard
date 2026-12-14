@@ -28,7 +28,7 @@ import {
 } from '../lib/ui-pattern-store.mjs';
 import { semanticPatternId } from '../lib/semantic-ui-patterns.mjs';
 import { evidenceReviewVariantGroups, groupEquivalentEvidence } from '../lib/review-app/evidence-groups.js';
-import { EVIDENCE_STYLES } from '../lib/ui-pattern-evidence-draft-server.mjs';
+import { EVIDENCE_PANEL, EVIDENCE_STYLES } from '../lib/ui-pattern-evidence-draft-server.mjs';
 import { reviewAuditFixture, reviewRerunAuthorityFixture } from './review-audit-helpers.mjs';
 import { CATALOG } from './helpers.mjs';
 import { context, draft, freshReview, listFiles, prepared, reviewRepo } from './review-helpers.mjs';
@@ -204,6 +204,20 @@ class FakeNode {
     this.childNodes = this.childNodes.filter((node) => node !== child);
     child.parentNode = null;
   }
+  insertBefore(child, reference) {
+    if (child === reference) return;
+    child.parentNode?.removeChild(child);
+    const index = reference ? this.childNodes.indexOf(reference) : this.childNodes.length;
+    assert.ok(index >= 0);
+    child.parentNode = this;
+    this.childNodes.splice(index, 0, child);
+  }
+  get children() {
+    return this.childNodes.filter(child => child instanceof FakeElement);
+  }
+  get childElementCount() {
+    return this.children.length;
+  }
   replaceChildren(...nodes) {
     for (const child of this.childNodes) child.parentNode = null;
     this.childNodes = [];
@@ -290,6 +304,9 @@ class FakeElement extends FakeNode {
   get id() {
     return this.getAttribute('id') ?? '';
   }
+  set id(value) {
+    this.setAttribute('id', value);
+  }
   get className() {
     return this.getAttribute('class') ?? '';
   }
@@ -302,6 +319,20 @@ class FakeElement extends FakeNode {
   set hidden(value) {
     if (value) this.setAttribute('hidden', '');
     else this.removeAttribute('hidden');
+  }
+  get open() {
+    return this.hasAttribute('open');
+  }
+  set open(value) {
+    if (this.open === value) return;
+    if (value) this.setAttribute('open', '');
+    else this.removeAttribute('open');
+    this.dispatchEvent(makeEvent('toggle'));
+  }
+  showModal() { this.open = true; }
+  close() {
+    this.open = false;
+    this.dispatchEvent(makeEvent('close'));
   }
   get disabled() {
     return this.hasAttribute('disabled');
@@ -363,6 +394,7 @@ function makeEvent(type, init = {}) {
 }
 
 function compile(selector) {
+  if (/^#[\w-]+$/.test(selector)) return element => element.id === selector.slice(1);
   const parsed = /^([a-z]+)?((?:\[[^\]]+\])*)$/i.exec(selector.trim());
   if (!parsed) throw new Error(`unsupported selector ${selector}`);
   const tag = parsed[1]?.toUpperCase();
@@ -4911,6 +4943,154 @@ test('an exclusion without a rationale is flagged in place and stays unresolved'
   assert.match(document.querySelector('label[for="mapping-rationale"]').textContent, /required/);
   await until(() => /Unresolved/.test(subjects().find((button) => /Dashboard/.test(button.textContent)).textContent), 'unresolved status');
   assert.deepEqual(auditLabels(document), []);
+});
+
+function stagedAttentionFixture() {
+  const capture = (id, patternId, route, checkpoint) => ({
+    id, patternId, current: { message: `Captured target ${id}`, snapshot: { route, checkpoint } },
+  });
+  const table = capture('table-observation', 'table', '/automation/policies', 'journey-complete');
+  const other = Array.from({ length: 79 }, (_, i) => capture(`observation-${i}`, 'tabs', '/home', 'initial'));
+  other.at(-1).previous = { snapshot: { observationId: 'earlier-79', route: '/home', checkpoint: 'initial' } };
+  const proposalCapture = (id, route, journeyId) => ({
+    id, scope: { route, journeyId, useCaseId: 'fixture', variantId: journeyId, checkpoint: 'initial' },
+    purpose: 'A new verified capture', viewport: { width: 1440, height: 900 },
+    screenshot: { crop: { x: 0, y: 0, width: 100, height: 100 } },
+  });
+  const groups = ['/automation/outcomes', '/home', '/automation/policies', '/automation/policies'].map((route, i) => ({
+    criterion: { name: i === 3 ? 'Grouped header and details' : 'Tabs', purpose: 'Fixture evidence' },
+    current: [proposalCapture(`new-${i}`, route, `scope-${i}`)],
+    ...(i === 3 ? { primary: proposalCapture(table.id, route, 'blank') } :
+      { archived: [proposalCapture(`old-${i}`, route, `scope-${i}`)] }),
+  }));
+  const replacementReview = (basisHash, blocked = false) => ({ proposalHash: 'proposal', basisHash,
+    groups: groups.map((_, i) => ({ groupHash: `group-${i}`, actionable: !blocked || i !== 3 })) });
+  const saved = other.map(({ id }) => ({ id, disposition: 'correct', rationale: '' }));
+  saved[78] = { ...saved[78], disposition: 'not-enough-evidence', rationale: 'Previously saved reason.' };
+  return { table, saved, replacementReview, draft: {
+    rows: [table, ...other], bindingHash: 'exact-stage', saved: false,
+    checkpoint: { version: 'prior-slot', decisions: saved, skipped: [] }, unresolved: [{ patternId: 'table', missing: [{ observationId: 'missing-original' }] }],
+    replacementProposal: { groups, proposalHash: 'proposal', unaddressedHistory: [] },
+    replacementReview: replacementReview('initial'),
+    presentation: { families: { table: { name: 'Grouped header and details' }, tabs: { name: 'Tabs' } },
+      assessmentBlockers: { [table.id]: 'Current target is not fully proven and visible.' } },
+  } };
+}
+
+async function mountStagedEvidence(t, draft, respond = () => { throw new Error('Unexpected request'); }) {
+  const document = createDocument(`<body>${EVIDENCE_PANEL}</body>`);
+  const requests = [];
+  const storage = new Map();
+  for (const [name, value] of Object.entries({
+    document, location: { hash: '#token=fixture' },
+    sessionStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value),
+      removeItem: key => storage.delete(key) },
+    IntersectionObserver: class { observe() {} },
+    Image: class { decode() { return Promise.reject(new Error('Images not decoded in DOM tests')); } },
+    fetch: async (route, init) => {
+      assert.equal(init.headers['X-UX-Guard-Token'], 'fixture');
+      const request = { route, method: init.method ?? 'GET', body: init.body && JSON.parse(init.body) };
+      requests.push(request);
+      if (request.method === 'GET') return Response.json(draft);
+      return Response.json(respond(request));
+    },
+  })) {
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { value, writable: true, configurable: true });
+    t.after(() => descriptor ? Object.defineProperty(globalThis, name, descriptor) : delete globalThis[name]);
+  }
+  const script = await import(`${pathToFileURL(join(APP, 'staged-evidence.js')).href}?attention=${++runs}`);
+  const id = name => document.getElementById(name);
+  assert.equal(await script.evidenceReady, true, id('state').textContent);
+  return { document, requests, id, cards: () => id('rows').querySelectorAll('article') };
+}
+
+test('Evidence opens on one capture assessment and four separate replacement decisions, with full context and filters on demand', async (t) => {
+  const { draft, table } = stagedAttentionFixture();
+  const { document, id, cards, requests } = await mountStagedEvidence(t, draft);
+  assert.equal(id('attention-heading').textContent.trim(), 'Needs your attention');
+  assert.match(id('replacement-count').textContent, /^4 replacement groups/);
+  assert.match(id('capture-count').textContent, /^1 capture needing assessment/);
+  assert.equal(id('actionable-proposals').childElementCount, 4);
+  assert.equal(id('actionable-proposals').querySelectorAll('canvas').length, 0);
+  assert.equal(id('actionable-proposals').querySelectorAll('a').length, 0); // load proposal captures only on expansion
+  assert.equal(id('filters').hidden, true);
+  assert.equal(cards().length, 1);
+  assert.match(cards()[0].textContent, /Current target is not fully proven and visible/);
+  assert.match(cards()[0].textContent, /qualified new capture is a separate proposal/);
+  cards()[0].querySelectorAll('button').find(button => button.textContent === 'Open the replacement proposal').click();
+  assert.match(document.activeElement.textContent, /Grouped header and details/);
+  assert.ok(id('actionable-proposals').querySelectorAll('a')
+    .some(link => new URL(link.href, 'http://review.invalid').searchParams.get('id') === table.id));
+  cards()[0].querySelectorAll('button').find(button => button.textContent === 'View in context').click();
+  assert.equal(id('context-view').open, true);
+  assert.match(id('context-body').querySelector('a').href, /id=table-observation&side=current/);
+  id('close-context').click();
+  assert.equal(id('context-body').children.length, 0);
+
+  id('review-details').open = true;
+  assert.match(id('gaps').textContent, /missing-original/);
+  id('browse-captures').click();
+  assert.equal(id('filters').hidden, false);
+  assert.equal(cards().length, 24);
+  id('show-more').click();
+  assert.equal(cards().length, 48);
+  id('find').value = 'earlier-79';
+  id('find').dispatchEvent(makeEvent('input'));
+  assert.equal(cards().length, 1);
+  assert.match(cards()[0].textContent, /Not enough proof/);
+  id('family').value = 'table';
+  id('family').dispatchEvent(makeEvent('change'));
+  assert.match(id('count').textContent, /No captures match/);
+  id('browse-captures').click();
+  assert.equal(cards().length, 1);
+  assert.match(cards()[0].textContent, /Grouped header and details/);
+  assert.equal(id('actionable-proposals').childElementCount, 4);
+  assert.deepEqual(requests.map(({ method }) => method), ['GET']);
+});
+
+test('Evidence refreshes the proposal basis on either ordinary save and never changes previously saved choices', async (t) => {
+  const { draft, table, saved, replacementReview } = stagedAttentionFixture();
+  const expected = [...saved, { id: table.id, disposition: 'correct', rationale: '' }];
+  const { id, cards, requests } = await mountStagedEvidence(t, draft, ({ route, body }) => {
+    if (route === '/api/draft/replacement') {
+      assert.deepEqual(body, { decision: 'affirmative', proposalHash: 'proposal', basisHash: 'complete', groupHash: 'group-0' });
+      return { record: { path: 'synthetic-receipt.json', sha256: 'digest' } };
+    }
+    assert.deepEqual(body.decisions.toSorted((a, b) => a.id.localeCompare(b.id)), expected.toSorted((a, b) => a.id.localeCompare(b.id)));
+    if (route === '/api/draft/progress') {
+      assert.equal(body.baseVersion, 'prior-slot');
+      return { checkpoint: { decisions: body.decisions, skipped: [], version: 'new-slot' },
+        replacementReview: replacementReview('progress', true) };
+    }
+    assert.equal(route, '/api/draft');
+    assert.equal(body.baseVersion, 'new-slot');
+    return { saved: true, recordedDecisions: expected, replacementReview: replacementReview('complete', true) };
+  });
+  cards()[0].querySelectorAll('button').find(button => button.textContent === 'Fits this use').click();
+  assert.match(id('capture-count').textContent, /^0 captures/);
+  assert.match(id('progress').textContent, /does not take screenshots or accept replacements/);
+  id('save-progress').click();
+  await until(() => id('actionable-proposals').childElementCount === 3, 'proposal refresh from save progress');
+  assert.match(id('other-proposals').textContent, /Conflicts with a saved disposition/);
+  assert.ok(id('other-proposals').querySelectorAll('button').every(button => button.hidden));
+  assert.equal(cards().length, 0);
+
+  id('review').dispatchEvent(makeEvent('submit'));
+  await until(() => /Recorded 80 capture assessments/.test(id('state').textContent), 'ordinary completion');
+  assert.equal(id('actionable-proposals').childElementCount, 3);
+  assert.equal(id('save').hidden, true);
+  id('actionable-proposals').children[0].querySelectorAll('button')[0].click();
+  await until(() => /synthetic-receipt/.test(id('other-proposals').textContent), 'replacement accepted on the new basis');
+  assert.match(id('replacement-count').textContent, /^2 replacement groups/);
+  id('browse-captures').click();
+  id('find').value = 'earlier-79';
+  id('find').dispatchEvent(makeEvent('input'));
+  assert.equal(cards().length, 1);
+  assert.match(cards()[0].textContent, /Recorded: Not enough proof.*Previously saved reason/);
+  assert.equal(cards()[0].querySelector('fieldset').hidden, true);
+  assert.deepEqual(requests.map(({ route, method }) => `${method} ${route}`),
+    ['GET /api/draft', 'POST /api/draft/progress', 'POST /api/draft', 'POST /api/draft/replacement']);
 });
 
 test('the stylesheet provides visible focus, reduced motion, and dark mode without external assets', () => {
