@@ -957,15 +957,14 @@ reports current credit as `supplementalCoverage` and historical credit as
 observations, retirement witnesses, review decisions, style or score inputs.
 Omit the pin to run the original standalone check.
 
-#### Inspect a separately captured replacement
+#### Review a separately captured replacement
 
 Use the existing staged Evidence review with
 `--ui-pattern-replacement-proposal <repo-relative-json>` (`--format json`
 for a read-only export through `patterns evidence-review`). The panel shows
 the archived and current examples side by side, with verified crops and full
-context links. It has no decision controls and does not change the working
-draft. A proposal is not historical continuity, coverage credit, retirement,
-or approval.
+context links. By default it is read-only. A proposal is not historical
+continuity, coverage credit, retirement, or approval.
 
 Use the same version-1 pack coordinates as above, bound to the exact native
 stage: add `kind: "ux-guard-evidence-replacement-proposal"` and the
@@ -982,15 +981,51 @@ The history and its retirement witnesses stay bound; archive and current
 journey policy digests are shown separately, not required to be equivalent.
 Leave unrelated or unproven scopes out of the groups.
 
+For a horizontally scrollable tablist, `proof: "visible-tab-controls"`
+requires independently verified paint of the complete selected tab and a
+unique painted atomic record for every tab in the exact captured strip.
+Clipped tabs, unstable controls, or a tablist with unproved semantics do not
+qualify. For a new, undecided grouped-header table with expanded detail,
+use `pendingObservationId` instead of `archivedObservationIds`, exactly
+one `currentObservationIds` entry, and `proof: "visible-table-composite"`.
+The new capture must independently show the structural traits at the same
+profile. This proves the visible structure, not every scrollable column.
+It does not decide the original observation.
+
 In the packaged runner, `planUiPatternEvidenceDraft(...).inspectReplacements(pin)`
 returns the verified `metadata` and a pinned `image(id, side)` reader without
-starting Review. No proposal file or JSON output is accepted as a receipt
-or approval input. An eventual actionable decision needs explicit policy
-support for a cross-pack replacement group, including exactly which archived
-obligations an owner may supersede prospectively and which current evidence
-becomes eligible in their place. Today, native owner replacement applies
-only to verified pairs in the same planned primary pack. Do not collect a
-Yes/No on a proposal that the current gate cannot act on.
+starting Review. To review an actionable proposal in the unified app, use
+`review --staged-evidence` with the same stage and proposal arguments, plus
+`--ui-pattern-replacement-policy <repo-relative-json>`. Start with this JSON,
+using the verified proposal hash:
+
+```json
+{
+  "kind": "ux-guard-prospective-replacement-policy",
+  "version": 1,
+  "proposalHash": "<proposalHash>",
+  "receipts": []
+}
+```
+
+An explicit Yes records one separate receipt bound to the exact group and
+latest saved draft or ordinary receipt. Leave pending does not write
+anything. After review, the trusted runner pins the disclosed `path` and bare
+`sha256` in `receipts`. A draft change requires the group to be reopened against
+that draft. A pinned Yes settles only the named obligation for this
+prospective baseline: it does not change previous decisions, carry history,
+set a style reference, or activate anything.
+
+Run `patterns evidence-review --format json` with the same proposal and policy
+to check the result without staging or activating a baseline. If earlier
+independently verified supplemental proof also applies, pass its pin document
+with `--ui-pattern-supplemental-proof <repo-relative-json>`. `prospective`
+reports the approval gate's blocking count, receipt effects and eligibility;
+an eligible result is not a recorded baseline approval. For packaged callers,
+pass `prospectiveReplacementContext({root, path, plan, pin, policy})` to
+`verifyUiPatternRefreshApprovals`, along with any separate `supplementalProof`.
+Without the explicit policy and trusted receipt pins the standard check is
+unchanged.
 
 #### Optional model first pass
 

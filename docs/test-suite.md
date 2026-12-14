@@ -1,6 +1,6 @@
 # Test suite catalog
 
-ux-guard has exactly 387 named generic tests. This catalog was built from the test
+ux-guard has exactly 391 named generic tests. This catalog was built from the test
 names discovered by Node's test runner, not from a feature checklist. Run
 `npm test` to execute them and `npm run check:test-catalog` to verify that this
 page still matches the test files and names.
@@ -423,7 +423,7 @@ application.
 - `local ID proof rejects duplicate, dangling, multiple and changed accessibility targets` — Proves ambiguous descriptions, broken references, changed meaning and unrelated references remain unmatched.
 - `local ID proof does not match bare IDs, changed structure or attributes, and unqualified paint` — Proves neither unstable visual context nor a different element can reuse an existing disposition.
 
-## `test/ui-pattern-reaudit-carry.test.mjs` (14 tests)
+## `test/ui-pattern-reaudit-carry.test.mjs` (18 tests)
 
 - `pinned supplemental notification proof discharges only its exact historical approval obligation` — Verifies a separate paint capture clears one historical obligation without granting membership or altering the legacy gate.
 - `supplemental approval proof rejects changed meaning, mixed pins, tampering and repeat claims` — Verifies the independently bound proof fails for changed state, scope, association, incompatible artifacts, or reuse.
@@ -432,6 +432,10 @@ application.
 - `current family evidence cannot cast or borrow an individual membership choice` — Rejects a new membership, inadequate or individual decisions, and the wrong manifest pin.
 - `replacement proposals verify separate captures without taking approval or lineage credit` — Reopens exact separate images in native Review without changing the saved draft, archive, or approval gate.
 - `replacement proposals reject stale pins and altered, ambiguous, or out-of-scope evidence` — Requires the exact archived authority and current scope, validated report and envelopes, and unique archived and current observations.
+- `only an explicitly recorded and independently pinned replacement clears its historical obligation` — Requires a same-origin affirmative receipt and trusted pin, and leaves separate family coverage and original history intact.
+- `prospective replacement authority fails closed on newer drafts, edits and cross-scope pins` — Binds authority to the latest exact native stage and ordinary draft or receipt.
+- `scrolling tab replacements need a fully painted selected tab and every uniquely identified control` — Rejects missing or clipped tab controls and missing panel relationships.
+- `a same-profile table replacement covers one undecided current row without voting or covering its history` — Requires expanded detail at the exact profile, preserves the original, and rejects subsequently decided rows.
 - `native handoff persists only exact unchanged choices and preserves provenance on reopen and later Save` — Carries an exact scoped decision, leaves changed state pending, and preserves newer successor work.
 - `native handoff separates changed previous proof and criteria from insufficiency and cannot use a caller plan or unbound proof` — Rejects a forged plan and changed report, and distinguishes missing, insufficient, and changed evidence without overwriting separate work.
 - `a fresh independently bound re-audit carries exact reviewed screenshots or only identical target pixels` — Rebinds uniquely matched archived proof across unrelated policy changes without adding an owner choice or accepting a forged receipt.

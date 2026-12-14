@@ -22,6 +22,9 @@ import {
 import { handoffEvidenceProgress, readEvidenceProgress, storeEvidenceProgress } from '../lib/ui-pattern-evidence-progress.mjs';
 import { evidenceDraftHandler } from '../lib/ui-pattern-evidence-draft-server.mjs';
 import {
+  prepareProspectiveReplacementReview, prospectiveReplacementContext, recordProspectiveReplacement,
+} from '../lib/ui-pattern-evidence-supersession.mjs';
+import {
   applyUiPatternVisualManifest, createUiPatternCandidate, createUiPatternVisualManifest,
   emptyUiPatternReview, migrateUiPatternReview, prepareUiPatternReviewDraft, serializeUiPatternArtifact,
   uiPatternEvidenceReconciliation, uiPatternObservationSnapshot,
@@ -30,6 +33,7 @@ import {
 const family = semanticPatternId('contextual-guidance-alert');
 const toastFamily = semanticPatternId('toast-notification');
 const sectionFamily = semanticPatternId('section-tabs');
+const tableFamily = semanticPatternId('grouped-column-header-expandable-detail-table');
 const useCaseId = 'inspect-form';
 const journeyId = 'standard';
 const route = '/form';
@@ -66,12 +70,14 @@ function png(edit = () => {}) {
 function fixture(options = {}) {
   const toast = Boolean(options.toast);
   const tabs = Boolean(options.tabs);
-  const committed = toast || tabs;
+  const table = Boolean(options.table);
+  const committed = toast || tabs || table;
   const seed = createUiPatternCandidate({
     scan: {
       files: ['src/Form.tsx'],
       componentUsages: [{ component: 'Alert', props: { variant: 'light' }, file: 'src/Form.tsx', line: 1, column: 1 },
         ...(tabs ? [{ component: 'Tabs', props: { variant: 'default' }, file: 'src/Form.tsx', line: 3, column: 1 }] : []),
+        ...(table ? [{ component: 'Table', props: {}, file: 'src/Form.tsx', line: 4, column: 1 }] : []),
         ...(toast ? [{ component: 'Notification', props: {}, file: 'src/Form.tsx', line: 2, column: 1 }] : [])],
       occurrences: [],
     },
@@ -81,6 +87,7 @@ function fixture(options = {}) {
   const variant = seed.implementationVariants.find(({ matcher }) => matcher.component === 'Alert').id;
   const toastVariant = seed.implementationVariants.find(({ matcher }) => matcher.component === 'Notification')?.id;
   const tabVariant = seed.implementationVariants.find(({ matcher }) => matcher.component === 'Tabs')?.id;
+  const tableVariant = seed.implementationVariants.find(({ matcher }) => matcher.component === 'Table')?.id;
   const selected = { ...definition(journeyId), useCaseId };
   const automationPath = selected.automation.source;
   const automationSource = 'export const action = "publish";\n';
@@ -198,6 +205,12 @@ function fixture(options = {}) {
         status: 'recorded', selectedLabel: names[selected], strip: paint(node('tablist')),
         selected: paint(nodes.find(n => attr(n, 'aria-selected') === 'true')),
       } };
+      if (current && options.scrollTabs) {
+        paintAttestation.geometry.after = { ...bounds, width: 3 };
+        paintAttestation.geometry.before = { ...paintAttestation.geometry.after };
+        paintAttestation.geometry.intersectionRatio = 2 / 3;
+        paintAttestation.identifyingRegions['tab-strip'].strip.geometry = { ...paintAttestation.geometry };
+      }
       Object.assign(asset.source, {
         semanticPatternId: semanticPatternId('tabs-navigation'), semanticSubtype: null, semanticReason: 'Tab control.',
         patternVariantId: tabVariant, elementFingerprint: sha256('fixed-tab-identity').slice(0, 24),
@@ -206,6 +219,29 @@ function fixture(options = {}) {
           props: { variant: 'default' }, accessibility: { text: 'Account sections', describedBy: null, labelledBy: null } },
       });
       first = { dom: html, asset: { ...asset, paintAttestation } };
+    }
+    if (table) {
+      const { asset } = make({ id: prior ? 'old-table' : primary ? 'pending-table' : 'proof-table',
+        step: '1', name: prior ? 'earlier-table' : checkpoint, token: 'table' });
+      const html = '<main><table aria-label="Items">' +
+        '<thead><tr><th colspan="2">Group</th></tr><tr><th>Name</th><th>Status</th></tr></thead>' +
+        `<tbody><tr tabindex="0" aria-label="Detail for One" aria-expanded="${primary || prior || !options.collapsedTable}"><td>One</td><td>Ready</td></tr>` +
+        `<tr><td colspan="2">${prior ? 'Archived' : primary ? 'Original' : 'Filtered'} detail</td></tr></tbody></table></main>`;
+      const identity = capturedPaintIdentity(documentElements(parse(html)).find(node => node.tagName === 'table'));
+      Object.assign(asset.source, {
+        semanticPatternId: semanticPatternId('data-table'), semanticSubtype: null, semanticReason: 'Structured table.',
+        patternVariantId: tableVariant, elementFingerprint: sha256(asset.id).slice(0, 24),
+        domRef: { ...asset.source.domRef, sha256: sha256(html) },
+        runtime: { ...asset.source.runtime, role: null, component: 'Table', props: {},
+          ancestry: { table: true }, nativeSemantics: { tag: 'table', type: null },
+          accessibility: { ariaLabel: 'Items', text: 'Items', describedBy: null, labelledBy: null } },
+      });
+      Object.assign(asset.paintAttestation, { identityHash: identity.identityHash,
+        semanticFacts: { ...asset.paintAttestation.semanticFacts, nodeIdentityHash: identity.nodeIdentityHash } });
+      Object.assign(asset.paintAttestation.geometry, {
+        after: { ...bounds, width: 3 }, before: { ...bounds, width: 3 }, intersectionRatio: 2 / 3,
+      });
+      first = { dom: html, asset };
     }
     const pack = options.supplement && toast
       ? [make({ id: 'existing-toast', step: '1', name: checkpoint, token: 'toast-999999999',
@@ -238,7 +274,8 @@ function fixture(options = {}) {
     });
     const files = { [policyPath]: format(policy), [reportPath]: format(report), [discoveryPath]: serializeUiPatternArtifact(producer) };
     const declarations = pack.map(({ asset, dom }) => {
-      const image = png(prior && options.handoffPrevious ? raw => { raw[1] = 55; } :
+      const image = png(table && !prior ? raw => { raw[17] = primary ? 30 : 100; } :
+        prior && options.handoffPrevious ? raw => { raw[1] = 55; } :
         !prior && options.visual ? raw => { raw[options.visual === 'crop' ? 17 : 1] = 123; } : undefined);
       if (!prior && options.visual === 'invalid-crc') image[image.length - 1] ^= 1;
       files[asset.path] = image;
@@ -246,11 +283,15 @@ function fixture(options = {}) {
       return { ...asset, sha256: `sha256:${createHash('sha256').update(image).digest('hex')}` };
     });
     if (!prior && options.ambiguous) declarations.push({ ...declarations[0], id: 'ambiguous-peer' });
+    const inventory = { version: 1, controls: options.scrollTabs && !prior && !primary ?
+      documentElements(parse(first.dom)).filter(node => attr(node, 'role') === 'tab').slice(0, options.missingAtomic ? 1 : 2)
+        .map((node, i) => ({ nodeIdentityHash: capturedPaintIdentity(node).nodeIdentityHash,
+          kind: 'tab', label: i ? 'Monitoring' : 'Settings', status: i && options.clippedAtomic ? 'offscreen' : 'painted' })) : [] };
     if (options.supplement) {
       const checkpoints = declarations.map(asset => ({
         step: Number(asset.source.step), name: asset.source.checkpoint, route: asset.source.route,
         screenshot: { path: asset.path, sha256: asset.sha256.slice(7), width: 4, height: 4 },
-        dom: asset.source.domRef, observationIds: [asset.id], atomicControls: { version: 1, controls: [] },
+        dom: asset.source.domRef, observationIds: [asset.id], atomicControls: inventory,
       }));
       const envelope = {
         kind: 'ux-guard-ui-pattern-context-envelope', version: 2, canonicalHash: '',
@@ -286,10 +327,10 @@ function fixture(options = {}) {
           checkpointCount: pack.length, observationCount: declarations.length }],
         atomicCheckpoints: declarations.slice(0, pack.length).map(asset => ({
           useCaseId, journeyId, variantId: journeyId, step: asset.source.step, checkpoint: asset.source.checkpoint,
-          imageSha256: asset.sha256, inventory: { version: 1, controls: [] },
+          imageSha256: asset.sha256, inventory,
         })),
       },
-      patterns: (tabs ? [tabVariant] : toast ? [variant, toastVariant] : [variant]).flatMap(patternId => {
+      patterns: (tabs ? [tabVariant] : table ? [tableVariant] : toast ? [variant, toastVariant] : [variant]).flatMap(patternId => {
         const assets = declarations.filter(asset => asset.source.patternVariantId === patternId);
         return assets.length ? [{ patternId, status: 'available', reason: null, contextReason: null, assets }] : [];
       }),
@@ -299,7 +340,8 @@ function fixture(options = {}) {
     return { files, manifest, ref: { path, sha256: digest(files[path]) } };
   };
   const attach = pack => applyUiPatternVisualManifest(seed, pack.manifest, { ...pack.ref,
-    ...(tabs ? { tabPatternModelVersion: 1, resolveDomSnapshot: ref => pack.files[ref.path] } : {}) });
+    ...(tabs ? { tabPatternModelVersion: 1 } : {}),
+    ...(tabs || table ? { resolveDomSnapshot: ref => pack.files[ref.path] } : {}) });
   const archived = buildPack(oldPolicy, seed, 'old-observation', true);
   const earlier = attach(archived);
   if (options.changedCriterion) {
@@ -311,7 +353,8 @@ function fixture(options = {}) {
   }
   const original = emptyUiPatternReview(paths.candidate, earlier.canonicalHash);
   const choices = [
-    ...(tabs ? [[sectionFamily, 'reviewed-tab']] : options.toast === 'only' ? [] : [[family, 'old-observation']]),
+    ...(tabs ? [[sectionFamily, 'reviewed-tab']] : table ? [[tableFamily, 'old-table']] :
+      options.toast === 'only' ? [] : [[family, 'old-observation']]),
     ...(toast ? [[toastFamily, 'toast-archive']] : []),
     ...(options.supplement && toast ? [[toastFamily, 'existing-toast']] : []),
   ];
@@ -482,16 +525,20 @@ test('current family evidence cannot cast or borrow an individual membership cho
 });
 
 function replacementFixture(options = {}) {
-  const { supplementalProof: pin, ...context } = fixture({ tabs: true, supplement: true, ...options });
+  const { supplementalProof: pin, ...context } = fixture({ tabs: !options.table, supplement: true, ...options });
   const previous = loadUiPatternReviewContext(pin.archive.root, paths, { requireSaved: true });
   const discovery = JSON.parse(readFileSync(join(context.evidenceRoot, pin.discoveryPath), 'utf8'));
   const next = { ...context, root: context.evidenceRoot, evidenceRoot: undefined,
     discovery: { canonicalHash: discovery.canonicalHash, sha256: sha256(readFileSync(join(context.evidenceRoot, pin.discoveryPath), 'utf8')) } };
   const plan = planUiPatternEvidenceDraft(previous, next, pin.archive.root);
-  const { tabLineage, ...pack } = pin.supplements[0];
+  const { tabLineage, links, ...pack } = pin.supplements[0];
+  const group = options.table ? { patternId: tableFamily, pendingObservationId: 'pending-table',
+    currentObservationIds: ['proof-table'], proof: 'visible-table-composite' } :
+    tabLineage ? { patternId: sectionFamily, archivedObservationIds: ['reviewed-tab'], currentObservationIds: ['reviewed-tab'],
+      ...(options.scrollTabs ? { proof: 'visible-tab-controls' } : {}) } :
+      { patternId: family, archivedObservationIds: ['old-observation'], currentObservationIds: ['fresh-observation'] };
   const input = { ...pin, kind: 'ux-guard-evidence-replacement-proposal', bindingHash: plan.bindingHash,
-    supplements: [{ ...pack, groups: [{ patternId: sectionFamily,
-      archivedObservationIds: ['reviewed-tab'], currentObservationIds: ['reviewed-tab'] }] }] };
+    supplements: [{ ...pack, groups: [group] }] };
   return { next, plan, input };
 }
 
@@ -564,6 +611,133 @@ test('replacement proposals reject stale pins and altered, ambiguous, or out-of-
   writeFileSync(join(intact.input.supplements[0].root, sample.screenshot.path), png(bytes => { bytes[3] = 9; }));
   assert.throws(() => intact.plan.inspectReplacements(intact.input), /unverified checkpoint/);
   assert.throws(() => detached.image(sample.id, 'current'), /candidate SHA-256/);
+});
+
+function enrolledReplacement(options) {
+  const { next, plan, input: pin } = replacementFixture(options);
+  const path = 'draft.json';
+  if (options?.table) {
+    const row = uiPatternEvidenceReconciliation(next.candidate, next.review, tableFamily);
+    assert.deepEqual(row.observations.map(o => [o.evidenceMode, o.evidenceStatus, o.flagged]), [['element-observation', 'new', false]]);
+  }
+  const replacementProposal = plan.inspectReplacements(pin);
+  const policy = { kind: 'ux-guard-prospective-replacement-policy', version: 1,
+    proposalHash: replacementProposal.metadata.proposalHash, receipts: [] };
+  const authority = { root: next.root, path, plan, pin, policy };
+  const { basisHash, groups: [group] } = prepareProspectiveReplacementReview(authority);
+  const choice = { decision: 'affirmative', basisHash, groupHash: group.groupHash, proposalHash: policy.proposalHash };
+  return { next, plan, path, pin, replacementProposal, policy, authority, choice };
+}
+
+test('only an explicitly recorded and independently pinned replacement clears its historical obligation', async () => {
+  const { next, plan, path, pin, replacementProposal, policy, authority, choice } = enrolledReplacement({ actionCode: true });
+  const gate = (pins, coverage = false) => {
+    const result = prospectiveReplacementContext({ ...authority, policy: { ...policy, receipts: pins } });
+    if (coverage) {
+      const { kind, bindingHash, ...base } = pin;
+      const { groups, ...pack } = base.supplements[0];
+      result.supplementalProof = { ...base, primary: { ...base.primary, reviewHash: result.review.canonicalHash },
+        supplements: [{ ...pack, coverage: [{ patternId: sectionFamily, observationId: 'reviewed-tab' }] }] };
+    }
+    return result;
+  };
+  const archive = readFileSync(join(pin.archive.root, paths.review));
+  assert.throws(() => verifyUiPatternRefreshApprovals(gate([])), /approval has 2 unresolved/);
+  const client = { ...plan, replacementProposal, replacementAuthority: authority };
+  const handle = evidenceDraftHandler({ root: next.root, path, plan: client, reload: () => client });
+  const url = new URL('http://review.invalid/api/review-evidence/draft/replacement');
+  async function submit(value, origin = url.origin) {
+    let status, payload;
+    await handle({ method: 'POST', headers: { origin, 'content-type': 'application/json' },
+      setEncoding() {}, async *[Symbol.asyncIterator]() { yield JSON.stringify(value); } },
+    { writeHead: s => { status = s; }, end: result => { payload = result; } }, url, 'draft/replacement', url.origin);
+    return { status, body: status === 403 ? payload : JSON.parse(payload) };
+  }
+  assert.equal((await submit({ ...choice, decision: 'no' })).status, 409);
+  assert.equal((await submit(choice, 'http://other.invalid')).status, 403);
+  const { status, body: { record } } = await submit(choice);
+  assert.equal(status, 201);
+  assert.deepEqual((await submit(choice)).body.record, record);
+  assert.throws(() => verifyUiPatternRefreshApprovals(gate([])), /approval has 2 unresolved/);
+  const covered = [...uiPatternRefreshApprovalReconciliations(gate([record]))][0];
+  assert.equal(covered.blocking, 1);
+  assert.deepEqual(covered.missing, []);
+  assert.equal(covered.evidenceGaps.noAcceptedElementProof, true);
+  assert.equal(covered.prospectiveReplacements[0].continuity, 'not-proven');
+  assert.equal(covered.prospectiveReplacements[0].effect, 'prospective-supersession');
+  assert.equal(covered.supplementalProof, undefined);
+  assert.throws(() => verifyUiPatternRefreshApprovals(gate([record, record])), /unique pins/);
+  assert.throws(() => verifyUiPatternRefreshApprovals(gate([{ ...record, sha256: '0'.repeat(64) }])), /missing or changed/);
+  assert.throws(() => verifyUiPatternRefreshApprovals(gate([], true)), /approval has 1 unresolved/);
+  assert.deepEqual(verifyUiPatternRefreshApprovals(gate([record], true)), []);
+  assert.deepEqual(readFileSync(join(pin.archive.root, paths.review)), archive);
+  assert.equal(readEvidenceProgress(next.root, path, plan), null);
+});
+
+test('prospective replacement authority fails closed on newer drafts, edits and cross-scope pins', () => {
+  const { next, plan, path, pin, policy, authority, choice } = enrolledReplacement({ tabs: false, extra: true });
+  const prior = recordProspectiveReplacement(authority, choice);
+  assert.throws(() => recordProspectiveReplacement({ ...authority, plan: { ...plan } }, choice), /natively rebuilt/);
+  assert.throws(() => recordProspectiveReplacement({ ...authority, pin: { ...pin, bindingHash: 'another-stage' } }, choice), /exact native evidence stage/);
+  assert.throws(() => recordProspectiveReplacement(authority, { ...choice, groupHash: 'other-family' }), /group is unknown/);
+  const saved = storeEvidenceProgress(next.root, path, plan, { bindingHash: plan.bindingHash, baseVersion: null, skipped: [],
+    decisions: [{ id: 'human-choice', disposition: 'correct', rationale: 'Separate native owner choice.' }] });
+  assert.throws(() => recordProspectiveReplacement(authority, choice), /latest draft/);
+  assert.throws(() => verifyUiPatternRefreshApprovals(prospectiveReplacementContext({
+    ...authority, policy: { ...policy, receipts: [prior] },
+  })), /stale, duplicate or wrong-scope/);
+  const fresh = prepareProspectiveReplacementReview(authority);
+  const reopened = recordProspectiveReplacement(authority, { ...choice, basisHash: fresh.basisHash });
+  const scoped = { ...authority, policy: { ...policy, receipts: [reopened] } };
+  const context = prospectiveReplacementContext(scoped);
+  assert.equal([...uiPatternRefreshApprovalReconciliations(context)][0].blocking, 0);
+  assert.throws(() => verifyUiPatternRefreshApprovals({ ...context, review: next.review }), /latest verified native stage/);
+  assert.equal(readEvidenceProgress(next.root, path, plan).version, saved.version);
+  storeEvidenceProgress(next.root, path, plan, { ...saved, baseVersion: saved.version, bindingHash: plan.bindingHash }, { complete: true });
+  assert.throws(() => verifyUiPatternRefreshApprovals(prospectiveReplacementContext(scoped)), /stale/);
+  const afterCompletion = prepareProspectiveReplacementReview(authority);
+  const terminalRecord = recordProspectiveReplacement(authority, { ...choice, basisHash: afterCompletion.basisHash });
+  assert.deepEqual(verifyUiPatternRefreshApprovals(prospectiveReplacementContext({
+    ...authority, policy: { ...policy, receipts: [terminalRecord] },
+  })), []);
+});
+
+test('scrolling tab replacements need a fully painted selected tab and every uniquely identified control', () => {
+  const { plan, input } = replacementFixture({ scrollTabs: true });
+  const [group] = plan.inspectReplacements(input).metadata.groups;
+  assert.equal(group.proof, 'visible-tab-controls');
+  assert.equal(group.continuity, 'not-proven');
+  for (const options of [{ missingAtomic: true }, { clippedAtomic: true }, { tabs: 'missing-panel' }]) {
+    const invalid = replacementFixture({ scrollTabs: true, ...options });
+    assert.throws(() => invalid.plan.inspectReplacements(invalid.input), /qualified supplemental element|qualified replacement/);
+  }
+});
+
+test('a same-profile table replacement covers one undecided current row without voting or covering its history', () => {
+  const { next, plan, path, authority, policy, choice } = enrolledReplacement({ table: true });
+  const row = context => [...uiPatternRefreshApprovalReconciliations(context)].find(row => row.patternId === tableFamily);
+  const before = row(prospectiveReplacementContext(authority));
+  assert.equal(before.observations.find(o => o.assetId === 'pending-table').evidenceStatus, 'new');
+  assert.equal(before.blocking, 2);
+  const record = recordProspectiveReplacement(authority, choice);
+  assert.deepEqual(row(prospectiveReplacementContext(authority)), before);
+  const pinned = { ...authority, policy: { ...policy, receipts: [record] } };
+  const accepted = row(prospectiveReplacementContext(pinned));
+  assert.deepEqual(accepted.observations, before.observations);
+  assert.deepEqual(accepted.missing, before.missing);
+  assert.deepEqual(accepted.evidenceGaps, before.evidenceGaps);
+  assert.equal(accepted.blocking, 1);
+  assert.equal(accepted.prospectiveReplacements[0].supersededPrimaryObservationId, 'pending-table');
+  assert.equal(accepted.prospectiveReplacements[0].effect, 'prospective-current-evidence-replacement');
+  assert.equal(readEvidenceProgress(next.root, path, plan), null);
+  storeEvidenceProgress(next.root, path, plan, { bindingHash: plan.bindingHash, baseVersion: null, skipped: [],
+    decisions: [{ id: 'pending-table', disposition: 'misclassified', rationale: 'Separate current decision.' }] });
+  assert.equal(prepareProspectiveReplacementReview(authority).groups[0].actionable, false);
+  assert.throws(() => row(prospectiveReplacementContext(pinned)), /stale/);
+  for (const options of [{ render: true }, { collapsedTable: true }]) {
+    const invalid = replacementFixture({ table: true, ...options });
+    assert.throws(() => invalid.plan.inspectReplacements(invalid.input), /same discovery, policy, commit and render profile|qualified supplemental element/);
+  }
 });
 
 test('native handoff persists only exact unchanged choices and preserves provenance on reopen and later Save', () => {
