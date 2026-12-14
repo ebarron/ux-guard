@@ -702,6 +702,31 @@ test('prospective replacement authority fails closed on newer drafts, edits and 
   })), []);
 });
 
+test('native draft reads reverify prospective proof without a separate inspection', async () => {
+  const { next, plan, path, authority, replacementProposal } = enrolledReplacement({ table: true });
+  const opened = { ...plan, replacementProposal, replacementAuthority: authority };
+  let latest = authority;
+  const handle = evidenceDraftHandler({ root: next.root, path, plan: opened, reload: options => {
+    assert.deepEqual(options, { inspectProposal: false });
+    return { ...plan, replacementAuthority: latest };
+  } });
+  async function getDraft() {
+    let status, payload;
+    await handle({ method: 'GET' }, { writeHead: value => { status = value; }, end: result => { payload = JSON.parse(result); } },
+      new URL('http://127.0.0.1/api/draft'), 'draft');
+    return { status, payload };
+  }
+  const read = await getDraft();
+  assert.equal(read.status, 200);
+  assert.deepEqual(read.payload.replacementReview, prepareProspectiveReplacementReview(authority));
+  assert.equal(read.payload.replacementProposal.proposalHash, replacementProposal.metadata.proposalHash);
+  latest = { ...authority, pin: { ...authority.pin, bindingHash: 'another-stage' } };
+  const stale = await getDraft();
+  assert.equal(stale.status, 409);
+  assert.match(stale.payload.error, /exact native evidence stage/);
+  assert.equal(readEvidenceProgress(next.root, path, plan), null);
+});
+
 test('scrolling tab replacements need a fully painted selected tab and every uniquely identified control', () => {
   const { plan, input } = replacementFixture({ scrollTabs: true });
   const [group] = plan.inspectReplacements(input).metadata.groups;
