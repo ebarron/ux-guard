@@ -350,8 +350,8 @@ cases that already explain what to reuse and what users must still be able
 to do.
 
 Start with one proposed rule. An owner reviews its scope, rationale, and
-criteria, then approves the exact revision in the repository. With a build
-that includes Design Rules, use:
+criteria, then approves the exact revision in the repository. Design Rules
+are available starting in ux-guard `0.10.0`:
 
 ```sh
 npx ux-guard design-rules validate
@@ -593,7 +593,7 @@ Selected public module subpaths:
 - `@edjbarron/ux-guard/verdicts`
 
 TypeScript `5.9.3` is an exact runtime dependency. The ux-guard tool version
-metadata is `0.9.5`; interface intent v2, owner targets v3, pattern-context
+metadata is `0.10.0`; interface intent v2, owner targets v3, pattern-context
 envelope v2, and paint attestation v2 remain additive contracts in this
 release.
 

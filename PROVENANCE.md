@@ -70,6 +70,9 @@ audit or activation authority.
 Version `0.9.5` adds capture-time identifying regions and optional control
 coverage, conservative display grouping, and evidence reconciliation that
 preserves owner intent while keeping unresolved approvals blocked on save.
+Version `0.10.0` adds the advisory Design Rules register, native use-case
+authoring and Word export, unified staged Review, and opt-in pattern style
+consistency. Pattern intent, evidence acceptance, and activation stay separate.
 
 ## Original Git blob manifest
 

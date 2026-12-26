@@ -5,6 +5,8 @@ not guaranteed before 1.0.
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-26
+
 ### Added
 
 - Add an optional [Design Rules](docs/design-rules.md) register for approved
@@ -12,6 +14,13 @@ not guaranteed before 1.0.
   exceptions. The read-only CLI offers JSON for agents and advisory
   verification against existing Browser assertions, without changing CI
   enforcement.
+- Add native use-case authoring and Word export from saved review decisions,
+  without activating the catalog.
+- Bring staged Audit, UI Patterns, and Evidence together in one local Review
+  session. Inspect candidate replacements and retain verified historical
+  evidence with explicit provenance.
+- Add opt-in pattern style consistency reporting for explicitly reviewed
+  references, with coverage gaps surfaced separately from measured drift.
 
 ### Changed
 
@@ -30,6 +39,12 @@ not guaranteed before 1.0.
   the editable review advances or the session restarts.
 - Keep staged rerun output separate from saved review inputs on Windows
   as well as macOS and Linux.
+
+### Upgrading
+
+- Regenerate fresh run evidence with `0.10.0`: current-run verification
+  requires matching producer and evaluator versions. Existing catalogs and
+  saved owner decisions do not need to be reauthored.
 
 ## [0.9.5] - 2026-12-04
 
@@ -317,6 +332,7 @@ not guaranteed before 1.0.
   a CycloneDX SBOM, package manifest, and GitHub/Sigstore attestations.
 
 [Unreleased]: https://github.com/ebarron/ux-guard/commits/main
+[0.10.0]: https://github.com/ebarron/ux-guard/releases/tag/v0.10.0
 [0.9.5]: https://github.com/ebarron/ux-guard/releases/tag/v0.9.5
 [0.9.4]: https://github.com/ebarron/ux-guard/releases/tag/v0.9.4
 [0.9.3]: https://github.com/ebarron/ux-guard/releases/tag/v0.9.3

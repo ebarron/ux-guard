@@ -42,7 +42,7 @@ import {
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PACKAGE_NAME = '@edjbarron/ux-guard';
-const PACKAGE_VERSION = '0.9.5';
+const PACKAGE_VERSION = '0.10.0';
 const TYPESCRIPT_VERSION = '5.9.3';
 const PARSE5_VERSION = '8.0.1';
 const RELEASE_WORKFLOW_PATH = '.github/workflows/release.yml';
