@@ -61,7 +61,7 @@
   },
   "dependencies": {
     "parse5": "8.0.1",
-    "typescript": "5.9.3"
+    "typescript": "7.1.2"
   },
   "scripts": {
     "check:hygiene": "node scripts/check-product-hygiene.mjs",
