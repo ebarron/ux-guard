@@ -332,9 +332,13 @@ DOM, layout, accessibility, keyboard, and overflow checks.
 
 Its read-only **Audit** tab evaluates only the exact saved revision, marks
 unsaved edits as excluded, and renders Browser UI, Agentic, and API results
-independently from the same JSON contract as `review audit`. It also exposes a
-deterministic local Markdown report path. The tab is not a separate policy
-engine or a general audit dashboard, and recommended exits remain advisory.
+independently from the same JSON contract as `review audit`. In staged
+Review, Audit verifies the saved evidence when opened and offers a read-only
+recheck. It exposes a deterministic local Markdown report path, and its
+recommended exits remain advisory.
+Pattern approval and evidence acceptance are separate decisions: approving
+a pattern does not accept its individual sightings. See the [Review
+guide](docs/use-case-review.md) for staged sessions and archive requirements.
 
 ## Design rules
 

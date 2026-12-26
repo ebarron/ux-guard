@@ -37,6 +37,10 @@ const APP = fileURLToPath(new URL('../lib/review-app/', import.meta.url));
 const VOID = new Set(['meta', 'link', 'input', 'br', 'img']);
 const nodeFetch = globalThis.fetch;
 
+function patternBadges(node) {
+  return node.querySelectorAll('span').filter((span) => span.classList.contains('badge'));
+}
+
 function validPaintAttestation(rect) {
   return {
     kind: 'ux-guard-element-paint-attestation',
@@ -1424,6 +1428,10 @@ test('UI patterns support deep-link detail, decision save feedback, and isolated
     'specimen and runtime evidence remain separate',
   );
   assert.match(panel.textContent, /1 pattern seen in approved use cases/);
+  const observedRow = panel.querySelector(`button[data-focus-key="pattern:${buttonPattern.id}"]`);
+  assert.match(observedRow.textContent, /Seen in approved use case/);
+  assert.ok(patternBadges(observedRow).every((node) =>
+    !node.textContent.includes('Seen in approved use case')));
   assert.match(
     panel.textContent,
     /Seen in approved use casesReview the dashboard · Browser journey review-dashboard-default/,
@@ -1602,7 +1610,7 @@ test('UI patterns support deep-link detail, decision save feedback, and isolated
   assert.equal(saved.review.decisions[buttonPattern.id].rationale, 'Owner usage rationale');
   assert.deepEqual(saved.review.decisions[buttonPattern.id].allowedContexts, ['Dialog', 'Toolbar']);
   assert.match(panel.textContent, /Saved rationale: Owner usage rationale/);
-  assert.match(document.getElementById('pattern-detail-title').parentNode.textContent, /ApprovedSaved decision/);
+  assert.equal(patternBadges(document.getElementById('pattern-detail-title').parentNode)[0]?.textContent, 'Approved');
   assert.equal(saved.review.candidate.canonicalHash, candidate.canonicalHash);
   const reloaded = await nodeFetch(`${server.origin}/api/state`, {
     headers: { 'X-UX-Guard-Token': server.token },
@@ -1824,17 +1832,21 @@ test('semantic pattern catalog reviews variants and observations with accessible
   const panel = document.getElementById('panel-ui-patterns');
   assert.match(
     panel.textContent,
-    /21 approvable patterns1 superseded reconciliation records7 nested supporting variants2 unmatched evidence records5 reviewed debt categories/,
+    /21 approvable patterns1 superseded history records7 nested supporting variants2 unmatched evidence records5 reviewed debt categories/,
   );
   assert.match(panel.textContent, /Typography2 semantic candidates/);
   assert.match(panel.textContent, /Data display8 semantic candidates/);
-  assert.match(panel.querySelectorAll('button[data-list-item]').find((row) =>
-    row.textContent.startsWith('Data table')).textContent, /Data tableSuperseded/);
-  assert.match(panel.textContent, /Standard data tableCandidate/);
-  assert.match(panel.textContent, /Grouped column-header tableCandidate/);
-  assert.match(panel.textContent, /Sectioned body tableCandidate/);
-  assert.match(panel.textContent, /Expandable detail tableCandidate/);
-  assert.match(panel.textContent, /Grouped-header, sectioned-body tableCandidate/);
+  const tableHistory = panel.querySelectorAll('button[data-list-item]').find((row) =>
+    row.textContent.startsWith('Data table'));
+  assert.match(tableHistory.textContent, /Data tableSuperseded · history/);
+  assert.equal(patternBadges(tableHistory).length, 0);
+  for (const name of ['Standard data table', 'Grouped column-header table',
+    'Sectioned body table', 'Expandable detail table', 'Grouped-header, sectioned-body table']) {
+    const row = panel.querySelectorAll('button[data-list-item]').find((row) => row.textContent.startsWith(name));
+    assert.ok(row, name);
+    assert.match(row.textContent, /Evidence incomplete/);
+    assert.equal(patternBadges(row).length, 0);
+  }
   assert.match(panel.textContent, /Feedback and overlays1 semantic candidate/);
   assert.match(
     panel.textContent,
@@ -2015,26 +2027,26 @@ test('semantic pattern catalog reviews variants and observations with accessible
   assert.equal(
     document.getElementById('save').disabled,
     false,
-    'one clean Approved choice enables the persistent pattern save action',
+    'the status choice creates a draft that can be validated on Save',
   );
   const familyDefault = document.getElementById(
     `family-evidence-disposition-${primary.id}`,
   );
   assert.equal(
     familyDefault.value,
-    'correct',
-    'approval accepts current valid family evidence in the same deliberate action',
+    'inherited',
+    'choosing Approved does not create a family-wide evidence decision',
   );
   assert.match(
     panel.textContent,
-    /Family approval accepts 9 current valid element observations except 2 recorded exceptions/,
+    /The pattern decision does not accept sightings/,
   );
   assert.equal(
     document.getElementById(
       'evidence-disposition-primary-runtime-9',
     ).value,
     'misclassified',
-    'automatic family acceptance preserves an existing observation exception',
+    'choosing Approved preserves an existing observation exception',
   );
   document.getElementById(
     `family-evidence-disposition-${primary.id}`,
@@ -2452,6 +2464,10 @@ test('Secondary treatment usage groups expose related context without changing o
   for (const [key, label] of rows) {
     assert.equal(document.getElementById(`pattern-evidence-variant-secondary-${key}`).textContent, label);
   }
+  assert.match(panel.textContent, /Is this Console sighting a supporting action\?/);
+  assert.match(panel.textContent, /without approving the pattern or other examples/);
+  assert.match(panel.textContent, /2 other sightings show a shared style/);
+  assert.doesNotMatch(panel.querySelector(`button[data-focus-key="pattern:${secondary}"]`).textContent, /Choose decision/);
   assert.match(panel.textContent, /decision concerns when to use a supporting action/);
   assert.match(panel.textContent, /paint-attested records \(not usage proof\)/);
   assert.match(panel.textContent, /3 cropped treatment observations/);
@@ -2462,6 +2478,12 @@ test('Secondary treatment usage groups expose related context without changing o
   link.click();
   assert.match(panel.textContent, /Context only — not element proof/);
   assert.match(panel.textContent, /inspect · default · one · \/inspect · popup/);
+  const queue = () => panel.querySelector('[data-focus-key="pattern-needs-review"]');
+  queue().click();
+  assert.equal(panel.querySelector(`button[data-focus-key="pattern:${secondary}"]`), null);
+  queue().click();
+  panel.querySelector(`button[data-focus-key="pattern:${secondary}"]`).click();
+  assert.match(panel.textContent, /Is this Console sighting a supporting action\?/);
   assert.equal(readFileSync(join(root, DEFAULT_UI_PATTERN_PATHS.review), 'utf8'), reviewText);
 });
 
@@ -2728,6 +2750,10 @@ test('context-only diagnostics stay outside approval while mixed element proof s
     undefined,
     'browser-only edits do not mutate the saved review',
   );
+  const defaultControl = document.getElementById(`family-evidence-disposition-${primary.id}`);
+  assert.equal(defaultControl.value, 'inherited');
+  defaultControl.value = 'correct';
+  defaultControl.dispatchEvent(makeEvent('change'));
   document.getElementById('save').click();
   await until(
     () => !document.getElementById('save-confirmation').hidden,
@@ -2788,7 +2814,7 @@ test('context-only diagnostics stay outside approval while mixed element proof s
     document.getElementById(
       `family-evidence-disposition-${navigation.id}`,
     ).value,
-    'correct',
+    'inherited',
   );
   document.getElementById('save').click();
   assert.equal(document.getElementById('save-issues').hidden, false);
@@ -2942,6 +2968,13 @@ test('feedback taxonomy renders independent families and a read-only superseded 
       checkpoint: 'save-complete',
       semanticReason: 'Transient status follows a completed event.',
     }),
+    asset({
+      id: 'feedback4',
+      component: 'Alert',
+      subtype: 'inline-alert',
+      checkpoint: 'second-validation-failed',
+      semanticReason: 'A new observation of persistent error feedback.',
+    }),
   ];
   candidate = applyUiPatternVisualManifest(
     candidate,
@@ -2972,6 +3005,21 @@ test('feedback taxonomy renders independent families and a read-only superseded 
     rationale: 'Preserved pre-split decision.',
     allowedContexts: ['Legacy broad feedback'],
   };
+  review.version = 3;
+  for (const [patternId, observationId] of [[ids.toast, 'feedback3'], [ids.validation, 'feedback2']]) {
+    review.decisions[patternId] = { status: 'approved', rationale: 'Previously accepted scope.', allowedContexts: [] };
+    const proof = candidate.patterns.find(({ id }) => id === patternId).visualEvidence.assets
+      .find(({ id }) => id === observationId);
+    review.evidenceReviews[patternId] = {
+      snapshot: { [observationId]: uiPatternObservationSnapshot(proof) },
+      familyDefault: { disposition: 'correct', rationale: null },
+      variantDefaults: {}, observationOverrides: {},
+    };
+  }
+  const terminal = candidate.patterns.find((pattern) =>
+    !Object.values(ids).includes(pattern.id) && !pattern.primitiveReference && !pattern.supersededBy?.length &&
+    pattern.matcher.kind === 'semantic-pattern');
+  review.decisions[terminal.id] = { status: 'prohibited', rationale: 'Existing decision.', allowedContexts: [] };
   review.canonicalHash = '';
   review.canonicalHash = `sha256:${sha256(review)}`;
   mkdirSync(join(root, 'ux-guard'), { recursive: true });
@@ -2984,7 +3032,7 @@ test('feedback taxonomy renders independent families and a read-only superseded 
     serializeUiPatternArtifact(review),
   );
 
-  const { document } = await loadApp(t, {
+  const { document, window } = await loadApp(t, {
     root,
     initialRoute:
       `&tab=ui-patterns&pattern=${encodeURIComponent(ids.guidance)}`,
@@ -2992,7 +3040,7 @@ test('feedback taxonomy renders independent families and a read-only superseded 
   const panel = document.getElementById('panel-ui-patterns');
   assert.match(
     panel.textContent,
-    /13 approvable patterns1 superseded reconciliation record/,
+    /13 approvable patterns1 superseded history record/,
   );
   for (const label of [
     'Contextual or dialog guidance alert',
@@ -3012,6 +3060,52 @@ test('feedback taxonomy renders independent families and a read-only superseded 
         `input[name="pattern-status-${ids.guidance}"]`,
       ),
   );
+  const row = (id) => panel.querySelector(`button[data-focus-key="pattern:${id}"]`);
+  const detail = () => panel.querySelectorAll('section').find((node) => node.classList.contains('pattern-detail'));
+  const taskFilter = () => panel.querySelector('[data-focus-key="pattern-needs-review"]');
+  const next = () => detail().querySelectorAll('p').find((node) =>
+    node.classList.contains('pattern-next-action')).querySelector('button');
+  assert.equal(patternBadges(row(ids.toast))[0]?.textContent, 'Approved');
+  assert.equal(patternBadges(row(ids.validation))[0]?.textContent, 'Review evidence');
+  assert.match(row(ids.validation).textContent, /Saved decision: Approved/);
+  assert.equal(patternBadges(row(ids.guidance))[0]?.textContent, 'Choose decision');
+  assert.equal(patternBadges(row(ids.legacy)).length, 0);
+  assert.match(row(terminal.id).textContent, /Prohibited/);
+  assert.equal(patternBadges(row(terminal.id)).length, 0);
+  assert.match(taskFilter().textContent, /Needs review \(2\)/);
+  taskFilter().click();
+  assert.match(window.location.hash, /pattern-status=needs-review/);
+  assert.equal(panel.querySelectorAll('button[data-list-item]').length, 2);
+  assert.equal(row(ids.toast), null);
+  assert.equal(row(ids.legacy), null);
+  assert.equal(row(terminal.id), null);
+  row(ids.guidance).click();
+  assert.match(next().parentNode.textContent, /choose and save a pattern decision/i);
+  next().click();
+  assert.equal(document.activeElement.id, 'pattern-decision-title');
+  assert.ok(document.querySelector(`input[data-focus-key="pattern-status:${ids.guidance}:approved"]`));
+  row(ids.validation).click();
+  assert.match(next().parentNode.textContent, /new or changed observation/);
+  next().click();
+  assert.equal(document.activeElement.getAttribute('data-focus-key'), 'evidence-review:feedback4');
+  const accept = detail().querySelector('[data-focus-key="evidence-accept:feedback4"]');
+  assert.equal(accept.textContent, 'Accept this evidence');
+  accept.click();
+  assert.equal(patternBadges(row(ids.validation))[0]?.textContent, 'Save review');
+  next().click();
+  assert.equal(document.activeElement.id, 'save');
+  document.getElementById('save').click();
+  await until(() => !document.getElementById('save-confirmation').hidden, 'fresh observation saved');
+  assert.match(taskFilter().textContent, /Needs review \(1\)/);
+  assert.equal(row(ids.validation), null, 'the completed row leaves the action queue');
+  assert.match(detail().textContent, /outside the current filters/, 'saving keeps the active review open');
+  assert.equal(patternBadges(detail())[0]?.textContent, 'Approved');
+  taskFilter().click();
+  row(terminal.id).click();
+  assert.equal(patternBadges(detail()).length, 0);
+  assert.match(detail().textContent, /Prohibited/);
+  assert.ok(!detail().querySelectorAll('p').some((node) => node.classList.contains('pattern-next-action')));
+  row(ids.guidance).click();
   const familyDisposition = document.getElementById(
     `family-evidence-disposition-${ids.guidance}`,
   );
@@ -3031,15 +3125,22 @@ test('feedback taxonomy renders independent families and a read-only superseded 
     .querySelectorAll('button[data-list-item]')
     .find((button) => /Alert and notification feedback/.test(button.textContent))
     .click();
-  assert.match(panel.textContent, /Superseded · reconciliation required/);
+  assert.match(panel.textContent, /Superseded pattern · read-only history/);
   assert.match(
     panel.textContent,
     /saved Approved decision remains preserved.*not inherited/s,
   );
   assert.match(
     panel.textContent,
-    /Severity icons communicate severity; × communicates dismissal/,
+    /No action is needed on this historical record/,
   );
+  assert.match(detail().textContent, /Contextual or dialog guidance alert · No saved decision/);
+  assert.match(detail().textContent, /Toast notification · Saved decision: Approved/);
+  assert.equal(patternBadges(detail()).length, 0);
+  detail().querySelectorAll('button').find((button) => button.textContent === 'Toast notification').click();
+  assert.equal(document.getElementById('pattern-detail-title').textContent, 'Toast notification');
+  assert.equal(document.activeElement.id, 'pattern-detail-title');
+  row(ids.legacy).click();
   assert.equal(
     panel
       .querySelectorAll('fieldset')
@@ -3206,7 +3307,7 @@ test('Boolean taxonomy renders independent behavior families and a read-only sup
   const panel = document.getElementById('panel-ui-patterns');
   assert.match(
     panel.textContent,
-    /13 approvable patterns1 superseded reconciliation record/,
+    /13 approvable patterns1 superseded history record/,
   );
   for (const label of [
     'Checkbox selection',
@@ -3258,7 +3359,7 @@ test('Boolean taxonomy renders independent behavior families and a read-only sup
       /Boolean and single-choice field/.test(button.textContent),
     )
     .click();
-  assert.match(panel.textContent, /Superseded · reconciliation required/);
+  assert.match(panel.textContent, /Superseded pattern · read-only history/);
   assert.match(
     panel.textContent,
     /saved Approved decision remains preserved.*not inherited/s,
@@ -3433,6 +3534,8 @@ test('the Audit tab shows the saved advisory result and excludes unsaved edits',
     document.body,
     'a cold deep link does not steal focus while audit data loads',
   );
+  assert.equal(document.getElementById('review-navigation').hidden, false);
+  assert.match(document.getElementById('panel-audit').textContent, /Evaluating the exact saved revision/);
   releaseAudit();
   await until(
     () =>
@@ -3742,8 +3845,8 @@ test('the Audit tab shows the saved advisory result and excludes unsaved edits',
     'View audit and direct audit entry use the same route state',
   );
   await until(
-    () => /Opened the saved audit for Review the dashboard/.test(document.getElementById('status').textContent),
-    'audit deep-link announcement',
+    () => /Definition status: Approved in saved review/.test(audit.textContent),
+    'audit deep link rechecks the saved revision before rendering',
   );
   assert.match(
     document.getElementById('panel-audit').textContent,
@@ -3853,6 +3956,8 @@ test('Audit area routes, nested tabs, history, and main-tab status links stay al
     .filter(({ className }) => className.includes('audit-overview-card'));
   assert.equal(overviewCards.length, 4);
   assert.match(audit.textContent, /Good \d+Needs attention \d+/);
+  assert.match(overviewCards[2].textContent, /UI patternsGood \d+Other report results \d+.*not count owner tasks/);
+  assert.doesNotMatch(overviewCards[2].textContent, /Needs attention/);
   assert.equal(document.getElementById('audit-search'), null);
   assert.doesNotMatch(audit.textContent, /Technical evidence and provenance/);
 
@@ -3893,6 +3998,7 @@ test('Audit area routes, nested tabs, history, and main-tab status links stay al
     window.location.hash,
     '#tab=audit&audit-area=surfaces&subject=workflow%3Abulk-import',
   );
+  await until(() => /Ownership is unclear/.test(audit.textContent), 'rechecked surface Audit');
   assert.match(audit.textContent, /Ownership is unclear/);
 
   document.getElementById('tab-coverage').click();
@@ -3911,6 +4017,7 @@ test('Audit area routes, nested tabs, history, and main-tab status links stay al
     window.location.hash,
     '#tab=audit&audit-area=surfaces&subject=workflow%3Abulk-import',
   );
+  await until(() => /Ownership is unclear/.test(audit.textContent), 'reopened surface Audit');
   assert.match(audit.textContent, /Ownership is unclear/);
 
   document.getElementById('audit-area-tab-ui-patterns').click();
@@ -3918,6 +4025,8 @@ test('Audit area routes, nested tabs, history, and main-tab status links stay al
     `button[data-focus-key="audit-pattern:${patternId}"]`,
   );
   assert.ok(patternRow);
+  assert.equal(patternBadges(patternRow).length, 0);
+  assert.match(audit.textContent, /not an owner-action queue/);
   patternRow.click();
   assert.equal(
     window.location.hash,
@@ -3938,6 +4047,7 @@ test('Audit area routes, nested tabs, history, and main-tab status links stay al
     `#tab=audit&audit-area=ui-patterns&pattern=${patternId}`,
   );
 
+  await until(() => /Pending classification/.test(audit.textContent), 'rechecked pattern Audit');
   document.getElementById('audit-area-tab-catalog-evidence').click();
   assert.match(audit.textContent, /Catalog activationOff/);
   const provenance = audit

@@ -18,6 +18,7 @@ import { REVIEW_AGENT_PROMPTS } from '../lib/review-command.mjs';
 import { reviewRerunMarkerPath } from '../lib/review-rerun.mjs';
 import { DEFAULT_REVIEW_PATHS, evaluateReview, saveReview, stageAuthoredDefinition } from '../lib/review-store.mjs';
 import { policyDigest, sha256 } from '../lib/run-contract.mjs';
+import { loadUiPatternReviewContext, saveUiPatternReview } from '../lib/ui-pattern-store.mjs';
 import {
   createUiPatternCandidate, createUiPatternCatalog, createUiPatternVisualManifest, emptyUiPatternReview,
   parseUiPatternCandidate, parseUiPatternReview,
@@ -938,45 +939,65 @@ test('combined Review verifies the archived pattern catalog apart from the stage
     '--ui-pattern-prior-pack-root', archive, '--ui-pattern-output-dir', 'out/draft'];
   const standalone = await invoke('patterns', 'evidence-review', ...evidence, '--format', 'json');
   assert.equal(standalone.code, 0, standalone.err);
-  const output = capture();
-  let serve;
-  const address = new Promise((resolve, reject) => {
-    const write = output.io.out.write;
-    output.io.out.write = chunk => {
-      write(chunk);
-      const link = /Open (http:\/\/127\.0\.0\.1:\d+)\/#token=([a-f0-9]{64})/.exec(output.out);
-      if (link) resolve(link);
+  const archivedReviewPath = `${archive}/${reviewPath}`;
+  const archivedBytes = read(archivedReviewPath);
+  const launch = ['review', '--no-open', '--base', 'HEAD', '--staged-evidence',
+    '--journey-report', project.journeys.report, ...evidence];
+  const firstWritable = saveUiPatternReview(loadUiPatternReviewContext(root, {
+    candidate: candidatePath, review: reviewPath, preview: previewPath,
+  }), savedReview).review;
+  assert.equal(firstWritable.revision, savedReview.revision + 1);
+  async function open() {
+    const output = capture();
+    let serve;
+    const [, origin, token] = await new Promise((resolve, reject) => {
+      const write = output.io.out.write;
+      output.io.out.write = chunk => {
+        write(chunk);
+        const link = /Open (http:\/\/127\.0\.0\.1:\d+)\/#token=([a-f0-9]{64})/.exec(output.out);
+        if (link) resolve(link);
+      };
+      serve = main(['--root', root, ...launch], output.io);
+      serve.then(code => reject(new Error(`Review exited ${code}: ${output.err}`)), reject);
+    });
+    const headers = { 'x-ux-guard-token': token, origin };
+    const get = path => fetch(`${origin}${path}`, { headers });
+    const post = (path, value) => fetch(`${origin}${path}`, { method: 'POST',
+      headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify(value) });
+    const close = async () => {
+      await post('/api/close', {});
+      assert.equal(await serve, 0);
     };
-    serve = main(['--root', root, 'review', '--no-open', '--base', 'HEAD', '--staged-evidence',
-      '--journey-report', project.journeys.report, ...evidence], output.io);
-    serve.then(code => reject(new Error(`Review exited ${code}: ${output.err}`)), reject);
-  });
-  const [, origin, token] = await address;
-  const headers = { 'x-ux-guard-token': token, origin };
-  const get = path => fetch(`${origin}${path}`, { headers });
-  t.after(async () => {
-    await fetch(`${origin}/api/close`, { method: 'POST',
-      headers: { ...headers, 'content-type': 'application/json' }, body: '{}' });
-    await serve;
-  });
+    return { get, post, close };
+  }
+  let session = await open();
+  t.after(async () => { await session?.close(); });
+  const get = path => session.get(path);
   const standaloneAudit = await invoke('review', 'audit', '--base', 'HEAD', '--format', 'json');
   assert.equal(standaloneAudit.code, 0, standaloneAudit.err);
   const before = listFiles(root);
   const state = await (await get('/api/state')).json();
   assert.equal(state.evidenceDraft, true);
+  assert.equal(state.patterns.review.revision, firstWritable.revision);
   assert.equal(state.rerunHandoff.context.savedReview.sha256, sha256(read(ctx.reviewPath)));
   const auditPath = '/api/audit';
   const evidencePayload = await (await get('/api/review-evidence/draft')).json();
   assert.equal(evidencePayload.bindingHash, JSON.parse(standalone.out).bindingHash);
+  assert.equal(evidencePayload.revision, savedReview.revision);
   assert.equal(evidencePayload.checkpoint, null);
   async function audit() {
     const response = await get(auditPath);
     const payload = await response.json();
     assert.equal(response.status, 200, payload.error);
+    const timing = response.headers.get('server-timing');
+    for (const phase of ['audit-scan', 'audit-pattern-proof', 'audit-interface-evidence', 'audit-proof-recheck']) {
+      assert.match(timing, new RegExp(`\\b${phase};dur=\\d+\\.\\d+`));
+    }
     return payload;
   }
   const first = await audit();
   const { provenance, controls } = first.audit;
+  assert.equal(controls.audit.reviewedCatalog.review.revision, savedReview.revision);
   assert.equal(provenance.journeyEvidence.path, project.journeys.report);
   assert.equal(provenance.journeyEvidence.sha256, sha256(auditReport));
   assert.deepEqual(provenance.journeyEvidence, JSON.parse(standaloneAudit.out).provenance.journeyEvidence);
@@ -1000,9 +1021,70 @@ test('combined Review verifies the archived pattern catalog apart from the stage
       put(path, valid);
     }
   }
+  const presentReport = read(reportPath);
+  unlinkSync(join(root, reportPath));
+  try {
+    const missing = await get(auditPath);
+    assert.equal(missing.status, 400, 'a previous successful check cannot cover missing evidence');
+    assert.equal((await missing.json()).auditRefresh, undefined);
+  } finally {
+    put(reportPath, presentReport);
+  }
   assert.equal((await audit()).audit.canonicalHash, first.audit.canonicalHash);
   assert.deepEqual(listFiles(root), before);
   assert.ok(!listFiles(root).includes(reviewRerunMarkerPath(ctx.reviewPath)), 'loading or refreshing Audit does not start a rerun');
+
+  put(archivedReviewPath, `${archivedBytes}\n`);
+  try {
+    for (const [path, message] of [
+      ['/api/review-evidence/draft', /Archived UI-pattern review does not match/],
+      [auditPath, /Archived UI-pattern review changed since opening Evidence/],
+    ]) {
+      const response = await get(path);
+      assert.equal(response.status, 400);
+      assert.match((await response.json()).error, message);
+    }
+  } finally { put(archivedReviewPath, archivedBytes); }
+  const edit = state.patterns.review;
+  const patternId = savedCandidate.patterns[0].id;
+  edit.decisions[patternId] = { status: 'candidate', rationale: 'Separate writable intent.', allowedContexts: [] };
+  const saved = await session.post('/api/patterns/save', { review: edit });
+  const savedPayload = await saved.json();
+  assert.equal(saved.status, 200, savedPayload.error);
+  assert.equal(savedPayload.saved.revision, firstWritable.revision + 1);
+  assert.equal(read(archivedReviewPath), archivedBytes);
+  const stale = await session.post('/api/patterns/save', { review: edit });
+  assert.equal(stale.status, 400);
+  assert.match((await stale.json()).error, /revision changed/);
+  await session.close();
+  session = null;
+  const liveBytes = read(reviewPath);
+  const livePreview = read(previewPath);
+  const candidateBytes = read(candidatePath);
+  async function refuses(error) {
+    const result = await invoke(...launch);
+    assert.equal(result.code, 2, result.err);
+    assert.match(result.err, error);
+    assert.doesNotMatch(result.out, /Open http:/);
+  }
+  unlinkSync(join(root, archivedReviewPath));
+  await refuses(/Selected UI-pattern review .* unavailable/);
+  put(archivedReviewPath, archivedBytes);
+  put(candidatePath, `${candidateBytes}\n`);
+  await refuses(/exact project, saved pattern catalog, and archived pack/);
+  put(candidatePath, candidateBytes);
+  put(reviewPath, `${archivedBytes}\n`);
+  put(previewPath, serializeUiPatternArtifact(createUiPatternCatalog(savedCandidate, savedReview)));
+  await refuses(/exact project, saved pattern catalog, and archived pack/);
+  put(reviewPath, liveBytes);
+  put(previewPath, livePreview);
+  session = await open();
+  assert.deepEqual((await (await get('/api/state')).json()).patterns.review, savedPayload.patterns.review);
+  assert.equal((await (await get('/api/review-evidence/draft')).json()).bindingHash, evidencePayload.bindingHash);
+  assert.equal((await audit()).audit.canonicalHash, first.audit.canonicalHash);
+  const standaloneAfter = await invoke('patterns', 'evidence-review', ...evidence, '--format', 'json');
+  assert.equal(standaloneAfter.code, 2, 'standalone commands still require the selected review to match the archive');
+  assert.match(standaloneAfter.err, /does not bind the exact saved review bytes/);
 });
 
 test('staged rerun rejects bypasses, partial outputs, substitutes and owner changes', async () => {

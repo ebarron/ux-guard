@@ -15,6 +15,7 @@ import { networkInterfaces } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { main } from '../lib/cli.mjs';
+import { auditReadFlight } from '../lib/review-audit-flight.mjs';
 import { ReviewError } from '../lib/review.mjs';
 import {
   renderReviewAuditMarkdown,
@@ -120,7 +121,7 @@ async function started() {
   return { ctx, server };
 }
 
-async function startedWithPatternVisual() {
+async function startedWithPatternVisual({ secondary = false } = {}) {
   const ctx = prepared(reviewRepo());
   const bytes = Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
@@ -139,7 +140,7 @@ async function startedWithPatternVisual() {
       componentUsages: [
         {
           component: 'Button',
-          props: { size: 'sm', variant: 'filled' },
+          props: { size: 'sm', variant: secondary ? 'default' : 'filled' },
           file: 'src/App.tsx',
           line: 4,
           column: 3,
@@ -167,7 +168,7 @@ async function startedWithPatternVisual() {
   const target = candidate.implementationVariants.find(
     ({ category }) => category === 'controls-components',
   );
-  const manifest = createUiPatternVisualManifest({
+  const visual = {
     source: {},
     patterns: [
       {
@@ -210,8 +211,9 @@ async function startedWithPatternVisual() {
               executionStatus: 'successful',
               route: '/dashboard',
               checkpoint: 'dashboard-ready',
-              semanticPatternId: 'ui-pattern.semantic.primary-action',
+              semanticPatternId: secondary ? 'ui-pattern.semantic.secondary-action' : 'ui-pattern.semantic.primary-action',
               semanticClassification: 'classified',
+              ...(secondary ? { patternVariantId: target.id } : {}),
               elementFingerprint: 'a'.repeat(24),
               semanticReason: 'The runtime Button is the primary action.',
               runtime: { component: 'Button' },
@@ -221,7 +223,30 @@ async function startedWithPatternVisual() {
         ],
       },
     ],
-  });
+  };
+  if (secondary) {
+    const observed = visual.patterns[0].assets.find(({ kind }) => kind === 'context');
+    observed.paintAttestation = {
+      kind: 'ux-guard-element-paint-attestation', version: 1, outcome: 'painted',
+      reasonCodes: ['capture-stable', 'painted'],
+      identityHash: 'a'.repeat(24), identityStable: true, geometryStable: true,
+      geometry: {
+        before: observed.crop, after: observed.crop, visible: observed.crop,
+        viewport: { width: 1, height: 1 }, intersectionRatio: 1,
+      },
+      visibility: {
+        checkVisibilitySupported: true, checkVisibilityResult: true, effectiveOpacity: 1,
+        display: 'block', visibility: 'visible', contentVisibility: 'visible',
+      },
+      hitTest: { samples: 9, targetHits: 9 },
+    };
+    const other = structuredClone(observed);
+    other.id = 'button-popup-context';
+    other.source.elementFingerprint = 'b'.repeat(24);
+    other.paintAttestation.identityHash = 'b'.repeat(24);
+    visual.patterns[0].assets.push(other);
+  }
+  const manifest = createUiPatternVisualManifest(visual);
   candidate = applyUiPatternVisualManifest(candidate, manifest, {
     path: 'ux-guard/evidence/manifest.json',
     sha256: `sha256:${'d'.repeat(64)}`,
@@ -361,7 +386,7 @@ test('one Review session serves exact archived catalog proof and isolated eviden
   assert.equal(state.rerunHandoff.context.savedReview.revision, ctx.review.revision);
   const audited = await api(server, '/api/audit');
   assert.equal(audited.status, 200);
-  assertTiming(audited, ['review-refresh', 'audit-authority', 'audit-evaluation', 'audit-report', 'rerun-marker', 'json']);
+  assertTiming(audited, ['review-refresh', 'audit-authority', 'audit-evaluation', 'audit-publish-check', 'rerun-marker', 'audit-report', 'json']);
   assert.deepEqual((await api(server, `/api/pattern-visual-content/${digest}`)).bytes, bytes);
   const unauthorized = await call(server, { path: draft });
   assert.equal(unauthorized.status, 401);
@@ -551,15 +576,18 @@ test('pattern review API presents unresolved granular approval but rejects savin
     { review: finalizedLegacy },
   );
   assert.equal(legacyResponse.status, 200);
-  assert.equal(legacyResponse.json.patterns.review.version, 2);
+  assert.equal(legacyResponse.json.patterns.review.version, 3);
   assert.equal(
     legacyResponse.json.patterns.review.decisions[pattern.id].status,
     'approved',
   );
   assert.equal(
-    legacyResponse.json.patterns.review.evidenceReviews,
-    undefined,
+    legacyResponse.json.patterns.review.evidenceReviews[pattern.id].familyDefault,
+    null,
   );
+  const legacySave = await api(server, '/api/patterns/save', { review: finalizedLegacy });
+  assert.equal(legacySave.status, 400, 'new approvals cannot use the legacy fallback');
+  assert.match(legacySave.json.error, /approval has 1 unresolved/);
 
   const granular = structuredClone(ctx.uiPatterns.review);
   granular.decisions[pattern.id] = {
@@ -601,6 +629,58 @@ test('pattern review API presents unresolved granular approval but rejects savin
     unresolvedSave.json.error,
     /approval has 1 unresolved.*evidence item/,
   );
+});
+
+test('native Secondary review persists independent scopes without weakening evidence checks', async (t) => {
+  const { ctx, server } = await startedWithPatternVisual({ secondary: true });
+  t.after(() => server.close());
+  const id = 'ui-pattern.semantic.secondary-action';
+  const pattern = ctx.uiPatterns.candidate.patterns.find(({ id: key }) => key === id);
+  const sightings = pattern.visualEvidence.assets.filter(({ kind }) => kind === 'context');
+  assert.equal(sightings.length, 2);
+  const snapshot = Object.fromEntries(sightings.map((asset) => [asset.id, uiPatternObservationSnapshot(asset)]));
+  const example = 'button-dashboard-context';
+  async function save(review) {
+    const response = await api(server, '/api/patterns/save', { review });
+    assert.equal(response.status, 200, response.json?.error);
+    return loadUiPatternReviewContext(ctx.root).review;
+  }
+
+  const individual = structuredClone(ctx.uiPatterns.review);
+  individual.evidenceReviews[id] = {
+    snapshot, familyDefault: null, variantDefaults: {},
+    observationOverrides: { [example]: { disposition: 'correct', rationale: 'Exact example.', expected: snapshot[example] } },
+  };
+  const afterExample = await save(individual);
+  assert.equal(afterExample.decisions[id], undefined);
+  assert.deepEqual(afterExample.evidenceReviews[id], individual.evidenceReviews[id]);
+
+  const intent = structuredClone(afterExample);
+  intent.decisions[id] = { status: 'approved', rationale: 'Supporting actions only.', allowedContexts: ['Forms'] };
+  const evaluated = await api(server, '/api/patterns/evaluate', { review: intent });
+  const evidence = evaluated.json.patterns.summary.evidence[id];
+  assert.equal(evidence.counts.unreviewed, 1);
+  assert.equal(evidence.counts.flagged, 0,
+    JSON.stringify(evidence.observations.map(({ associationDiagnostic }) => associationDiagnostic)));
+  const afterIntent = await save(intent);
+  assert.deepEqual(afterIntent.evidenceReviews[id], afterExample.evidenceReviews[id]);
+  assert.equal(afterIntent.decisions[id].status, 'approved');
+  assert.throws(() => finalizeUiPatternReview(afterIntent, ctx.uiPatterns.candidate), /1 unresolved/);
+  const stale = await api(server, '/api/patterns/save', { review: intent });
+  assert.match(stale.json.error, /revision changed/);
+  assert.deepEqual(loadUiPatternReviewContext(ctx.root).review, afterIntent);
+
+  const bulk = structuredClone(afterIntent);
+  bulk.evidenceReviews[id].familyDefault = { disposition: 'correct', rationale: 'Explicitly reviewed both.' };
+  const afterBulk = await save(bulk);
+  assert.deepEqual(afterBulk.evidenceReviews[id], bulk.evidenceReviews[id]);
+  const olderShape = structuredClone(afterBulk);
+  delete olderShape.evidenceReviews;
+  olderShape.version = 2;
+  olderShape.decisions[id].rationale = 'Clarified pattern intent independently.';
+  const retry = await save(olderShape);
+  assert.deepEqual(retry.evidenceReviews[id], afterBulk.evidenceReviews[id]);
+  assert.equal(retry.decisions[id].rationale, olderShape.decisions[id].rationale);
 });
 
 test('the review API rejects cross-origin, cross-site, non-JSON, and oversized requests', async (t) => {
@@ -748,6 +828,102 @@ test('evaluate never writes files and save writes only the review and its previe
     savedWithoutHandoff.json.rerunHandoffError,
     /review was saved.*trusted revision does not resolve/i,
   );
+});
+
+test('Audit readers batch before verification and recheck when arriving after dispatch or failure', async () => {
+  const started = [Promise.withResolvers(), Promise.withResolvers(), Promise.withResolvers()];
+  const work = started.map(() => Promise.withResolvers());
+  let runs = 0;
+  const flight = auditReadFlight(() => {
+    const index = runs++;
+    started[index].resolve();
+    return work[index].promise;
+  });
+  const first = flight.read();
+  const same = flight.read();
+  await started[0].promise;
+  const later = flight.read();
+  assert.equal(first, same);
+  assert.notEqual(first, later);
+  assert.equal(runs, 1, 'a late reader does not launch a competing verifier');
+  work[0].resolve('first verified result');
+  assert.equal(await same, 'first verified result');
+  await started[1].promise;
+  assert.equal(runs, 2, 'a late reader cannot receive an already-started verification');
+  work[1].reject(new Error('proof changed'));
+  await assert.rejects(later, /proof changed/);
+  const retry = flight.read();
+  await started[2].promise;
+  work[2].resolve('reverified');
+  assert.equal(await retry, 'reverified');
+  flight.close();
+  await assert.rejects(flight.read(), /closed/);
+});
+
+test('Review does not verify Audit for shell or save and does not publish an in-flight result after authority changes', async (t) => {
+  const ctx = prepared(reviewRepo());
+  saveReview(ctx, freshReview(ctx));
+  const markerPath = reviewRerunMarkerPath(ctx.reviewPath);
+  const markerAudit = reviewAuditFixture(ctx);
+  startReviewRerun({ root: ctx.root, markerPath, audit: markerAudit, review: ctx.review });
+  completeReviewRerun({ root: ctx.root, markerPath, audit: markerAudit, review: ctx.review });
+  let calls = 0;
+  let hold;
+  let started;
+  const server = await startReviewServer(ctx, {
+    async audit() {
+      calls++;
+      const current = reviewAuditFixture(ctx);
+      started?.resolve();
+      await hold?.promise;
+      return current;
+    },
+    rerunAuthority: reviewRerunAuthorityFixture,
+  });
+  t.after(() => server.close());
+  const state = () => api(server, '/api/state');
+  const audit = () => api(server, '/api/audit');
+  assert.equal((await state()).json.auditRefresh.status, 'unchecked');
+  assert.equal(calls, 0, 'a matching completion marker alone never runs or verifies Audit');
+  assert.equal((await audit()).json.auditRefresh.status, 'current');
+  assert.equal((await state()).json.auditRefresh.status, 'unchecked', 'a prior result does not verify new readers');
+  assert.equal(calls, 1);
+  hold = Promise.withResolvers();
+  started = Promise.withResolvers();
+  const old = audit();
+  await started.promise;
+  try {
+    assert.equal((await state()).status, 200, 'the shell responds while Audit is in flight');
+    const saved = await api(server, '/api/save', { review: ctx.review });
+    assert.equal(saved.status, 200);
+    assert.equal(saved.json.saved.revision, 2);
+    assert.equal(saved.json.auditRefresh.status, 'required');
+    assert.equal(calls, 2, 'saving does not run advisory evaluation or depend on an old result');
+  } finally {
+    hold.resolve();
+  }
+  assert.equal((await old).status, 409);
+  const current = await audit();
+  assert.equal(current.status, 200);
+  assert.equal(current.json.audit.provenance.review.revision, 2);
+  assert.equal(current.json.auditRefresh.status, 'required');
+  assert.equal(calls, 3);
+
+  hold = Promise.withResolvers();
+  started = Promise.withResolvers();
+  const inFlight = audit();
+  await started.promise;
+  try {
+    writeFileSync(join(ctx.root, markerPath), '{}\n');
+  } finally {
+    hold.resolve();
+  }
+  assert.equal((await inFlight).status, 409, 'an external marker edit also invalidates publication');
+  const retry = await audit();
+  assert.equal(retry.status, 200);
+  assert.equal(retry.json.auditRefresh.status, 'required');
+  assert.match(retry.json.auditRefresh.reason, /marker is invalid/);
+  assert.equal(calls, 5);
 });
 
 test('the Audit API renders one saved JSON result as Markdown without repository writes', async (t) => {

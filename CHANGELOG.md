@@ -13,12 +13,21 @@ not guaranteed before 1.0.
   verification against existing Browser assertions, without changing CI
   enforcement.
 
+### Changed
+
+- Verify staged Audit evidence on demand and share verification across
+  overlapping requests for the same saved inputs.
+- Separate pattern approval from individual evidence acceptance. Reserve
+  pattern badges for approval and required owner action.
+
 ### Fixed
 
 - Show immediate verification feedback when recording an Evidence replacement
   and preserve focus in the queue. Keep recorded decisions distinct from
   pinned authority and report verified tab continuity separately from
   owner-approved replacements.
+- Keep staged Evidence and Audit bound to the archived pattern review when
+  the editable review advances or the session restarts.
 
 ## [0.9.5] - 2026-12-04
 

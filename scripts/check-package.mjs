@@ -94,6 +94,8 @@ const LIBRARY_FILES = [
   'ratchet.mjs',
   'review-app',
   'review-assessment-stage.mjs',
+  'review-audit-flight.mjs',
+  'review-audit-worker.mjs',
   'review-audit.mjs',
   'review-build.mjs',
   'review-command.mjs',
@@ -307,7 +309,7 @@ function verifyRepositoryBoundary() {
     const source = readFileSync(join(ROOT, 'test', name), 'utf8');
     return count + [...source.matchAll(/^test\(/gm)].length;
   }, 0);
-  assert.equal(testCount, 413);
+  assert.equal(testCount, 416);
 }
 
 function verifyPackedBoundary() {

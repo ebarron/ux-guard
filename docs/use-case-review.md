@@ -51,7 +51,10 @@ Other prompts the bundled skill understands:
   review refresh and evaluation, pattern state, evidence reconstruction and
   replacement checks, audit evaluation and report generation, and JSON
   encoding as applicable. `total` ends before response transfer and browser
-  rendering, so it is not the time the user waited.
+  rendering, so it is not the time the user waited. Audit evaluation also
+  reports assessment loading, source scan, pattern proof, interface evidence,
+  model creation, and the final scoped proof check. These subphases are
+  included in evaluation time, not additional to it.
 - For a replacement acceptance, `ux-guard:replacement-feedback` measures
   from the click to painted verification feedback. `ux-guard:replacement-queue-ready`
   measures from the click to the updated queue after a confirmed receipt;
@@ -65,6 +68,15 @@ These are elapsed times and fixed phase labels only. They are kept in the
 local terminal and browser; Review doesn't record or transmit a telemetry
 history. Compare like-for-like loads: the same inputs and initial tab, a
 fresh tab for each navigation, and no competing Review requests.
+
+For staged Review, opening the shell does not verify Audit. A matching
+completion marker only means verification is available; it is not proof
+that the inputs still match. Open Audit to verify and render the report
+from the same result. `ux-guard:audit-checking` measures the first paint of
+that feedback, and `ux-guard:audit-verified` measures the completed paint
+when the marker and verified evidence match. Returning to Audit or choosing
+its read-only recheck evaluates the current inputs again; no prior report
+is used as proof. This does not start a collector rerun or save any choice.
 
 ## Author a use case
 
@@ -542,6 +554,17 @@ To view this run in an integrated Review session, keep the same
 `--staged-evidence` inputs and add the scoped Audit bundle and rerun
 selections. The selected submitted draft must match the open Evidence
 stage; mounting the bundle does not replace that stage's saved choices.
+
+In an integrated `--staged-evidence` session, the review path has two
+separate uses. The copy at that path in `--ui-pattern-prior-pack-root`
+is the historical pattern review for Evidence and its Audit proof. The
+copy in the workspace is the editable UI Patterns review. Both must
+belong to the same candidate; the editable copy can advance without
+changing the archived proof. If they have the same revision, the bytes
+must match. Keep the archived review, submitted decisions, and proof
+inputs intact on restart. A missing or changed archive is not replaced
+by the editable review. Editing UI Patterns does not refresh the saved
+Audit or change which pattern review it assessed.
 
 The default marker path is derived from the exact review path:
 `<review-name>.audit-rerun.json`. Start never replaces an existing run. To

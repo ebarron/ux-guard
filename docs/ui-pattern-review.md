@@ -400,12 +400,20 @@ checkpoint context still reports `Not enough element evidence`, because an
 owner default cannot convert context into proof.
 
 The review header exposes one context-aware save action for use-case or
-UI-pattern intent. Choosing Approved for a semantic family accepts current
-paint-attested element evidence through a family default while preserving
-variant and observation exceptions. New, changed, flagged, insufficient, or
-missing element evidence remains explicit and reopens review; legacy Approved
-decisions load without fabricated granular evidence decisions until the owner
-edits them.
+UI-pattern drafts. Pattern intent, individual observation decisions, and
+evidence defaults are separate. Choosing **Approved** never creates an
+evidence default; accepting a sighting stages only that decision. An explicit
+default under evidence controls applies to the bound current sightings in
+that scope, preserving variant and individual exceptions. Save commits the
+pending edits together, without activating policy.
+
+The **Secondary button** detail distinguishes the neutral bordered style
+reference, optional supporting-action examples, and the separate pattern-wide
+intent. Related popup and unclassified sightings are context, not a required
+owner checklist. The native Review can record Secondary button intent without
+accepting undecided sightings; it does not waive changed or missing prior
+proof, capture requirements, or strict evidence-backed checks downstream.
+Legacy decisions and existing explicit evidence defaults are preserved.
 Observations are grouped
 by checkpoint without discarding their individual captions or provenance;
 identical checkpoint bytes may still share one hash-bound server asset.

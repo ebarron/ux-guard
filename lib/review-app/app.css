@@ -734,13 +734,20 @@ textarea[readonly] {
   white-space: nowrap;
 }
 
+/* The separate optional intent control sits immediately above Save. */
+.pattern-secondary-intent {
+  --pattern-decision-help-start: auto;
+  --pattern-decision-help-end: calc(100% + 0.35rem);
+}
+
 .pattern-decision-option[data-open] .pattern-decision-description,
 .pattern-decision-option:not([data-dismissed]):hover
   .pattern-decision-description,
 .pattern-decision-option:not([data-dismissed]):focus-within
   .pattern-decision-description {
   z-index: 20;
-  inset-block-start: calc(100% + 0.35rem);
+  inset-block-start: var(--pattern-decision-help-start, calc(100% + 0.35rem));
+  inset-block-end: var(--pattern-decision-help-end, auto);
   inset-inline: 0;
   width: auto;
   height: auto;
