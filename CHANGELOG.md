@@ -28,6 +28,8 @@ not guaranteed before 1.0.
   owner-approved replacements.
 - Keep staged Evidence and Audit bound to the archived pattern review when
   the editable review advances or the session restarts.
+- Keep staged rerun output separate from saved review inputs on Windows
+  as well as macOS and Linux.
 
 ## [0.9.5] - 2026-12-04
 
