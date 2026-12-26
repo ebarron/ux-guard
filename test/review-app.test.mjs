@@ -4992,7 +4992,8 @@ async function mountStagedEvidence(t, draft, respond = () => { throw new Error('
       const request = { route, method: init.method ?? 'GET', body: init.body && JSON.parse(init.body) };
       requests.push(request);
       if (request.method === 'GET') return Response.json(draft);
-      return Response.json(respond(request));
+      const response = await respond(request);
+      return response instanceof Response ? response : Response.json(response);
     },
   })) {
     const descriptor = Object.getOwnPropertyDescriptor(globalThis, name);
@@ -5049,13 +5050,33 @@ test('Evidence opens on one capture assessment and four separate replacement dec
   assert.deepEqual(requests.map(({ method }) => method), ['GET']);
 });
 
+test('Evidence moves verified repeats out of the queue and explains an exact visual match with missing context', async (t) => {
+  const { draft } = stagedAttentionFixture();
+  Object.assign(draft.replacementReview.groups[0], {
+    actionable: false, tabComparison: { pixelsMatch: true, issues: [], automatic: true },
+  });
+  draft.replacementReview.groups[1].tabComparison = {
+    pixelsMatch: true, issues: ['missing-context-label'], automatic: false,
+  };
+  const { id, requests } = await mountStagedEvidence(t, draft);
+  assert.match(id('replacement-count').textContent, /^3 replacement groups/);
+  const verified = id('other-proposals').querySelector('details');
+  assert.match(verified.textContent, /Earlier decision carried forward. No new approval is needed./);
+  assert.ok(verified.querySelectorAll('button').every(button => button.hidden));
+  const pending = id('actionable-proposals').querySelector('details');
+  assert.match(pending.textContent, /Visual match verified; historical continuity not verified/);
+  assert.match(pending.textContent, /Restore that label relationship and recapture/);
+  assert.ok(pending.querySelectorAll('button').some(button => !button.hidden && /Accept new captures/.test(button.textContent)));
+  assert.deepEqual(requests.map(({ method }) => method), ['GET']);
+});
+
 test('Evidence refreshes the proposal basis on either ordinary save and never changes previously saved choices', async (t) => {
   const { draft, table, saved, replacementReview } = stagedAttentionFixture();
   const expected = [...saved, { id: table.id, disposition: 'correct', rationale: '' }];
   const { id, cards, requests } = await mountStagedEvidence(t, draft, ({ route, body }) => {
     if (route === '/api/draft/replacement') {
       assert.deepEqual(body, { decision: 'affirmative', proposalHash: 'proposal', basisHash: 'complete', groupHash: 'group-0' });
-      return { record: { path: 'synthetic-receipt.json', sha256: 'digest' } };
+      return { record: { path: 'synthetic-receipt.json', sha256: 'a'.repeat(64) } };
     }
     assert.deepEqual(body.decisions.toSorted((a, b) => a.id.localeCompare(b.id)), expected.toSorted((a, b) => a.id.localeCompare(b.id)));
     if (route === '/api/draft/progress') {
@@ -5091,6 +5112,51 @@ test('Evidence refreshes the proposal basis on either ordinary save and never ch
   assert.equal(cards()[0].querySelector('fieldset').hidden, true);
   assert.deepEqual(requests.map(({ route, method }) => `${method} ${route}`),
     ['GET /api/draft', 'POST /api/draft/progress', 'POST /api/draft', 'POST /api/draft/replacement']);
+});
+
+test('Evidence shows replacement verification immediately and advances only on a confirmed receipt', async (t) => {
+  const { draft, table, saved, replacementReview } = stagedAttentionFixture();
+  const recorded = [...saved, { id: table.id, disposition: 'correct', rationale: '' }];
+  let settle;
+  const { document, id, requests } = await mountStagedEvidence(t, {
+    ...draft, saved: true, checkpoint: null, recordedDecisions: recorded, replacementReview: replacementReview('complete', true),
+  }, ({ route, body }) => {
+    assert.equal(route, '/api/draft/replacement');
+    assert.deepEqual(body, { decision: 'affirmative', proposalHash: 'proposal', basisHash: 'complete', groupHash: 'group-0' });
+    return new Promise(resolve => { settle = resolve; });
+  });
+  const action = id('actionable-proposals').children[0];
+  const accept = action.querySelector('button');
+  const state = action.querySelector('p[role="status"]');
+  accept.focus();
+  accept.click();
+  assert.equal(accept.disabled, true);
+  assert.match(accept.textContent, /Verifying and recording/);
+  assert.match(state.textContent, /Verifying evidence and recording/);
+  assert.match(id('replacement-count').textContent, /^3 replacement groups/);
+  accept.click();
+  assert.equal(requests.length, 2, 'Only one request while verification is pending');
+  settle(Response.json({ error: 'Requires the latest draft.' }, { status: 409 }));
+  await until(() => /latest draft/.test(state.textContent), 'stale rejection');
+  assert.equal(accept.disabled, false);
+  assert.match(accept.textContent, /^Accept new captures/);
+  assert.equal(document.activeElement, accept);
+  assert.match(id('replacement-count').textContent, /^3 replacement groups/);
+  assert.doesNotMatch(id('replacement-status').textContent, /recorded/);
+
+  accept.click();
+  settle({ record: { path: 'example.json' } });
+  await until(() => /Could not confirm recording/.test(state.textContent), 'uncertain response');
+  assert.match(id('replacement-count').textContent, /^3 replacement groups/);
+  assert.doesNotMatch(id('replacement-status').textContent, /recorded/);
+
+  accept.click();
+  settle({ record: { path: 'example.json', sha256: 'a'.repeat(64) } });
+  await until(() => /recorded, not pinned/.test(id('replacement-status').textContent), 'confirmed receipt');
+  assert.match(id('replacement-count').textContent, /^2 replacement groups/);
+  assert.equal(document.activeElement, id('actionable-proposals').children[0].querySelector('summary'));
+  assert.match(id('other-proposals').textContent, /example\.json/);
+  assert.deepEqual(requests.map(({ method }) => method), ['GET', 'POST', 'POST', 'POST']);
 });
 
 test('the stylesheet provides visible focus, reduced motion, and dark mode without external assets', () => {

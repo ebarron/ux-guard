@@ -7,7 +7,7 @@ description: Uses ux-guard to author or revise a use case through an interview, 
 
 Use the repository's installed `ux-guard` CLI as the source of truth. The skill
 interprets deterministic evidence and proposes reviewable next steps; it does
-not turn observations into approval.
+not turn observations into approval. Before feature changes, if supported, run `ux-guard design-rules applicable --route <route> --format json`; inspect unresolved scope and linked approved patterns and use cases, preserve the affected outcomes, and follow [Design rules](../../docs/design-rules.md) for advisory verification with existing tests.
 
 ## Find or install the local package
 

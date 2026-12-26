@@ -49,6 +49,7 @@ const RELEASE_WORKFLOW_PATH = '.github/workflows/release.yml';
 const EXPORTS = {
   './authoritative': './lib/authoritative.mjs',
   './baselines': './lib/baselines.mjs',
+  './design-rules': './lib/design-rules.mjs',
   './divider-evidence': './lib/divider-evidence.mjs',
   './interface-evidence': './lib/interface-evidence.mjs',
   './interfaces': './lib/interfaces.mjs',
@@ -77,6 +78,8 @@ const LIBRARY_FILES = [
   'catalog.mjs',
   'cli.mjs',
   'config.mjs',
+  'design-rules-command.mjs',
+  'design-rules.mjs',
   'discovery.mjs',
   'divider-evidence.mjs',
   'interface-evidence.mjs',
@@ -134,6 +137,7 @@ const LIBRARY_FILES = [
 const REVIEW_APP_FILES = ['app.css', 'app.js', 'evidence-groups.js', 'index.html', 'proof-retirement.js', 'staged-evidence.js'];
 const PACKED_FILES = [
   'docs/cli-reference.md',
+  'docs/design-rules.md',
   'docs/ratchet-model.md',
   'docs/scoring-and-backslide.md',
   'docs/test-suite.md',
@@ -303,7 +307,7 @@ function verifyRepositoryBoundary() {
     const source = readFileSync(join(ROOT, 'test', name), 'utf8');
     return count + [...source.matchAll(/^test\(/gm)].length;
   }, 0);
-  assert.equal(testCount, 397);
+  assert.equal(testCount, 413);
 }
 
 function verifyPackedBoundary() {

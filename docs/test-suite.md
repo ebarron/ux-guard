@@ -1,6 +1,6 @@
 # Test suite catalog
 
-ux-guard has exactly 397 named generic tests. This catalog was built from the test
+ux-guard has exactly 413 named generic tests. This catalog was built from the test
 names discovered by Node's test runner, not from a feature checklist. Run
 `npm test` to execute them and `npm run check:test-catalog` to verify that this
 page still matches the test files and names.
@@ -61,6 +61,20 @@ application.
 - `--base uses only the reviewed baseline from the trusted commit` — Proves working-tree edits cannot substitute candidate baselines or targets for reviewed ones.
 - `policy paths cannot escape the repository` — Proves configured policy paths are constrained to repository-relative locations.
 - `working-tree input symlinks cannot escape the repository` — Proves source scanning rejects symlinks that resolve outside the repository.
+
+## `test/design-rules.test.mjs` (11 tests)
+
+- `design rule revisions keep reviewed content and history independent` — Checks digest-bound approvals, concurrent proposals, and explicit supersession without transferring approval.
+- `design rule schema rejects ambiguous scopes and unreviewable bindings` — Refuses accidental global predicates, unsafe routes and references, incomplete cases, and implied enforcement.
+- `design rule applicability explains matches and missing permission context` — Distinguishes unknown from empty permissions, exact routes from templates, and proposed revisions from approved ones.
+- `design rule exceptions waive only the reviewed case until expiry` — Confirms an exact case exemption leaves sibling criteria untouched and ceases to apply when expired.
+- `design rule verification reads exact Browser assertions without compensating outcomes` — Preserves named passes and failures independently and marks judgment evidence unverified.
+- `design rule verification keeps stale and partial evidence visible` — Detects revised content, changed case or assertion binding, and unavailable build or scope information.
+- `design rule verification never turns skipped missing or dirty execution into a pass` — Rejects blanket success from another variant, an unrelated assertion, or unusable execution.
+- `design rule evidence rejects substitutions and cross-context assertion reuse` — Rejects changed report bytes, non-Browser evidence, duplicate cases, and assertions credited to different contexts.
+- `design rules CLI is read-only with no registry and rejects unsafe or explicitly missing paths` — Confirms opt-in behavior, no setup writes, and safe artifact selection.
+- `design rules CLI emits stable guidance and separates history from approved intent` — Covers repeatable machine output, explicit revisions, approved preflight, and option validation.
+- `design rules CLI verifies an ignored report against the actual clean checkout` — Exercises report and receipt bindings end to end; a finding remains advisory and a dirty checkout or tampered report cannot pass.
 
 ## `test/discovery.test.mjs` (5 tests)
 
@@ -188,7 +202,7 @@ application.
 - `visual changes await review unless a directional rule proves regression` — Proves exact-pixel change is a review candidate rather than an invented directional regression.
 - `candidate-controlled evidence producer fails closed` — Proves unattested or candidate-owned measurement production can never return a clean recommendation.
 
-## `test/review-app.test.mjs` (32 tests)
+## `test/review-app.test.mjs` (34 tests)
 
 - `review app bounds repeated checkpoint rendering while preserving expansion` — Proves only equivalent sightings share a representative, retaining original occurrences while differences in image, interaction state, family, and granular decisions remain separate.
 - `Tabs review sections group by observed variant without merging proof or inventing a family` — Proves display groups separate supported tab variants while retaining equivalent sightings within each group.
@@ -220,7 +234,9 @@ application.
 - `closing cancels queued and in-flight evaluation before a new review session` — Proves closing or tearing down a review invalidates delayed evaluation work so an old session cannot send its token to or update a later session.
 - `an exclusion without a rationale is flagged in place and stays unresolved` — Proves excluding an item demands its own rationale, marks the field invalid with a linked message, and keeps the item unresolved.
 - `Evidence opens on one capture assessment and four separate replacement decisions, with full context and filters on demand` — Proves the actionable queue keeps unlike decisions separate, bounds the complete capture view, and preserves direct proposal and contextual image access.
+- `Evidence moves verified repeats out of the queue and explains an exact visual match with missing context` — Shows retained decisions without an approval button and explains recapture needs on still-pending matches.
 - `Evidence refreshes the proposal basis on either ordinary save and never changes previously saved choices` — Proves ordinary saves update proposal controls without a second GET, retain the exact earlier choices, and use the newly validated basis for any separate replacement action.
+- `Evidence shows replacement verification immediately and advances only on a confirmed receipt` — Keeps the decision pending during verification, handles stale or uncertain results without claiming success, and advances the queue only after receiving a valid receipt.
 - `the stylesheet provides visible focus, reduced motion, and dark mode without external assets` — Proves the app ships visible focus, reduced-motion, and dark-mode styles and loads no external resources or HTML-injection paths.
 
 ## `test/review-build.test.mjs` (2 tests)
@@ -427,7 +443,7 @@ application.
 - `local ID proof rejects duplicate, dangling, multiple and changed accessibility targets` — Proves ambiguous descriptions, broken references, changed meaning and unrelated references remain unmatched.
 - `local ID proof does not match bare IDs, changed structure or attributes, and unqualified paint` — Proves neither unstable visual context nor a different element can reuse an existing disposition.
 
-## `test/ui-pattern-reaudit-carry.test.mjs` (19 tests)
+## `test/ui-pattern-reaudit-carry.test.mjs` (22 tests)
 
 - `pinned supplemental notification proof discharges only its exact historical approval obligation` — Verifies a separate paint capture clears one historical obligation without granting membership or altering the legacy gate.
 - `supplemental approval proof rejects changed meaning, mixed pins, tampering and repeat claims` — Verifies the independently bound proof fails for changed state, scope, association, incompatible artifacts, or reuse.
@@ -436,9 +452,12 @@ application.
 - `current family evidence cannot cast or borrow an individual membership choice` — Rejects a new membership, inadequate or individual decisions, and the wrong manifest pin.
 - `replacement proposals verify separate captures without taking approval or lineage credit` — Reopens exact separate images in native Review without changing the saved draft, archive, or approval gate.
 - `replacement proposals reject stale pins and altered, ambiguous, or out-of-scope evidence` — Requires the exact archived authority and current scope, validated report and envelopes, and unique archived and current observations.
+- `exact qualified tab proposals reuse the old decision, without writing or requiring a receipt` — Reuses verified nested tab history, preserves independent coverage gaps and existing receipt bytes, and never writes an ordinary choice.
+- `matching tab pixels explain unverified or changed context without granting continuity` — Reports absent or ambiguous panel labels, changed context or authority, and clipped strips without treating visual equality as approval.
 - `only an explicitly recorded and independently pinned replacement clears its historical obligation` — Requires a same-origin affirmative receipt and trusted pin, and leaves separate family coverage and original history intact.
 - `prospective replacement authority fails closed on newer drafts, edits and cross-scope pins` — Binds authority to the latest exact native stage and ordinary draft or receipt.
 - `native draft reads reverify prospective proof without a separate inspection` — Returns the exact verified proposal and latest replacement basis once and rejects a different stage without writing progress.
+- `native replacement writes verify the fresh opened proposal once and time only confirmed receipt writes` — Skips redundant inspection but still checks exact opened proof and the latest draft, rejects changed inputs without writing, and reuses an identical receipt on retry.
 - `scrolling tab replacements need a fully painted selected tab and every uniquely identified control` — Rejects missing or clipped tab controls and missing panel relationships.
 - `a same-profile table replacement covers one undecided current row without voting or covering its history` — Requires expanded detail at the exact profile, preserves the original, and rejects subsequently decided rows.
 - `native handoff persists only exact unchanged choices and preserves provenance on reopen and later Save` — Carries an exact scoped decision, leaves changed state pending, and preserves newer successor work.

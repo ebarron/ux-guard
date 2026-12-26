@@ -34,6 +34,7 @@
   "exports": {
     "./authoritative": "./lib/authoritative.mjs",
     "./baselines": "./lib/baselines.mjs",
+    "./design-rules": "./lib/design-rules.mjs",
     "./divider-evidence": "./lib/divider-evidence.mjs",
     "./interface-evidence": "./lib/interface-evidence.mjs",
     "./interfaces": "./lib/interfaces.mjs",

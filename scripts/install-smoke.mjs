@@ -20,6 +20,7 @@ const PACKAGE_VERSION = '0.9.5';
 const EXPORTS = [
   'authoritative',
   'baselines',
+  'design-rules',
   'divider-evidence',
   'interface-evidence',
   'interfaces',
@@ -321,6 +322,12 @@ try {
   assert.match(report.stderr, /Reporting remains unavailable/);
 
   const beforeReview = listConsumerFiles(consumerDirectory);
+  const designRules = JSON.parse(execFileSync(npx, [
+    'ux-guard', 'design-rules', 'applicable', '--route', '/example', '--format', 'json',
+  ], { cwd: consumerDirectory, encoding: 'utf8' }));
+  assert.equal(designRules.status, 'not-configured');
+  assert.deepEqual(designRules.rules, []);
+  assert.deepEqual(listConsumerFiles(consumerDirectory), beforeReview);
   const review = spawnSync(npx, ['ux-guard', 'review'], {
     cwd: consumerDirectory,
     encoding: 'utf8',

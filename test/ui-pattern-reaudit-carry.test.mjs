@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { deflateSync } from 'node:zlib';
@@ -14,7 +14,8 @@ import { createRunEnvelope, policyDigest, resolveRunIdentity, sha256 } from '../
 import { attr, capturedPaintIdentity, documentElements } from '../lib/ui-pattern-captured-dom.mjs';
 import { semanticPatternId } from '../lib/semantic-ui-patterns.mjs';
 import {
-  DEFAULT_UI_PATTERN_PATHS as paths, loadUiPatternReviewContext, uiPatternRefreshApprovalReconciliations, verifyUiPatternRefreshApprovals,
+  DEFAULT_UI_PATTERN_PATHS as paths, loadUiPatternReviewContext, uiPatternRefreshApprovalReconciliations,
+  verifyUiPatternRefreshApprovalDetails, verifyUiPatternRefreshApprovals,
 } from '../lib/ui-pattern-store.mjs';
 import {
   assessUiPatternEvidenceDraft, loadUiPatternEvidenceDispositions, planUiPatternEvidenceDraft, writeUiPatternEvidenceReceipt,
@@ -190,9 +191,19 @@ function fixture(options = {}) {
             `<input id="${token}-field-${i}">`) + '</section>').join('');
       const context = current && options.tabs === 'unresolved-context'
         ? `aria-labelledby="${token}-missing"` : 'aria-label="Account"';
-      const html = `<main ${context}><div id="${token}"><div role="tablist" aria-label="Account sections">${strip}</div>${panels}</div></main>`;
+      const owner = `<div id="${token}"><div role="tablist" aria-label="Account sections">${strip}</div>${panels}</div>`;
+      const nested = ['nested-context', 'changed-context-label', 'ambiguous-context-label'].includes(options.tabs);
+      const outer = `fixture-${(prior ? 4 : primary ? 5 : 6).toString().repeat(9)}`;
+      const outerLabel = current && options.tabs === 'changed-context-label' ? 'Other navigation' : 'Account navigation';
+      const label = `<button role="tab" id="${outer}-tab-nav" aria-controls="${outer}-panel-nav" aria-selected="true">${outerLabel}</button>`;
+      const duplicate = current && options.tabs === 'ambiguous-context-label';
+      const html = `<main ${context}>${nested ?
+        `<div id="${outer}"><div role="tablist">${label}${duplicate ? label : ''}</div>` +
+        `<section role="tabpanel" id="${outer}-panel-nav" aria-labelledby="${outer}-tab-nav">${owner}</section></div>` :
+        owner}</main>`;
       const nodes = documentElements(parse(html));
-      const node = role => nodes.find(n => attr(n, 'role') === role);
+      const inner = nodes.find(n => attr(n, 'id') === token);
+      const node = role => documentElements(inner).find(n => attr(n, 'role') === role);
       const paint = n => {
         const { identityHash, nodeIdentityHash } = capturedPaintIdentity(n);
         const p = structuredClone(first.asset.paintAttestation);
@@ -200,10 +211,10 @@ function fixture(options = {}) {
       };
       const { asset } = first;
       asset.id = primary ? 'tab-context' : current && options.tabs === 'new-membership' ? 'new-tab' : 'reviewed-tab';
-      const paintAttestation = paint(primary ? nodes.find(n => attr(n, 'id') === token) : node('tablist'));
+      const paintAttestation = paint(primary ? inner : node('tablist'));
       if (!primary) paintAttestation.identifyingRegions = { 'tab-strip': {
         status: 'recorded', selectedLabel: names[selected], strip: paint(node('tablist')),
-        selected: paint(nodes.find(n => attr(n, 'aria-selected') === 'true')),
+        selected: paint(documentElements(inner).find(n => attr(n, 'aria-selected') === 'true')),
       } };
       if (current && options.scrollTabs) {
         paintAttestation.geometry.after = { ...bounds, width: 3 };
@@ -379,6 +390,7 @@ function fixture(options = {}) {
   const review = migrateUiPatternReview(saved, earlier, candidate);
   const archive = tempRepo(archived.files);
   const root = tempRepo({ ...current.files, [paths.review]: archived.files[paths.review] });
+  if (repo && options.boundProposal) cpSync(join(repo, '.git'), join(root, '.git'), { recursive: true });
   const extra = options.supplement && buildPack(newPolicy, seed, 'fresh-observation');
   const extraRoot = extra && tempRepo(extra.files);
   const roots = [[archive, archived.files], [root, current.files], ...(extra ? [[extraRoot, extra.files]] : [])];
@@ -629,6 +641,57 @@ function enrolledReplacement(options) {
   return { next, plan, path, pin, replacementProposal, policy, authority, choice };
 }
 
+test('exact qualified tab proposals reuse the old decision, without writing or requiring a receipt', () => {
+  const { plan, next, path, pin, policy, authority, choice, replacementProposal } =
+    enrolledReplacement({ tabs: 'nested-context', boundProposal: true });
+  const archived = readFileSync(join(pin.archive.root, paths.review));
+  const [group] = prepareProspectiveReplacementReview(authority).groups;
+  assert.equal(group.actionable, false);
+  assert.equal(group.record, null);
+  assert.deepEqual(group.tabComparison, { pixelsMatch: true, issues: [], automatic: true });
+  const [row] = uiPatternRefreshApprovalReconciliations(prospectiveReplacementContext(authority));
+  assert.deepEqual(row.missing, []);
+  assert.equal(row.blocking, 1, 'continuity is not independent current family coverage');
+  assert.equal(row.prospectiveReplacements[0].effect, 'verified-historical-continuity');
+  assert.equal(row.prospectiveReplacements[0].proofs[0].relationship, 'generated-tab-graph');
+  assert.equal(readEvidenceProgress(next.root, path, plan), null);
+  assert.deepEqual(readFileSync(join(pin.archive.root, paths.review)), archived);
+
+  // An existing exact affirmative receipt is still valid. Neither the new
+  // comparison nor reopening changes the persisted proposal/group identity.
+  const record = recordProspectiveReplacement(authority, choice);
+  const original = readFileSync(join(next.root, record.path));
+  const previous = { ...authority, policy: { ...policy, receipts: [record] } };
+  const [saved] = prepareProspectiveReplacementReview(previous).groups;
+  assert.equal(saved.pinned, true);
+  assert.deepEqual(saved.record, record);
+  assert.equal(saved.actionable, false);
+  assert.equal(prepareProspectiveReplacementReview(previous).proposalHash, replacementProposal.metadata.proposalHash);
+  assert.equal([...uiPatternRefreshApprovalReconciliations(prospectiveReplacementContext(previous))][0].blocking, 1);
+  assert.deepEqual(readFileSync(join(next.root, record.path)), original);
+  assert.equal(readEvidenceProgress(next.root, path, plan), null);
+});
+
+test('matching tab pixels explain unverified or changed context without granting continuity', () => {
+  for (const [options, issue] of [
+    [{ tabs: 'unresolved-context' }, 'missing-context-label'],
+    [{ tabs: 'ambiguous-context-label' }, 'ambiguous-context-label'],
+    [{ tabs: 'changed-context-label' }, 'context-changed'],
+    [{ actionCode: true }, 'scope-or-actions-changed'],
+    [{ scope: true }, 'scope-or-actions-changed'],
+    [{ scrollTabs: true }, 'tab-strip-clipped'],
+    [{ boundProposal: false }, 'automation-unavailable'],
+  ]) {
+    const { authority } = enrolledReplacement({ boundProposal: true, ...options });
+    const [group] = prepareProspectiveReplacementReview(authority).groups;
+    assert.equal(group.actionable, true, issue);
+    assert.deepEqual(group.tabComparison, { pixelsMatch: true, issues: [issue], automatic: false });
+    const [row] = uiPatternRefreshApprovalReconciliations(prospectiveReplacementContext(authority));
+    assert.equal(row.blocking, 2, issue);
+    assert.equal(row.prospectiveReplacements, undefined, issue);
+  }
+});
+
 test('only an explicitly recorded and independently pinned replacement clears its historical obligation', async () => {
   const { next, plan, path, pin, replacementProposal, policy, authority, choice } = enrolledReplacement({ actionCode: true });
   const gate = (pins, coverage = false) => {
@@ -670,6 +733,18 @@ test('only an explicitly recorded and independently pinned replacement clears it
   assert.throws(() => verifyUiPatternRefreshApprovals(gate([{ ...record, sha256: '0'.repeat(64) }])), /missing or changed/);
   assert.throws(() => verifyUiPatternRefreshApprovals(gate([], true)), /approval has 1 unresolved/);
   assert.deepEqual(verifyUiPatternRefreshApprovals(gate([record], true)), []);
+  const exact = gate([record], true);
+  const verified = verifyUiPatternRefreshApprovalDetails(exact);
+  const [approval] = verified.reconciliations;
+  assert.equal(approval.blocking, 0);
+  assert.equal(approval.prospectiveReplacements[0].effect, 'prospective-supersession');
+  assert.equal(approval.prospectiveReplacements[0].continuity, 'not-proven');
+  assert.equal(approval.supplementalCoverage.effect, 'current-family-coverage');
+  assert.deepEqual(verified.retirements, []);
+  assert.throws(() => verifyUiPatternRefreshApprovalDetails({ ...exact, supplementalProof: undefined }), /approval has 1 unresolved/);
+  const stale = structuredClone(exact.supplementalProof);
+  stale.primary.reviewHash = 'sha256:' + '0'.repeat(64);
+  assert.throws(() => verifyUiPatternRefreshApprovalDetails({ ...exact, supplementalProof: stale }), /exact primary candidate and review/);
   assert.deepEqual(readFileSync(join(pin.archive.root, paths.review)), archive);
   assert.equal(readEvidenceProgress(next.root, path, plan), null);
 });
@@ -725,6 +800,65 @@ test('native draft reads reverify prospective proof without a separate inspectio
   assert.equal(stale.status, 409);
   assert.match(stale.payload.error, /exact native evidence stage/);
   assert.equal(readEvidenceProgress(next.root, path, plan), null);
+});
+
+test('native replacement writes verify the fresh opened proposal once and time only confirmed receipt writes', async () => {
+  const { next, plan, path, pin, authority, choice, replacementProposal } = enrolledReplacement({ actionCode: true });
+  const opened = { ...plan, replacementProposal, replacementAuthority: authority };
+  let latest = authority;
+  const rebuilds = [];
+  const handle = evidenceDraftHandler({ root: next.root, path, plan: opened, reload: options => {
+    rebuilds.push(options);
+    // The full stage rebuild returns fresh authority inputs, not an already
+    // inspected proposal, when acceptance asks to skip the redundant proof.
+    return { ...plan, replacementAuthority: latest };
+  } });
+  const origin = 'http://review.invalid';
+  async function submit(value, server = handle) {
+    let status, headers, payload;
+    await server({ method: 'POST', headers: { origin, 'content-type': 'application/json' },
+      setEncoding() {}, async *[Symbol.asyncIterator]() { yield JSON.stringify(value); } },
+    { writeHead: (s, h) => { status = s; headers = h; }, end: result => { payload = JSON.parse(result); } },
+    new URL(`${origin}/api/review-evidence/draft/replacement`), 'draft/replacement', origin);
+    return { status, timing: headers['Server-Timing'], payload };
+  }
+  const receiptDir = join(next.root, `${path}.prospective-replacements`);
+  const wrongOpenedProposal = { ...opened, replacementProposal: { metadata: { proposalHash: 'another-opened-proposal' } } };
+  const otherSession = evidenceDraftHandler({ root: next.root, path, plan: wrongOpenedProposal,
+    reload: () => ({ ...plan, replacementAuthority: latest }) });
+  const wrongOpened = await submit(choice, otherSession);
+  assert.equal(wrongOpened.status, 409);
+  assert.match(wrongOpened.payload.error, /exact opened proposal/);
+  latest = { ...authority, pin: { ...pin, bindingHash: 'another-stage' } };
+  assert.match((await submit(choice)).payload.error, /exact native evidence stage/);
+  latest = undefined;
+  assert.match((await submit(choice)).payload.error, /No matching prospective replacement policy/);
+  latest = authority;
+
+  const screenshot = join(pin.supplements[0].root, replacementProposal.metadata.groups[0].current[0].screenshot.path);
+  const exactImage = readFileSync(screenshot);
+  writeFileSync(screenshot, png(bytes => { bytes[3] = 9; }));
+  const corrupt = await submit(choice);
+  assert.equal(corrupt.status, 409);
+  assert.match(corrupt.payload.error, /unverified checkpoint/);
+  writeFileSync(screenshot, exactImage);
+  const stale = await submit({ ...choice, basisHash: '0'.repeat(64) });
+  assert.equal(stale.status, 409);
+  assert.match(stale.payload.error, /latest draft/);
+  assert.match(stale.timing, /^stage-rebuild;dur=[\d.]+, replacement-verify;dur=[\d.]+, json;dur=[\d.]+, total;dur=[\d.]+$/);
+  assert.equal(existsSync(receiptDir), false);
+
+  const first = await submit(choice);
+  const retry = await submit(choice);
+  assert.equal(first.status, 201);
+  assert.equal(retry.status, 201);
+  assert.deepEqual(retry.payload, first.payload);
+  assert.match(first.timing, /^stage-rebuild;dur=[\d.]+, replacement-verify;dur=[\d.]+, receipt-write;dur=[\d.]+, json;dur=[\d.]+, total;dur=[\d.]+$/);
+  assert.equal(readdirSync(receiptDir).length, 1);
+  assert.equal(readEvidenceProgress(next.root, path, plan), null);
+  assert.equal(existsSync(join(next.root, path)), false);
+  assert.equal(rebuilds.length, 6);
+  assert.ok(rebuilds.every(options => options?.inspectProposal === false));
 });
 
 test('scrolling tab replacements need a fully painted selected tab and every uniquely identified control', () => {

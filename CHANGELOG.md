@@ -5,6 +5,21 @@ not guaranteed before 1.0.
 
 ## [Unreleased]
 
+### Added
+
+- Add an optional [Design Rules](docs/design-rules.md) register for approved
+  cross-feature conventions, scoped applicability, revision history, and
+  exceptions. The read-only CLI offers JSON for agents and advisory
+  verification against existing Browser assertions, without changing CI
+  enforcement.
+
+### Fixed
+
+- Show immediate verification feedback when recording an Evidence replacement
+  and preserve focus in the queue. Keep recorded decisions distinct from
+  pinned authority and report verified tab continuity separately from
+  owner-approved replacements.
+
 ## [0.9.5] - 2026-12-04
 
 ### Added

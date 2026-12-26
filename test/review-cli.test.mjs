@@ -13,7 +13,7 @@ import {
   interfaceEvidenceHash,
   serializeInterfaceEvidenceReport,
 } from '../lib/interface-evidence.mjs';
-import { reviewAuditHash } from '../lib/review-audit.mjs';
+import { renderReviewAuditMarkdown, reviewAuditHash } from '../lib/review-audit.mjs';
 import { REVIEW_AGENT_PROMPTS } from '../lib/review-command.mjs';
 import { reviewRerunMarkerPath } from '../lib/review-rerun.mjs';
 import { DEFAULT_REVIEW_PATHS, evaluateReview, saveReview, stageAuthoredDefinition } from '../lib/review-store.mjs';
@@ -818,6 +818,23 @@ test('staged rerun verifies distinct historical and current pattern policies wit
     '--ui-pattern-prior-pack-root', archive];
   const audit = await review('audit', ...flags);
   assert.equal(audit.code, 0, audit.err);
+  const withScope = JSON.parse(audit.out);
+  withScope.controls.audit.reviewedCatalog.review.scopedEvidence = {
+    prospectiveReplacements: [{ effect: 'prospective-supersession' }],
+    verifiedTabContinuities: [],
+    supplementalClaims: [{ effect: 'current-family-coverage' }],
+  };
+  const rendered = renderReviewAuditMarkdown(withScope);
+  assert.match(rendered, /prospective replacements: 1 group\(s\).*not historical continuity/);
+  assert.match(rendered, /Verified tab continuity: 0 group/);
+  assert.match(rendered, /Verified supplemental claims: 1/);
+  const scopedProof = `${bundle}/ui-pattern-scoped-proof.json`;
+  put(scopedProof, text({ bindingHash: 'unverified' }));
+  const withoutProofInputs = await review('rerun-complete', ...flags);
+  assert.equal(withoutProofInputs.code, 2, withoutProofInputs.err);
+  assert.match(withoutProofInputs.err, /requires its original exact proof inputs/);
+  assert.equal(read(marker), started, 'the scoped bundle cannot silently fall back to ordinary marker completion');
+  unlinkSync(join(root, scopedProof));
   for (const [path, invalid, error] of [
     [`${archive}/${policyPath}`, newPolicyBytes, /Archived UI-pattern manifest.*exact journey policy bytes/],
     [`${archive}/${manifestPath}`, `${read(`${archive}/${manifestPath}`)}\n`, /does not match the candidate binding/],
@@ -999,6 +1016,17 @@ test('staged rerun rejects bypasses, partial outputs, substitutes and owner chan
     assert.equal(read(marker), initial);
   };
   await refused('rerun-complete', /verified assessment stage/, []);
+  const scopedFlags = ['--rerun-stage', stage, '--ui-pattern-bundle', 'fixture-bundle',
+    '--ui-pattern-review', 'prior-review.json', '--ui-pattern-prior-pack-root', 'prior-pack',
+    '--ui-pattern-evidence-draft', 'submitted.json', '--ui-pattern-replacement-proposal', 'proposal.json',
+    '--ui-pattern-replacement-policy', 'policy.json', '--context-envelope', 'context.json',
+    '--journey-report', 'journeys.json'];
+  await refused('rerun-complete', /all three interface reports/, scopedFlags);
+  await refused('audit', /all three interface reports/, [...scopedFlags, '--interface-evidence', 'browser.json']);
+  await refused('rerun-complete', /requires the prospective JSON check or scoped pattern audit/,
+    ['--rerun-stage', stage, '--ui-pattern-supplemental-proof', 'unbound-proof.json']);
+  await refused('rerun-complete', /verified assessment stage|receipt.*missing/,
+    [...scopedFlags, '--interface-evidence', 'browser.json', '--interface-evidence', 'agentic.json', '--interface-evidence', 'api.json']);
   await refused('rerun-complete', /receipt.*missing/);
   await refused('rerun-start', /different assessment staging/, ['--rerun-stage', 'ux-guard/different']);
   await refused('rerun-start', /separate from frozen authority/, ['--rerun-stage', 'ux-guard']);

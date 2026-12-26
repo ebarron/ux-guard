@@ -52,6 +52,14 @@ Other prompts the bundled skill understands:
   replacement checks, audit evaluation and report generation, and JSON
   encoding as applicable. `total` ends before response transfer and browser
   rendering, so it is not the time the user waited.
+- For a replacement acceptance, `ux-guard:replacement-feedback` measures
+  from the click to painted verification feedback. `ux-guard:replacement-queue-ready`
+  measures from the click to the updated queue after a confirmed receipt;
+  `ux-guard:replacement-confirmed-to-queue` measures just the time from the
+  verified response in the browser to that paint. `Server-Timing` on the
+  acceptance POST separates stage rebuild, replacement verification, and
+  receipt writing. These are separate from recording capture assessments.
+  A recorded replacement is not a pinned replacement.
 
 These are elapsed times and fixed phase labels only. They are kept in the
 local terminal and browser; Review doesn't record or transmit a telemetry
@@ -510,6 +518,30 @@ refresh can safely retry an interrupted write while the marker is in
 progress; altered files, a different stage, or changed saved authority are
 rejected. For the app audit to follow this run, include the same stage and
 selection in the app launch.
+
+For an Audit that depends on scoped UI-pattern proof, first produce an
+inactive bundle with `patterns migrate-semantic-review`. Supply a separate
+`--ui-pattern-output-dir`, the selected pattern review, prior pack, current
+manifest and the same model bindings used for the evidence draft. Select the
+exact submitted `--ui-pattern-evidence-draft`, its
+`--ui-pattern-replacement-proposal` and `--ui-pattern-replacement-policy`,
+and `--ui-pattern-supplemental-proof` only when applicable. Supply one
+`--context-envelope` per successful Browser journey. A recorded choice that
+isn't independently pinned, a pending draft, and a copied old staged-gate
+result do not confer Audit authority.
+
+Use the resulting `--ui-pattern-bundle` for `review audit` and
+`review rerun-complete`, with the same prior review, pack, model bindings,
+proof inputs and envelopes, its bound `--journey-report`, and one
+`--interface-evidence` report each for Browser UI, Agentic, and API from the
+same assessment checkout. The Audit rederives the bundle and reports
+prospective replacements separately from verified continuity. Proof can
+only account for its verified observation or family scope; the normal
+independent approval and advisory-gap rules remain in force otherwise.
+To view this run in an integrated Review session, keep the same
+`--staged-evidence` inputs and add the scoped Audit bundle and rerun
+selections. The selected submitted draft must match the open Evidence
+stage; mounting the bundle does not replace that stage's saved choices.
 
 The default marker path is derived from the exact review path:
 `<review-name>.audit-rerun.json`. Start never replaces an existing run. To

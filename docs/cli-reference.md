@@ -190,6 +190,16 @@ and target-backed provisional scores, while its enforcement recommendation
 stays at exit 2 until pinned-base authoritative regeneration establishes
 trusted execution.
 
+### `design-rules`
+
+Read the optional `ux-guard/design-rules.json` registry without editing
+project state. Use `validate` for revision content digests, `list` for the
+revision inventory, `show <id>` for a definition, and `applicable` for
+approved guidance scoped to the supplied context. `verify --evidence <path>`
+joins approved criteria to exact Browser assertion evidence and is advisory,
+not part of `check`. See [Design rules](design-rules.md) for rule authoring,
+scope and approval, agent usage, and the evidence binding example.
+
 ### Trusted-base comparisons
 
 `check --base <ref>` and `report --base <ref>` load reviewed policy, targets,
