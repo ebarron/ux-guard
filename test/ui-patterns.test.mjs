@@ -8,17 +8,24 @@ import {
   createUiPatternCandidate,
   createUiPatternCatalog,
   createUiPatternVisualManifest,
+  assertUiPatternEvidenceApprovals,
+  deriveUiPatternLocalIdContinuities,
   emptyUiPatternReview,
+  evaluateUiPatternReview,
   finalizeUiPatternReview,
   migrateUiPatternReview,
   parseUiPatternReview,
   parseUiPatternVisualManifest,
+  prepareUiPatternReviewDraft,
+  reconcileUiPatternEvidenceBatch,
   serializeUiPatternArtifact,
   uiPatternCompliance,
   uiPatternEvidenceReconciliation,
   uiPatternObservationSnapshot,
   uiPatternUseCaseRelevance,
   uiPatternVisualProof,
+  withUiPatternPrimitiveReferences,
+  uiPatternPrimitiveReferenceSelection,
 } from '../lib/ui-patterns.mjs';
 import { semanticPatternId } from '../lib/semantic-ui-patterns.mjs';
 import { sha256 } from '../lib/run-contract.mjs';
@@ -248,6 +255,21 @@ function booleanEvidenceFixture({ suffix = '' } = {}) {
       .visualEvidence.assets.filter(({ kind }) => kind === 'context'),
   };
 }
+
+test('batch reconciliation preserves individual results and revalidates each call', () => {
+  const { candidate, pattern } = booleanEvidenceFixture();
+  const review = emptyUiPatternReview(DEFAULT_UI_PATTERN_PATHS.candidate, candidate.canonicalHash);
+  const patternIds = candidate.patterns.filter(({ matcher }) => matcher.kind === 'semantic-pattern').map(({ id }) => id);
+  assert.ok(patternIds.includes(pattern.id));
+  const results = [...reconcileUiPatternEvidenceBatch(candidate, review, patternIds)];
+  assert.deepEqual(results, patternIds.map(id => [id, uiPatternEvidenceReconciliation(candidate, review, id)]));
+  assert.throws(() => reconcileUiPatternEvidenceBatch(candidate, review, ['unbound']), /unknown semantic pattern/);
+  review.revision += 1;
+  assert.throws(() => reconcileUiPatternEvidenceBatch(candidate, review, patternIds), /canonicalHash does not match content/);
+  review.revision -= 1;
+  candidate.source.changedAfterCheck = true;
+  assert.throws(() => reconcileUiPatternEvidenceBatch(candidate, review, patternIds), /canonicalHash does not match content/);
+});
 
 test('UI-pattern discovery groups matchers with stable IDs and exact locations', () => {
   const first = createUiPatternCandidate({
@@ -1297,6 +1319,91 @@ test('semantic migration reconciles unique strong evidence identity drift withou
   assert.doesNotThrow(() =>
     finalizeUiPatternReview(migrated, nextCandidate),
   );
+});
+
+test('verified local ID continuity reconciles approval without changing saved snapshots or accepting serialized witnesses', () => {
+  const discovery = createUiPatternCandidate({
+    scan: {
+      files: ['src/Help.tsx'],
+      componentUsages: [{ component: 'Alert', props: { variant: 'light' }, file: 'src/Help.tsx', line: 1, column: 1 }],
+      occurrences: [],
+    },
+    config: { patterns: {
+      components: { module: '@generic/ui', props: ['variant'] },
+      semantic: { profile: 'design-system-v1' },
+    } },
+    baseline: { debt: {} }, source: {},
+  });
+  const family = semanticPatternId('contextual-guidance-alert');
+  const variant = discovery.implementationVariants.find(({ matcher }) => matcher.component === 'Alert').id;
+  const rect = { x: 4, y: 7, width: 80, height: 24 };
+  function makeAsset(id, token) {
+    return {
+      id, kind: 'context', evidenceMode: 'element-observation', path: 'evidence/help.png',
+      sha256: `sha256:${sha256(id)}`, mediaType: 'image/png', width: 1440, height: 900,
+      crop: rect, alt: 'Captured guidance', state: 'journey-visible', variantLabel: 'Guide',
+      paintAttestation: {
+        ...validPaintAttestation(rect), version: 2, identityHash: sha256(token).slice(0, 24),
+        hitTest: { algorithm: 'area-grid-v1', rows: 5, columns: 5, samples: 25, targetHits: 25,
+          visibleFraction: 1, minimumVisibleFraction: 2 / 3 },
+        semanticFacts: { nodeIdentityHash: sha256(token), interactionStable: true },
+      },
+      source: {
+        type: 'executed-browser-journey-context', interfaceId: 'browser-ui', executionStatus: 'successful',
+        useCaseId: 'use-help', journeyId: 'default', variantId: 'default', route: '/help', checkpoint: 'guide',
+        step: '1', associationMode: 'runtime-static-variant', semanticPatternId: family,
+        semanticClassification: 'classified', semanticReason: 'Guidance in the dialog.',
+        semanticSubtype: 'dialog-guidance', patternVariantId: variant,
+        elementFingerprint: sha256(id).slice(0, 24), domRef: { path: 'evidence/help.html', sha256: sha256(token) },
+        runtime: {
+          component: 'Alert', adapter: 'local-v1', role: 'alert', nativeSemantics: { tag: 'div', type: null },
+          accessibility: { text: 'Read this before continuing.', describedBy: `${token}-body` },
+          ancestry: { dialog: true }, props: { variant: 'light' },
+          state: { busy: false, disabled: false, expanded: false, pressed: false, selected: false },
+        },
+      },
+    };
+  }
+  const withAssets = (assets, pack) => applyUiPatternVisualManifest(discovery, createUiPatternVisualManifest({
+    source: {}, patterns: [{ patternId: variant, status: 'available', reason: null, contextReason: null, assets }],
+  }), { path: `evidence/${pack}.json`, sha256: `sha256:${sha256(pack)}` });
+  const old = makeAsset('old-guide', 'old');
+  const next = makeAsset('new-guide', 'new');
+  const previous = withAssets([old], 'old');
+  const draft = emptyUiPatternReview(DEFAULT_UI_PATTERN_PATHS.candidate, previous.canonicalHash);
+  draft.decisions[family] = { status: 'approved', allowedContexts: [], rationale: 'Owner intent.' };
+  const saved = uiPatternObservationSnapshot(previous.implementationVariants.find(({ id }) => id === variant)
+    .visualEvidence.assets[0]);
+  draft.evidenceReviews[family] = {
+    snapshot: { [old.id]: saved }, variantDefaults: {}, observationOverrides: {
+      [old.id]: { expected: saved, disposition: 'correct', rationale: 'Owner disposition.' },
+    },
+  };
+  const original = finalizeUiPatternReview(draft, previous);
+  const candidate = withAssets([next], 'new');
+  const review = migrateUiPatternReview(original, previous, candidate);
+  assert.deepEqual(review.evidenceReviews, original.evidenceReviews);
+  assert.throws(() => assertUiPatternEvidenceApprovals(candidate, review), /has 2 unresolved/);
+  const proof = deriveUiPatternLocalIdContinuities(candidate, review, previous, original, () => true);
+  assert.equal(proof.length, 1);
+  assert.doesNotThrow(() => assertUiPatternEvidenceApprovals(candidate, review, [], proof));
+  assert.throws(() => assertUiPatternEvidenceApprovals(candidate, review, [], structuredClone(proof)), /has 2 unresolved/);
+  const reconciled = uiPatternEvidenceReconciliation(candidate, review, family, [], proof);
+  assert.equal(reconciled.observations[0].rationale, 'Owner disposition.');
+  assert.equal(reconciled.observations[0].continuityFrom, old.id);
+  assert.equal(reconciled.missing.length, 0);
+  for (const assets of [
+    [next, makeAsset('ambiguous-guide', 'new')],
+    [{ ...next, source: { ...next.source, route: '/other' } }],
+    [{ ...next, evidenceMode: 'checkpoint-context', crop: undefined, paintAttestation: {
+      ...next.paintAttestation, outcome: 'rejected', geometryStable: false,
+      reasonCodes: ['geometry-changed-during-capture'],
+    } }],
+  ]) {
+    const changed = withAssets(assets, 'changed');
+    const changedReview = migrateUiPatternReview(original, previous, changed);
+    assert.deepEqual(deriveUiPatternLocalIdContinuities(changed, changedReview, previous, original, () => true), []);
+  }
 });
 
 test('semantic migration leaves ambiguous, changed, inadmissible, and superseded evidence unresolved', () => {
@@ -2503,6 +2610,143 @@ test('expanded design-system families classify deterministic source-backed fixtu
     ),
   );
   assert.equal(candidate.membershipAccounting.complete, true);
+});
+
+function primitiveFixture(primitiveReferences) {
+  const components = ['Flex', 'Group', 'Stack', 'Paper', 'Box', 'Card', 'Radio', 'Modal', 'Switch', 'Grid', 'Text', 'Title'];
+  const candidate = createUiPatternCandidate({
+    scan: {
+      files: ['src/Demo.tsx'],
+      componentUsages: components.map((component, index) => ({
+        component, props: {}, file: 'src/Demo.tsx', line: index + 1, column: 1,
+        evidence: { props: {} },
+      })),
+      occurrences: [],
+    },
+    config: { patterns: { components: { module: '@generic/ui' }, semantic: { profile: 'design-system-v1' } } },
+    baseline: { debt: {} }, source: {}, primitiveReferences,
+  });
+  const template = booleanEvidenceFixture().assets[0];
+  const kinds = new Map([
+    ['Group', 'inline-layout'], ['Stack', 'stack-layout'], ['Paper', 'surface-layout'],
+    ['Radio', 'radio-choice-group'], ['Modal', 'dialog-overlay'], ['Switch', 'switch-toggle'],
+    ['Text', 'text-treatment'], ['Title', 'heading-hierarchy'],
+  ]);
+  const manifest = createUiPatternVisualManifest({
+    source: {},
+    patterns: candidate.implementationVariants.filter(({ matcher }) => kinds.has(matcher.component)).map((variant) => {
+      const { component } = variant.matcher;
+      const element = structuredClone(template);
+      element.id = `fixture-${component.toLowerCase()}`;
+      Object.assign(element.source, {
+        patternVariantId: variant.id,
+        semanticPatternId: semanticPatternId(kinds.get(component)),
+        runtime: { ...element.source.runtime, component, adapter: component, role: null },
+      });
+      delete element.source.runtime.nativeSemantics;
+      if (component === 'Group') {
+        element.evidenceMode = 'checkpoint-context';
+        delete element.crop;
+        delete element.paintAttestation;
+      }
+      return { patternId: variant.id, status: 'available', reason: null, contextReason: null, assets: [element] };
+    }),
+  });
+  return applyUiPatternVisualManifest(candidate, manifest, { path: 'evidence/demo.json', sha256: `sha256:${'a'.repeat(64)}` });
+}
+
+test('implementation primitives are references, not approval, compliance, or relevance proof', () => {
+  const base = primitiveFixture();
+  const layouts = withUiPatternPrimitiveReferences(base);
+  const textId = semanticPatternId('text-treatment');
+  const textOnly = { layout: false, text: true };
+  assert.equal(layouts.patterns.find(({ id }) => id === textId).primitiveReference, undefined);
+  const next = withUiPatternPrimitiveReferences(layouts, textOnly);
+  assert.notEqual(next.canonicalHash, base.canonicalHash);
+  assert.deepEqual(withUiPatternPrimitiveReferences(next, textOnly), next);
+  const selection = uiPatternPrimitiveReferenceSelection(next);
+  assert.deepEqual(selection, { layout: true, text: true });
+  assert.deepEqual(primitiveFixture(selection), next, 'staged rediscovery can retain the same reference scope');
+  assert.deepEqual(primitiveFixture(textOnly).patterns.filter(({ primitiveReference }) => primitiveReference).map(({ id }) => id), [textId]);
+  assert.deepEqual(next.visualManifest, layouts.visualManifest);
+  const review = emptyUiPatternReview(DEFAULT_UI_PATTERN_PATHS.candidate, next.canonicalHash);
+  const catalog = createUiPatternCatalog(next, review);
+  const evaluation = evaluateUiPatternReview(next, review);
+  const relevance = uiPatternUseCaseRelevance(next, { approvedUseCases: [{ id: 'edit-settings', title: 'Settings' }], review });
+  const before = uiPatternUseCaseRelevance(base, { approvedUseCases: [{ id: 'edit-settings', title: 'Settings' }] });
+  const compliance = uiPatternCompliance(catalog, base);
+  assert.equal(catalog.primitiveReferences.length, 4);
+  assert.deepEqual(next.implementationVariants, base.implementationVariants);
+  assert.equal(next.semanticCoverage.families.find(({ id }) => id === 'layout-spacing').referenceCount, 3);
+  const typography = (candidate) => candidate.semanticCoverage.families.find(({ id }) => id === 'typography');
+  assert.equal(typography(next).referenceCount, 1);
+  assert.equal(typography(next).candidateCount, typography(layouts).candidateCount - 1);
+  for (const reference of catalog.primitiveReferences) {
+    const original = base.patterns.find(({ id }) => id === reference.id);
+    assert.ok(original.visualEvidence.assets.length > 0);
+    assert.deepEqual(reference.visualEvidence, original.visualEvidence);
+    assert.deepEqual(reference.sourceEvidence, original.sourceEvidence);
+    assert.equal(evaluation.evidence[reference.id], undefined);
+    assert.equal(relevance.byPattern[reference.id].status, 'reference');
+    assert.deepEqual(relevance.byPattern[reference.id].observations, []);
+    assert.ok(!catalog.patterns.some(({ id }) => id === reference.id));
+    assert.ok(!compliance.results.some(({ patternId }) => patternId === reference.id));
+  }
+  for (const key of ['radio-choice-group', 'dialog-overlay', 'switch-toggle', 'grid-layout', 'heading-hierarchy']) {
+    const id = semanticPatternId(key);
+    assert.deepEqual(relevance.byPattern[id], before.byPattern[id], key);
+    assert.deepEqual(next.patterns.find((p) => p.id === id), layouts.patterns.find((p) => p.id === id), key);
+    assert.ok(compliance.results.some(({ patternId }) => patternId === id), key);
+  }
+  assert.deepEqual(relevance.correctionItems, before.correctionItems);
+});
+
+test('implementation reference history survives migration and cannot be changed by review saves', () => {
+  const base = withUiPatternPrimitiveReferences(primitiveFixture());
+  const original = base.patterns.find(({ id }) => id === semanticPatternId('text-treatment'));
+  const asset = original.visualEvidence.assets.find(({ kind }) => kind === 'context');
+  const evidence = uiPatternObservationSnapshot(asset);
+  assert.ok(evidence, 'fixture must contain a distinct historical element');
+  const old = emptyUiPatternReview(DEFAULT_UI_PATTERN_PATHS.candidate, base.canonicalHash);
+  const decision = { status: 'approved', rationale: 'Original owner Text notes', allowedContexts: ['Text use'] };
+  old.decisions[original.id] = decision;
+  old.evidenceReviews[original.id] = {
+    familyDefault: { disposition: 'correct', rationale: 'Owner default' },
+    variantDefaults: {},
+    snapshot: { [asset.id]: evidence },
+    observationOverrides: { [asset.id]: { disposition: 'correct', expected: evidence, rationale: 'Owner exception' } },
+  };
+  old.legacyImplementationDecisions = {
+    [asset.source.patternVariantId]: { ...decision, rationale: 'Original implementation note' },
+  };
+  const next = withUiPatternPrimitiveReferences(base, { layout: false, text: true });
+  const review = migrateUiPatternReview(prepareUiPatternReviewDraft(old, base), base, next);
+  assert.deepEqual(review.decisions, old.decisions);
+  assert.deepEqual(review.evidenceReviews, old.evidenceReviews);
+  assert.deepEqual(review.legacyImplementationDecisions, old.legacyImplementationDecisions);
+  const catalog = createUiPatternCatalog(next, review);
+  assert.ok(!catalog.legacyImplementationPolicies.some(({ id }) => id === asset.source.patternVariantId));
+  assert.equal(evaluateUiPatternReview(next, review).counts.approved, 0);
+  assert.deepEqual(assertUiPatternEvidenceApprovals(next, review), []);
+
+  const root = mkdtempSync(join(tmpdir(), 'ux-guard-primitives-'));
+  mkdirSync(join(root, 'ux-guard'));
+  writeFileSync(join(root, DEFAULT_UI_PATTERN_PATHS.candidate), serializeUiPatternArtifact(next));
+  writeFileSync(join(root, DEFAULT_UI_PATTERN_PATHS.review), serializeUiPatternArtifact(review));
+  const context = loadUiPatternReviewContext(root);
+  const fabricated = structuredClone(review);
+  fabricated.decisions[semanticPatternId('inline-layout')] = decision;
+  assert.throws(() => saveUiPatternReview(context, fabricated), /read-only implementation reference/);
+  const removed = structuredClone(review);
+  delete removed.evidenceReviews[original.id].observationOverrides[asset.id];
+  assert.throws(() => saveUiPatternReview(context, removed), /read-only implementation reference/);
+  const raw = structuredClone(review);
+  delete raw.legacyImplementationDecisions[asset.source.patternVariantId];
+  assert.throws(() => saveUiPatternReview(context, raw), /read-only history/);
+  const saved = saveUiPatternReview(context, review);
+  assert.deepEqual(saved.review.decisions, old.decisions);
+  assert.deepEqual(saved.review.evidenceReviews, old.evidenceReviews);
+  assert.throws(() => saveUiPatternReview(context, review), /revision changed/);
 });
 
 test('Divider taxonomy classifies runtime orientation and visible labels with zero overlap', () => {

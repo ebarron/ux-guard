@@ -12,43 +12,80 @@
     <a class="skip-link" href="#main">Skip to review content</a>
     <header class="app-header">
       <div>
-        <h1>Use-case review</h1>
-        <p id="repo-line" class="muted">Loading the local review…</p>
+        <h1 id="review-title">Use-case review</h1>
+        <p id="repo-line" class="muted">Local review</p>
       </div>
       <div class="header-actions">
-        <span id="save-state" class="save-state" role="status" aria-live="polite">Not saved</span>
-        <button id="save" type="button" class="primary" aria-keyshortcuts="Control+S Meta+S" aria-describedby="save-state" disabled>Save use-case review</button>
+        <div id="header-save-slot">
+          <div id="review-save-controls" class="header-actions">
+            <span id="save-state" class="save-state" role="status" aria-live="polite">Waiting for review data</span>
+            <button id="save" data-focus-key="review-save" type="button" class="primary" aria-keyshortcuts="Control+S Meta+S" aria-describedby="save-state" disabled>Save use-case review</button>
+          </div>
+        </div>
+        <div id="header-build-slot"></div>
         <button id="close" type="button">Close review</button>
       </div>
     </header>
+    <div id="review-startup" class="banner info">
+      <div id="review-loading" role="status" aria-live="polite">
+        <strong>Loading review data…</strong>
+        Large evidence packs can take 30 seconds or longer to open.
+      </div>
+      <div id="review-load-failure" hidden>
+        <p id="review-load-error" role="alert"></p>
+        <button id="review-load-retry" type="button">Retry loading</button>
+      </div>
+    </div>
     <p class="notice"><strong>A saved Approve decision is authoritative use-case intent.</strong> The intent is shared by Browser UI, Agentic, and API. Saving does not activate the catalog, check in files, or enable enforcement.</p>
-    <section id="audit-refresh-banner" class="banner audit-refresh-banner" hidden></section>
-    <div id="save-confirmation" class="save-confirmation" role="status" aria-live="polite" tabindex="-1" hidden></div>
-    <div id="save-issues" class="banner warning save-issues" role="alert" tabindex="-1" hidden></div>
+    <div id="header-audit-slot">
+      <section id="audit-refresh-banner" class="banner audit-refresh-banner" hidden></section>
+    </div>
+    <div id="header-feedback-slot">
+      <div id="review-save-feedback">
+        <div id="pattern-save-error" class="banner danger" role="alert" tabindex="-1" hidden></div>
+        <div id="save-confirmation" class="save-confirmation" role="status" aria-live="polite" tabindex="-1" hidden></div>
+        <div id="save-issues" class="banner warning save-issues" role="alert" tabindex="-1" hidden></div>
+      </div>
+    </div>
     <div id="identity-banner" class="banner" hidden></div>
     <div id="error" class="banner danger" role="alert" hidden></div>
     <div id="status" class="status" role="status" aria-live="polite"></div>
-    <details id="build-details" class="build-details">
-      <summary>Build details</summary>
-      <div id="build-details-content"></div>
-    </details>
-    <nav aria-label="Review sections">
+    <div id="build-slot">
+      <details id="build-details" class="build-details">
+        <summary>Build details</summary>
+        <div id="build-details-content"></div>
+      </details>
+    </div>
+    <nav id="review-navigation" aria-label="Review sections" hidden>
       <div class="tabs" role="tablist" aria-label="Review sections">
         <button type="button" role="tab" id="tab-summary" aria-controls="panel-summary" aria-selected="true">Summary</button>
         <button type="button" role="tab" id="tab-use-cases" aria-controls="panel-use-cases" aria-selected="false" tabindex="-1">Use cases</button>
         <button type="button" role="tab" id="tab-coverage" aria-controls="panel-coverage" aria-selected="false" tabindex="-1">Surfaces and workflows</button>
         <button type="button" role="tab" id="tab-preview" aria-controls="panel-preview" aria-selected="false" tabindex="-1">Catalog preview</button>
         <button type="button" role="tab" id="tab-ui-patterns" aria-controls="panel-ui-patterns" aria-selected="false" tabindex="-1">UI patterns</button>
+        <button type="button" role="tab" id="tab-evidence" aria-controls="panel-evidence" aria-selected="false" tabindex="-1" hidden>Evidence</button>
         <button type="button" role="tab" id="tab-audit" aria-controls="panel-audit" aria-selected="false" tabindex="-1">Audit</button>
       </div>
     </nav>
-    <main id="main" tabindex="-1">
+    <main id="main" tabindex="-1" aria-busy="true" hidden>
       <section id="panel-summary" role="tabpanel" aria-labelledby="tab-summary" tabindex="0"></section>
       <section id="panel-use-cases" role="tabpanel" aria-labelledby="tab-use-cases" tabindex="0" hidden></section>
       <section id="panel-coverage" role="tabpanel" aria-labelledby="tab-coverage" tabindex="0" hidden></section>
       <section id="panel-preview" role="tabpanel" aria-labelledby="tab-preview" tabindex="0" hidden></section>
       <section id="panel-ui-patterns" role="tabpanel" aria-labelledby="tab-ui-patterns" tabindex="0" hidden></section>
+      <section id="panel-evidence" role="tabpanel" aria-labelledby="tab-evidence" tabindex="0" hidden>
+        <div id="evidence-content">
+          <p id="evidence-startup" role="status">Loading staged evidence…</p>
+        </div>
+      </section>
       <section id="panel-audit" role="tabpanel" aria-labelledby="tab-audit" tabindex="0" hidden></section>
     </main>
+    <!-- UX_GUARD_EVIDENCE_PANEL -->
+    <template id="pattern-checkpoint-outline-template">
+      <svg class="pattern-checkpoint-outline" aria-hidden="true" hidden>
+        <rect vector-effect="non-scaling-stroke"></rect>
+        <rect vector-effect="non-scaling-stroke"></rect>
+      </svg>
+    </template>
   </body>
 </html>

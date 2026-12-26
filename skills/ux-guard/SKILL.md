@@ -1,13 +1,13 @@
 ---
 name: ux-guard
-description: Uses ux-guard when users ask to set up ux-guard, audit UX, update or rerun a post-approval audit, provide UX_GUARD_AUDIT_RERUN_CONTEXT_V1, explain ux-guard results, detect UX regression from main, recommend UX improvements, prepare a reviewed policy or baseline, or discover and review use cases, continue a use-case review, open the ux-guard review app, or resolve unmapped workflows and exclusions.
+description: Uses ux-guard to author or revise a use case through an interview, define its persona, outcome and user journeys, set up ux-guard, audit UX, update or rerun a post-approval audit, handle UX_GUARD_AUDIT_RERUN_CONTEXT_V1, explain ux-guard results, detect UX regression from main, recommend UX improvements, prepare a reviewed policy or baseline, discover and review use cases, continue a use-case review, open the ux-guard review app, or resolve unmapped workflows and exclusions.
 ---
 
 # ux-guard
 
 Use the repository's installed `ux-guard` CLI as the source of truth. The skill
 interprets deterministic evidence and proposes reviewable next steps; it does
-not turn observations into approval.
+not turn observations into approval. Before feature changes, if supported, run `ux-guard design-rules applicable --route <route> --format json`; inspect unresolved scope and linked approved patterns and use cases, preserve the affected outcomes, and follow [Design rules](../../docs/design-rules.md) for advisory verification with existing tests.
 
 ## Find or install the local package
 
@@ -70,7 +70,7 @@ When the user continues after setup:
 
 1. Define and review the use-case catalog. Inspect product documentation,
    navigation, and existing tests, then propose the important workflows with a
-   persona, goal, success outcome, priority tier, and effect. Populate every
+   Persona, Goal, Customer Outcomes, Tier, and Effect. Populate every
    required field that this evidence supports. Mark a complete definition
    `"definitionStatus": "proposal"`. If evidence cannot support any required
    field, mark it `"definitionStatus": "draft"` and add a focused question
@@ -106,47 +106,51 @@ When the user continues after setup:
 
 Offer these directly usable onboarding prompts:
 
-- `Help me define and review ux-guard use cases for this repo. Identify the important user workflows, personas, goals, success outcomes, priority tiers, and effects. Record known entry points as optional bindings and leave unknown bindings visible. Prepare the use-case catalog for review, but do not approve or activate it.`
+- `Help me define and review ux-guard use cases for this repo. Identify the important user workflows and each use case's Persona, Goal, Customer Outcomes, Tier, and Effect. Record known entry points as optional bindings and leave unknown bindings visible. Prepare the use-case catalog for review, but do not approve or activate it.`
 - `Inspect ux-guard's setup findings and ux-guard/setup-proposal.json. Show me the observed controls, control props, components, icons, and styling patterns. Help me classify each as an approved convention, tolerated existing debt to record in the baseline, or a non-approved pattern to fix. Do not change policy or baselines.`
 - `Prepare ux-guard's baseline review work for the approved use cases and UI conventions. Use only real repository evidence: the setup proposal for static patterns and the existing browser harness for configured journeys or visuals. Show what each proposed baseline would tolerate, keep every artifact unapproved, and stop before promotion.`
 - `These exact ux-guard review artifacts and resulting files are approved: [list paths]. Activate only those approvals. Run ux-guard check and, if journey reporting is configured, ux-guard report. Explain the first result as good, needs attention, and unknown. Separate enforceable policy findings from advisory UX findings. Do not add waivers or change policy or baselines.`
 
-## Review use cases
-Use this flow when the user asks to discover or review use cases, continue a
-use-case review, open the review app, or resolve unmapped workflows and
-exclusions. The package's `docs/use-case-review.md` defines the draft format.
+## Author or revise a use case
+1. **Start with the intended outcome.** Distinguish the requester or consumer from the primary actor. Use the PRD, rough idea,
+   or owner answers to establish the observable result, handoff, and consumer verification. Ask only about material unknowns.
+   One primary **Persona** per use case may have multiple **Critical User Journeys**; supporting roles can participate.
+   If a different persona needs its own journey or perspective, author a separate use case. Then use implementation and tests
+   to label **Intended**, **Delivered**, and **Verified** separately. Delivery or proof gaps do not narrow intent; a journey is product intent, not a test or target.
+2. **Read the whole definition.** Run read-only `review --format json` for the exact artifacts. Use the existing stable
+   ID; read all existing fields and distinguish the active definition, saved approval, and pending edits. Carry forward
+   owner-approved fields, accepted conversation decisions, and explicit unknowns. Surface conflicts with saved intent.
+3. **Maintain one complete, versioned draft.** Mirror Review's labels and structure in drafts, diffs, questions, and
+   instructions: **Use-case id**, **Title**, **Persona**, **Goal**, **Tier**, **Effect**, **Customer Outcomes**, **Rationale**,
+   **Critical User Journeys**, and **Requirements**. Put durable scope in **Rationale**. Carry forward **Outcome group (optional)**,
+   **Entry points (optional)**, **Known gaps**, and existing ownership and coverage as applicable; keep **Assessment evidence and diagnostics** separate.
+   Under **Critical User Journeys**, number each (**Journey 1**, **Journey 2**, etc.): **Journey 1 title** (numbered to match),
+   **Scenario steps (one per line)** beginning with the trigger, and **Observable end state**. Use technical keys only for JSON or CLI.
+   Check each journey from the primary persona's perspective: how they encounter the trigger, what they receive, enter, do or decide, what responses they get from the software, and how they hand off or learn the result, as applicable.
+   Keep requester choices, consumer verification, and automated work with their actual actors. Never invent evidence, targets, or bindings.
+   Show kept, added, replaced, removed, or conflicting **Requirements** apart from audit evidence; preserve wording and order unless explicitly revised.
+   Label each revision (e.g. `<id> v2`); show exact changes since the last shown version and, where useful, against saved intent. Never silently omit or reorder material content or move the actor or finish line. Freeze reviewed text; edits need a new revision, explicit diff, and review.
+4. **Review inline or in the author's chosen medium.** A labeled diff can answer a follow-up, not replace the complete draft. No app is needed for discussion.
+   From the agreed full draft, follow [Author a use case](../../docs/use-case-review.md#author-a-use-case) to prepare a first candidate or run `review stage-definition --draft <path>` with the agreed fields.
+   In staging JSON omit `requirements` to keep them, send the complete ordered list to replace them, or send `[]` for an intentional clear.
+   Reopen Review with the same paths; verify the app matches the reviewed revision and point to the pending stable ID for the owner to approve and choose **Save use-case review**. No extra approval step; activation is separate.
 
-1. Run the local `review` command in JSON mode to learn the current state.
-   It writes nothing.
-2. If it reports `no-candidate` and no draft exists, assess the repository:
-   read the navigation sources and UI workflows, then write
-   `ux-guard/use-case-draft.json` with surfaces, workflows, proposed use cases
-   grouped by user outcome, and a proposed mapping or exclusion for each item.
-   Define each use case with an id/title, persona, goal, success outcome, tier,
-   and effect. Set `definitionStatus` to `proposal` only when all of those
-   fields are evidence-supported. Otherwise set it to `draft` and add a
-   question with `useCaseId` and `missingFields` that asks only for the missing
-   content. Add `starts` only for known implementation bindings. Use
-   `{ "nav_id", "route" }` for a mapped navigation surface,
-   `{ "entry": "route", "route": "/path" }` for an evidence-backed direct
-   application route, and `{ "entry": "assistant", "prompt": "..." }` for an
-   assistant start. Treat a workflow action as a start only when evidence shows
-   it is an actual entry into the use case. Never invent a navigation id for a
-   direct route. Missing
-   bindings must remain visible as not delivered or unbound rather than hiding
-   the use case or making its approved intent unknown. Mark anything with unclear scope as `unresolved` and
-   record open questions; never guess to make coverage look complete. Never
-   write repository identity or hashes yourself.
-   Normally provide every required definition field supported by evidence so
-   proposals arrive directly approvable: id/title, persona, goal, success
-   outcome, tier, and effect. Never invent a goal or success statement to make
-   a proposal complete; emit an incomplete draft and its focused unresolved
-   question instead. Use rationale only for durable product intent and scope;
-   preserve implementation and editorial observations separately in
-   `assessmentNotes`. If every definition is incomplete, call that out before
-   opening the app rather than presenting the assessment as proposal-ready.
-3. Run the local `review prepare`. It refuses to overwrite an existing
-   candidate; report that instead of choosing another path silently.
+## Review use cases
+Use this flow for discovery and unresolved mappings. `docs/use-case-review.md` defines the draft format.
+1. Run the read-only local `review --format json` to learn the current state.
+2. If it reports `no-candidate` and no draft exists, read navigation sources and UI workflows. Write
+   `ux-guard/use-case-draft.json` with surfaces, workflows, proposed use cases grouped by user outcome, and a proposed
+   mapping or exclusion for each item. Include id/title, persona, goal, success, tier, effect, and `narrativeJourneys`
+   (`[]` when unsupported). Set `definitionStatus` to `proposal` only when evidence supports every field; otherwise
+   use `draft` and add a focused unresolved question with `useCaseId` and `missingFields`.
+   Add `starts` only for known bindings: `{ "nav_id", "route" }` for navigation, `{ "entry": "route", "route": "/path" }`
+   for a direct route, or `{ "entry": "assistant", "prompt": "..." }` for an assistant start. Require evidence of actual
+   entry; never invent navigation IDs. Missing bindings remain not delivered or unbound. Mark unclear scope
+   `unresolved`; never guess to make coverage look complete. Never write repository identity or hashes yourself.
+   Never invent a goal or success statement to make a proposal complete. Use rationale only for durable product intent
+   and scope; keep implementation and editorial observations in `assessmentNotes`. If every definition is incomplete,
+   call it out before opening the app.
+3. Run local `review prepare`. If a candidate exists, report the no-overwrite failure instead of silently choosing another path.
 4. If the candidate is stale, explain which assessed files changed. After
    refreshing the draft, use `review refresh` to update undecided proposals
    while preserving every saved owner decision, owner-authored field, approved
@@ -181,11 +185,9 @@ exclusions. The package's `docs/use-case-review.md` defines the draft format.
    workflow must remain visibly classified as covered, supporting workflow,
    excluded, or unresolved.
 
-The user makes every decision in the app. Do not edit
-`ux-guard/use-case-review.json` or the preview to approve, map, or exclude on
-the user's behalf. When asked to resolve unmapped workflows, explain each
-option and its consequence, and leave unknowns unresolved rather than
-inventing exclusions.
+The user records formal decisions in the app. Do not edit `ux-guard/use-case-review.json` or the preview to approve,
+map, or exclude on the user's behalf. Explain each unmapped-workflow option and its consequence; leave unknowns
+unresolved rather than inventing exclusions.
 
 The agent must stop before activation or promotion. Never run `review activate`,
 check in the catalog, change inventory, or enable enforcement without
@@ -284,11 +286,9 @@ validated artifact from an earlier step.
    The review app and `review audit` read evidence; they do not execute
    collectors. Before any collector or generated artifact changes, run the
    installed `review rerun-start --base <ref> --format json` command with the
-   exact candidate/review/preview paths and optional `--rerun-marker` path.
-   Record the validated marker path printed by the command. This replaces any
-   prior completion with an advisory `in-progress` state, so interruption or
-   failure cannot leave an older false-current result. Never hand-author the
-   marker JSON.
+   exact candidate/review/preview paths. Start validates authority, not old verdicts.
+   Use an unused `--rerun-marker` and fresh `--rerun-stage <dir>` for a new run.
+   Reuse its exact paths and base; never hand-author the marker JSON.
 2. **Rediscover and reconcile product intent.** Run each supported repository-local
    static discovery and catalog inventory. Reinspect current
    navigation, direct routes, assistant starts, workflows, tests, and product
@@ -301,7 +301,8 @@ validated artifact from an earlier step.
    overlap model. Preserve existing adequately-covered decisions, stable-ID
    revisions, and reconciliation records; surface any new or uncertain overlap
    for owner review rather than merging it. Then use the installed
-   `review refresh` support with the exact draft/candidate/review/preview paths.
+   `review refresh` with the exact draft/candidate/review/preview paths.
+   Keep staged outputs separate; audit rederives them from that exact draft.
    Confirm it preserved every serialized owner decision, owner field, approved
    base definition, active-definition revision, reconciliation record, and
    review revision. If refresh is unavailable or cannot preserve those

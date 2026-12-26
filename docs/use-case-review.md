@@ -18,7 +18,7 @@ Or ask your agent:
 > Populate every required definition field that repository evidence supports.
 > Write rationale only as durable product-intent justification: why the use
 > case exists distinctly, its scope boundary, persona value, tier, or effect.
-> Do not restate the goal or success outcome, and do not put route visibility,
+> Do not restate the Goal or Customer Outcomes, and do not put route visibility,
 > implementation defects, transient diagnostics, or editorial criticism in
 > rationale; preserve those facts in assessmentNotes instead.
 > If a field cannot be supported, mark the item as an incomplete draft, add a
@@ -34,6 +34,186 @@ Other prompts the bundled skill understands:
 
 > Help me resolve the remaining unmapped workflows and exclusions. Do not
 > approve or activate anything.
+
+## Measure local Review load time
+
+- The Review terminal prints **Startup timing** once per launch, with the
+  setup time before the app is ready to open.
+- In the browser's Performance panel, look for `ux-guard:review-usable`,
+  `ux-guard:evidence-ready`, and `ux-guard:audit-ready` under user timings.
+  Review usable runs from navigation until the rendered Review controls can
+  be used. Evidence ready runs from navigation for a direct Evidence link,
+  or from opening the tab, until its verified workspace and controls have
+  rendered. It does not wait for on-demand screenshots. Audit ready measures
+  loading and rendering a saved Audit in the selected tab.
+- In the browser's Network panel, inspect the `Server-Timing` response
+  header on the authenticated state, draft, or audit request. It separates
+  review refresh and evaluation, pattern state, evidence reconstruction and
+  replacement checks, audit evaluation and report generation, and JSON
+  encoding as applicable. `total` ends before response transfer and browser
+  rendering, so it is not the time the user waited.
+- For a replacement acceptance, `ux-guard:replacement-feedback` measures
+  from the click to painted verification feedback. `ux-guard:replacement-queue-ready`
+  measures from the click to the updated queue after a confirmed receipt;
+  `ux-guard:replacement-confirmed-to-queue` measures just the time from the
+  verified response in the browser to that paint. `Server-Timing` on the
+  acceptance POST separates stage rebuild, replacement verification, and
+  receipt writing. These are separate from recording capture assessments.
+  A recorded replacement is not a pinned replacement.
+
+These are elapsed times and fixed phase labels only. They are kept in the
+local terminal and browser; Review doesn't record or transmit a telemetry
+history. Compare like-for-like loads: the same inputs and initial tab, a
+fresh tab for each navigation, and no competing Review requests.
+
+## Author a use case
+
+Ask Claude or Cursor, with the bundled `ux-guard` Agent Skill:
+
+> Help me author a ux-guard use case from this PRD. Start with who does the
+> work, who needs the result, and how they know it's done. Show me the complete
+> revision and any requirement changes before staging it for review.
+
+An **outcome** is what gets better for the customer; a **journey** is how a
+person gets there; a **persona** tells us whose problem we're solving. The
+skill interviews the author one use case at a time, starting from a PRD,
+an existing stable ID, or a rough idea. It establishes the intended outcome,
+handoff, and consumer verification before checking today's implementation.
+What is intended, what is delivered, and what was actually verified are
+separate; unconfirmed details and targets stay open.
+
+Draft and discuss inline or in the author's preferred medium; the app is not
+needed for discussion. Mirror the Review editor's labels and structure in
+full drafts, diffs, questions, and instructions: **Use-case id**, **Title**,
+**Persona**, **Goal**, **Tier**, **Effect**, **Customer Outcomes**, **Rationale**,
+**Critical User Journeys**, and **Requirements**. Put durable scope in **Rationale**.
+Carry forward **Outcome group (optional)**, **Entry points (optional)**,
+**Known gaps**, and existing ownership and coverage as applicable. Keep
+explicit unknowns visible and **Assessment evidence and diagnostics**
+separate. Use technical keys only when discussing draft JSON or CLI input.
+
+Keep the draft version label separate from the saved Review revision. Show
+exact changes from the last shown draft and identify differences from saved
+intent where useful. Preserve **Requirements** verbatim and in order unless
+explicitly revised; show retained and changed requirements and any conflicts
+separately from evidence. If reviewed text changes, share the complete new
+version and diff before staging it or recording a decision.
+
+Each use case has one primary **Persona**. **Goal** says what they set out to
+do; **Customer Outcomes** describe the observable result for the customer.
+Multiple **Critical User Journeys** may follow that same persona; supporting
+roles can participate. If a different persona needs its own journey or
+perspective, author a separate use case.
+Under **Critical User Journeys**, use **Journey 1**, **Journey 2**, etc., with
+**Journey 1 title** (numbered to match), **Scenario steps (one per line)**
+starting with the trigger, and **Observable end state**. The editor uses
+**Add user journey** and **Remove journey 1** (numbered to match).
+Check each scenario from the primary persona's perspective:
+how they encounter the trigger, what they receive or enter, what they do or
+decide, how the software responds to them, and how they hand off or learn the
+result. Keep requester choices, consumer verification, and automated work
+with whoever actually performs them; the persona need not do every step.
+A blocked or recovery variant can have its own scenario; a different goal may
+need a separate use case. These are product intent, not executable journeys,
+entry points, evidence, or targets.
+**Outcome group (optional)** is a grouping, separate from **Customer Outcomes**.
+
+From the agreed full draft, the skill writes a repository-relative JSON
+payload for CLI staging; the payload does not replace the human-facing draft.
+For example, `ux-guard/authoring/export-records.json`:
+
+```json
+{
+  "id": "export-records",
+  "title": "Export a filtered record list",
+  "persona": "An analyst who shares filtered data with a colleague.",
+  "goal": "Share the current list without manually copying rows.",
+  "success": "The analyst can share a file containing exactly the filtered records.",
+  "tier": "secondary",
+  "effect": "read",
+  "narrativeJourneys": [{
+    "title": "Export the filtered list",
+    "steps": [
+      "The analyst filters the record list for a handoff.",
+      "They request an export and open the downloaded file."
+    ],
+    "success": "The file contains the same rows as the filtered list."
+  }],
+  "requirements": [
+    "Include only records that match the filters at the time of export.",
+    "Keep the columns in the same order as in the list."
+  ]
+}
+```
+
+`review stage-definition` accepts `id`, `title`, `persona`, `goal`, `tier`,
+`effect`, `success` (**Customer Outcomes**, one text field), `rationale`, `narrativeJourneys`
+(**Critical User Journeys**: `title`, `steps`, `success`), and `requirements`
+(**Requirements**). For a revision, send the existing ID and the supported
+fields being changed. New entries need a title; other unknowns may remain
+absent when staging work in progress. An empty `narrativeJourneys` list is a
+draft, and newly staged definitions need at least one complete journey before
+approval. Older definitions with no journey field still load as before.
+
+Omit `requirements` to keep existing text, including pending edits. To replace
+it, send the complete ordered array of non-blank, single-line strings (no
+tabs), one per **Requirements** line. Wording, whitespace and order are
+preserved. Send `[]` to intentionally remove all requirements; `null`, a single
+string, and structured entries are not accepted. The CLI rejects fields
+outside the supported list and cannot change approval, owner metadata, or
+bindings. **Requirements** are supporting use-case intent. Use the separate
+[interface intent](#delivery-interface-and-requirement-intent) workflow for
+scoped requirements tied to audited rules or evidence.
+
+If a review candidate already exists, use its exact candidate, review, and
+preview paths. If none exists, prepare the repository's existing assessment
+draft first. If there is no assessment draft either, put the authored use case
+in `proposals` in a new assessment draft (see [draft format](#draft-format)),
+using the real `source.catalog` and any known `source.navigation`. Include the
+agreed `requirements` directly in the proposal. Run
+`review prepare`; the proposal is already pending, so no staging command is
+needed. Omit unobserved subjects; configured navigation outside that assessment
+is still visible as unresolved. To revise an active case when no candidate
+exists, prepare an assessment of the existing implementation first, then stage
+against the active ID.
+
+```sh
+npx ux-guard review stage-definition --draft ux-guard/authoring/export-records.json
+npx ux-guard review
+```
+
+Staging saves a pending addition or revision via the same review store as the
+app. An identical pending draft can be retried without advancing the review
+revision. By default, conflicting pending edits are refused. To update an
+existing-definition revision after inspecting its current pending edits, pass
+`--replace-pending-review-sha256 <hash>` with the SHA-256 of that exact saved
+review file. Supply only the fields to change; use `"rationale": ""` to clear
+Rationale explicitly. Staging never overwrites an approval or a concurrent
+save. The previous intent still appears in the inactive preview; a pending
+addition is not in the preview at all.
+
+Reopen Review with the same paths to load the staged definition draft in
+**Use cases → Needs review**. Check the pending **Use-case id** and complete
+definition, including **Requirements**, against the reviewed draft. The owner
+chooses **Approve revised use case**, **Approve this added use case**, or the
+applicable assessment approval (**Approve this use case** or **Approve completed
+use case**), then **Save use-case review**. This saves the approved **Requirements** and
+**Critical User Journeys** in the inactive catalog preview; the active catalog does
+not change. Inline discussion, staging, and catalog activation remain separate.
+
+### Export to Word
+
+```sh
+npx ux-guard review export --docx docs/use-cases.docx
+npx ux-guard review export --docx docs/export-records.docx --use-case export-records
+```
+
+The `.docx` organizes the exact saved review preview into **Customer Outcomes**,
+**Personas**, and **Critical User Journeys**. It includes approved
+and already active definitions, not pending additions or revisions. The
+document identifies the saved review revision and marks legacy definitions
+that have no narrative journey. Export writes a new repository-relative file,
+never activates the catalog, and never overwrites an existing document.
 
 ## Workflow
 
@@ -68,7 +248,7 @@ Other prompts the bundled skill understands:
    - reconcile evidence-backed semantic overlap by revising an existing stable
      definition or explicitly retaining a genuinely distinct proposal; the app
      never chooses a merge from title similarity alone;
-   - edit persona, goal, success outcome, tier, effect, rationale, optional
+   - edit **Persona**, **Goal**, **Customer Outcomes**, **Tier**, **Effect**, **Rationale**, optional
      legacy requirement text, and optional entry points;
    - see unresolved decisions, validation problems, and coverage totals;
    - preview the exact catalog diff.
@@ -128,6 +308,8 @@ the candidate; neither command changes the saved use-case review.
 | `ux-guard review --format json` | Nothing; reports status without starting the app |
 | `ux-guard review prepare` | The candidate only, never overwriting |
 | `ux-guard review refresh` | The candidate, review reference, and inactive preview; saved owner decisions and revision are preserved |
+| `ux-guard review stage-definition --draft <path>` | The saved review and its generated preview; pending definition edits stay out of the preview until approval |
+| `ux-guard review export --docx <path>` | The new Word document only |
 | `ux-guard review audit --base <ref> --format json\|markdown` | Nothing; audits approved definitions in the exact saved inactive preview against trusted policy |
 | `ux-guard review activate` | The active catalog only, after every consistency check passes |
 
@@ -297,6 +479,11 @@ token or private URL. The Agent Skill re-reads those files and rejects a stale
 revision, hash, preview relationship, or trusted-base resolution. Copy a fresh
 prompt after any saved-review change.
 
+The handoff and `rerun-start` validate the saved authority and trusted base
+without requiring old evidence to pass the audit again. A failed verdict
+does not make the saved approval unavailable. It still cannot be used for
+scoring or completion.
+
 The rest of the prompt directs the skill to rediscover current repository
 commands and product-owned evidence collectors rather than embedding stale
 collector commands or evidence paths. New surfaces and workflows stay
@@ -316,9 +503,51 @@ rerun-complete` reruns the advisory evaluator and finalizes the marker as
 while preserving missing mappings, missing bindings, unobserved evidence,
 unscored interfaces, unbound catalog entries, and pending patterns as gaps.
 
+For a rerun that refreshes candidate assessment, use the same explicit
+candidate, saved review, preview and base with all four commands. Select a
+fresh repository-local generated directory at start and reuse it:
+
+1. `review rerun-start --rerun-stage <dir> --format json`
+2. `review refresh --rerun-stage <dir> --draft <path> --format json`
+3. `review audit --rerun-stage <dir> --format json` with the regenerated evidence
+4. `review rerun-complete --rerun-stage <dir> --format json` with the same evidence
+
+The generated candidate, inactive preview and receipt belong to that run
+only. Keep the saved selections at their original paths. An identical
+refresh can safely retry an interrupted write while the marker is in
+progress; altered files, a different stage, or changed saved authority are
+rejected. For the app audit to follow this run, include the same stage and
+selection in the app launch.
+
+For an Audit that depends on scoped UI-pattern proof, first produce an
+inactive bundle with `patterns migrate-semantic-review`. Supply a separate
+`--ui-pattern-output-dir`, the selected pattern review, prior pack, current
+manifest and the same model bindings used for the evidence draft. Select the
+exact submitted `--ui-pattern-evidence-draft`, its
+`--ui-pattern-replacement-proposal` and `--ui-pattern-replacement-policy`,
+and `--ui-pattern-supplemental-proof` only when applicable. Supply one
+`--context-envelope` per successful Browser journey. A recorded choice that
+isn't independently pinned, a pending draft, and a copied old staged-gate
+result do not confer Audit authority.
+
+Use the resulting `--ui-pattern-bundle` for `review audit` and
+`review rerun-complete`, with the same prior review, pack, model bindings,
+proof inputs and envelopes, its bound `--journey-report`, and one
+`--interface-evidence` report each for Browser UI, Agentic, and API from the
+same assessment checkout. The Audit rederives the bundle and reports
+prospective replacements separately from verified continuity. Proof can
+only account for its verified observation or family scope; the normal
+independent approval and advisory-gap rules remain in force otherwise.
+To view this run in an integrated Review session, keep the same
+`--staged-evidence` inputs and add the scoped Audit bundle and rerun
+selections. The selected submitted draft must match the open Evidence
+stage; mounting the bundle does not replace that stage's saved choices.
+
 The default marker path is derived from the exact review path:
-`<review-name>.audit-rerun.json`; `--rerun-marker <path>` may select another
-repository-local generated path. Its canonical schema binds the starting and
+`<review-name>.audit-rerun.json`. Start never replaces an existing run. To
+start a different run, select an unused repository-local `--rerun-marker`
+and a fresh stage; only an exact in-progress retry reuses its marker and
+stage. The canonical schema binds the starting and
 completed saved-review path, revision, owner-intent digest, and SHA-256, plus
 candidate, preview, trusted-base, journey/interface evidence, reviewed
 UI-pattern, visual, and canonical-audit identities. A new save, changed hash,
@@ -429,7 +658,9 @@ Fields:
   required definition field is not supported by evidence, omit that content
   and declare `"definitionStatus": "draft"`. Prepare and the parser infer the
   same status for older files without the field, but reject an explicit status
-  that contradicts completeness. `starts` is
+  that contradicts completeness. New Agent Skill proposals include
+  `narrativeJourneys`; an empty or partial list keeps the proposal a draft.
+  `starts` is
   an optional implementation binding whose entries are `{ "nav_id", "route" }`
   for navigation, `{ "entry": "route", "route" }` for a direct application
   route, or `{ "entry": "assistant", "prompt" }`. Direct routes are canonical
@@ -484,26 +715,26 @@ Fields:
 ## What the app shows
 
 - **Summary**: discovered, mapped, awaiting decision, excluded, and unresolved
-  totals; separate complete-proposal, incomplete-draft, and decisions-needed
-  progress; every unresolved decision with a link to it;
+  coverage totals; links with **Needs review**, **Approved**, and **Closed**
+  use-case counts; every unresolved decision with a link to it;
   blocking issues and warnings; open questions from the assessment.
-- **Use cases**: active definitions in **Existing catalog** plus proposals and
-  owner additions, searchable together with semantic-status filters; active
-  intent shows **Active catalog** and has no Approve button because it is
-  already authoritative. Separate reconciliation shows **Coverage adequate**,
-  **Revision proposed/saved**, or
-  **Needs reconciliation**, and offer **Revise this use case** without changing
-  their stable IDs or mappings. Evidence-backed overlap offers explicit
+- **Use cases**: opens to **Needs review**, the owner queue for undecided
+  proposals, pending revisions or reconciliation, and decisions still to save.
+  **Approved** shows saved approvals and active definitions with no open work.
+  **Closed** keeps rejected proposals and originals superseded by a saved merge
+  or split, with the reason and links to the destination or parts. **All** makes
+  every row searchable together. Surface and workflow exclusions belong to
+  Coverage, not proposal rejection. Coverage observations stay in details and
+  do not create review work. Active definitions offer **Revise this use case**
+  without changing their stable IDs or mappings. Evidence-backed overlap offers explicit
   **Revise existing** and **Keep as distinct proposal** choices. The same view
   also provides draft-first editable definition fields, a leading
   **Complete this draft** path with field links, one approval choice for the
   complete definition currently shown, **Approve completed use case**, reset
   controls, searchable merge targets with movement previews, split controls,
   and the source surfaces and workflows beside the resulting catalog entry.
-  The existing-catalog group renders first. Its heading reports the number
-  shown, while the progress line separately reports proposal decisions,
-  existing catalog definitions, and the visible/total card split. A search
-  that hides the current detail selects its first matching card; plural
+  Each view shows the number of matching cards. A search that hides the
+  current detail selects its first matching card; plural
   searches such as `Sites` and `Blueprints` match their active definitions.
 - **Surfaces and workflows**: each item with its route, sources, and the
   assessment's proposal; mark it as covered by use cases, a supporting

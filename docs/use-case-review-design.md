@@ -20,6 +20,19 @@ rules decide structure. No model is called. The optional agent explains the
 proposals in plain language and stops before activation, check-in, and
 enforcement.
 
+Authoring can begin before any implementation exists. The Agent Skill
+interviews the author outside ux-guard; the local app also supports direct
+editing. **Persona** and **Customer Outcomes** use the existing `persona`
+and `success` fields. `narrativeJourneys` captures how that persona
+gets there, separately from implementation bindings, executable journey
+policy, and runtime evidence. When present it must contain complete scenarios
+before approval. Older definitions without the field still load and review.
+`review stage-definition` can save pending intent but cannot replace approvals.
+It refuses conflicting edits unless the author explicitly identifies the exact
+saved review by SHA-256 and the target is an existing definition with a pending
+revision. Pending revisions leave the active definition in the preview; a Word
+export renders the exact saved preview only.
+
 ## Compatibility
 
 This is an added command. `setup`, `check`, `report`, and the policy
@@ -58,7 +71,7 @@ visibility, implementation defects, transient diagnostics, and editorial
 discovery observations without allowing those facts to become the effective
 definition or catalog. Definition `rationale` instead explains why the use
 case exists distinctly, its scope boundary, persona value, tier, or effect.
-It does not repeat the goal or success outcome.
+It does not repeat the **Goal** or **Customer Outcomes**.
 
 `review refresh` regenerates assessment content from the draft while retaining
 saved decisions exactly, retaining approved base intent where a decision
@@ -206,8 +219,8 @@ valid; other paths have one leading slash and no trailing or repeated slash,
 query, fragment, whitespace, backslash, dot traversal segment, or encoded dot
 or separator. This narrow form is deterministic and consumer-neutral.
 
-A use case enters the generated catalog when it has an id and title, persona,
-goal, success outcome, tier, and effect. Tier and effect remain required
+A use case enters the generated catalog when it has an id, **Title**, **Persona**,
+**Goal**, **Customer Outcomes**, **Tier**, and **Effect**. Tier and effect remain required
 because existing generic policy uses them to classify reviewed scope. `starts`
 is optional: missing entry points produce a concrete not-delivered or unbound
 audit finding, never omission. `owner` is not required and is not shown in
@@ -303,10 +316,12 @@ reused across controlled restarts, rejects traversal, symbolic links, invalid
 schema, foreign ownership, and group/other permissions, and is never read from
 checked-in configuration. Deleting it rotates the link.
 
-The session token is in the printed URL fragment. The page stores it for the
-origin and removes it from the address bar; that cleanup does not mutate or
-invalidate the original private link. API requests must carry that token, a
-loopback `Host` header, and a same-origin JSON body within the size limit.
+The session token is in the printed URL fragment. The page stores it for this
+tab and origin so navigation and reloads can use it, then removes it from the
+address bar. To open another tab, use the original private link. Pasting that
+link into an unloaded Review page restarts its session bootstrap. API requests
+must carry that token, a loopback `Host` header, and a same-origin JSON body
+within the size limit.
 Responses set a restrictive
 content security policy and forbid framing, caching, and content sniffing.
 There is no telemetry and no external asset.

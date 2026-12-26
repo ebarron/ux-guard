@@ -103,8 +103,8 @@ Approval is recorded by the saved per-definition review decision. Catalog
 activation does not repeat that approval.
 
 > Help me define and review ux-guard use cases for this repo. Identify the
-> important user workflows, personas, goals, success outcomes, priority tiers,
-> and effects. Record known entry points as optional bindings and leave unknown
+> important user workflows and each use case's Persona, Goal, Customer Outcomes,
+> Tier, and Effect. Record known entry points as optional bindings and leave unknown
 > bindings visible. Prepare the use-case catalog for review, but do not approve
 > or activate it.
 
@@ -336,16 +336,54 @@ independently from the same JSON contract as `review audit`. It also exposes a
 deterministic local Markdown report path. The tab is not a separate policy
 engine or a general audit dashboard, and recommended exits remain advisory.
 
+## Design rules
+
+Use the optional `ux-guard/design-rules.json` register to carry approved
+design decisions across features and agent sessions. For example, record
+that page-wide management actions belong in the header and item-specific
+actions belong alongside the item. Link the approved UI patterns and use
+cases that already explain what to reuse and what users must still be able
+to do.
+
+Start with one proposed rule. An owner reviews its scope, rationale, and
+criteria, then approves the exact revision in the repository. With a build
+that includes Design Rules, use:
+
+```sh
+npx ux-guard design-rules validate
+npx ux-guard design-rules applicable --route '/clubs/:slug/events' --format json
+npx ux-guard design-rules verify --evidence ux-guard/evidence/design-rule-evidence.json
+```
+
+Agents can query by route, interaction, permissions, and viewport before
+planning a change. Verification reads named outcomes from existing Browser
+tests; it does not run those tests or treat missing evidence or subjective
+guidance as a pass. The register is opt-in and does not change `check` or
+enforce policy. See the [Design Rules guide](docs/design-rules.md) for a
+complete sample rule, approval steps, and the evidence binding example.
+
 ## Review use cases
 
-The use-case catalog says which user workflows matter. To build or extend it,
-ask your agent:
+The use-case catalog says which user workflows matter. To define new product
+intent with Claude or Cursor, ask the bundled `ux-guard` Agent Skill:
+
+> Help me author a ux-guard use case. Interview me about the Persona, Customer
+> Outcomes and how to recognize them, and Critical User Journeys. Stage it for
+> review without approving it.
+
+An outcome is what gets better for the customer; a journey is how a person
+gets there; a persona tells us whose problem we're solving. The local review
+app can also author this directly. Once approved in a saved review, use
+`npx ux-guard review export --docx docs/use-cases.docx` to share a Word
+document without activating the catalog.
+
+To discover use cases from an existing implementation, ask your agent:
 
 > Help me discover and review the important use cases in this repository.
 > Populate every required definition field that repository evidence supports.
 > Write rationale only as durable product-intent justification: why the use
 > case exists distinctly, its scope boundary, persona value, tier, or effect.
-> Do not restate the goal or success outcome, and do not put route visibility,
+> Do not restate the Goal or Customer Outcomes, and do not put route visibility,
 > implementation defects, transient diagnostics, or editorial criticism in
 > rationale; preserve those facts in assessmentNotes instead.
 > If a field cannot be supported, mark the item as an incomplete draft, add a
@@ -364,14 +402,15 @@ npx ux-guard review
 ```
 
 Discovery distinguishes a complete **proposal** from an incomplete **draft**.
-A proposal has every definition field needed for direct approval: id/title,
-persona, goal, success outcome, tier, and effect. A draft is missing at least
+A proposal has every definition field needed for direct approval: **Use-case id**,
+**Title**, **Persona**, **Goal**, **Customer Outcomes**, **Tier**, and **Effect**.
+A draft is missing at least
 one of those fields because repository evidence could not support it; it carries
 a focused unresolved question instead of invented content. Owner metadata and
 entry-point bindings do not affect this distinction.
 
 Rationale explains why the use case exists as distinct product intent or where
-its scope ends; it does not restate the goal or success outcome. Discovery
+its scope ends; it does not restate the **Goal** or **Customer Outcomes**. Discovery
 diagnostics belong in proposal-only assessment notes, which are visible during
 review but never become authoritative definition or catalog content. After a
 draft changes, `ux-guard review refresh` can refresh undecided proposals while
@@ -515,22 +554,24 @@ gives the next safe action instead of reporting success.
 ## Reference
 
 - [CLI reference and advanced maintainer commands](docs/cli-reference.md)
+- [Design rules: approved cross-feature guidance and advisory verification](docs/design-rules.md)
 - [Portable runtime pattern collector and paint-attestation contract](docs/ui-pattern-collector.md)
 - [Use-case review](docs/use-case-review.md)
 - [Use-case review design](docs/use-case-review-design.md)
 - [UI-pattern declaration and review](docs/ui-pattern-review.md)
 - [Ratchet model and design invariants](docs/ratchet-model.md)
 - [Scoring and backslide semantics](docs/scoring-and-backslide.md)
-- [Enumerated 200-test catalog and verification commands](docs/test-suite.md)
+- [Test catalog and verification commands](docs/test-suite.md)
 - [Contributing](CONTRIBUTING.md)
 - [Security policy](SECURITY.md)
 - [Source provenance](PROVENANCE.md)
 - [Changelog](CHANGELOG.md)
 
-The package exposes seventeen explicit module subpaths:
+Selected public module subpaths:
 
 - `@edjbarron/ux-guard/authoritative`
 - `@edjbarron/ux-guard/baselines`
+- `@edjbarron/ux-guard/design-rules`
 - `@edjbarron/ux-guard/interface-evidence`
 - `@edjbarron/ux-guard/interfaces`
 - `@edjbarron/ux-guard/journey-policy`

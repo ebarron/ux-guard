@@ -34,6 +34,7 @@
   "exports": {
     "./authoritative": "./lib/authoritative.mjs",
     "./baselines": "./lib/baselines.mjs",
+    "./design-rules": "./lib/design-rules.mjs",
     "./divider-evidence": "./lib/divider-evidence.mjs",
     "./interface-evidence": "./lib/interface-evidence.mjs",
     "./interfaces": "./lib/interfaces.mjs",
@@ -47,6 +48,10 @@
     "./table-evidence": "./lib/table-evidence.mjs",
     "./targets": "./lib/targets.mjs",
     "./ui-pattern-collector": "./lib/ui-pattern-collector.mjs",
+    "./ui-pattern-consistency": "./lib/ui-pattern-consistency.mjs",
+    "./ui-pattern-consistency-browser": "./lib/ui-pattern-consistency-browser.mjs",
+    "./ui-pattern-evidence-draft": "./lib/ui-pattern-evidence-draft.mjs",
+    "./ui-pattern-evidence-progress": "./lib/ui-pattern-evidence-progress.mjs",
     "./ui-patterns": "./lib/ui-patterns.mjs",
     "./visuals": "./lib/visuals.mjs",
     "./verdicts": "./lib/verdicts.mjs"
@@ -55,6 +60,7 @@
     "node": ">=22"
   },
   "dependencies": {
+    "parse5": "8.0.1",
     "typescript": "5.9.3"
   },
   "scripts": {
@@ -71,6 +77,5 @@
     "lib": "lib",
     "test": "test"
   },
-  "devDependencies": {},
   "keywords": []
 }

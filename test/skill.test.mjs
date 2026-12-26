@@ -8,6 +8,61 @@ const path = join(PACKAGE_ROOT, 'skills/ux-guard/SKILL.md');
 const source = readFileSync(path, 'utf8');
 const portableSource = source.replaceAll('\r\n', '\n');
 
+function assertAuthoringContinuity() {
+  const section = portableSource.match(/^## Author or revise a use case\n([\s\S]*?)(?=^## )/m)?.[1];
+  assert.ok(section, 'skill needs a dedicated authoring workflow');
+  const [outcome, authority, draft, record] = section
+    .split(/^\d+\. /m).slice(1).map((step) => step.replace(/\s+/g, ' '));
+
+  assert.match(outcome, /(?:requester|consumer).*primary actor/i);
+  const handoff = outcome.search(/handoff/i);
+  const verification = outcome.search(/consumer verif/i);
+  const implementation = outcome.search(/implementation|tests/i);
+  assert.ok(handoff >= 0 && verification >= 0 && implementation > Math.max(handoff, verification),
+    'establish handoff and consumer verification before checking implementation');
+  assert.match(outcome, /observable result/i);
+  assert.match(outcome.slice(implementation), /intended.*delivered.*verified.*separately/i);
+  assert.match(outcome, /journey.*product intent.*not a test/i);
+  assert.match(outcome, /One primary \*\*Persona\*\* per use case.*multiple \*\*Critical User Journeys\*\*; supporting roles can participate/i);
+  assert.match(outcome, /different persona needs its own journey or perspective, author a separate use case/i);
+
+  assert.match(authority, /review --format json.*stable ID.*active.*saved.*pending edits/i);
+  assert.match(authority, /owner-approved.*conversation decisions.*explicit unknowns/i);
+
+  const editorLabels = [
+    'Use-case id', 'Title', 'Persona', 'Goal', 'Tier', 'Effect', 'Customer Outcomes', 'Rationale',
+    'Critical User Journeys', 'Requirements', 'Journey 1 title', 'Scenario steps (one per line)', 'Observable end state',
+    'Outcome group (optional)', 'Entry points (optional)', 'Known gaps', 'Assessment evidence and diagnostics',
+  ];
+  const authorGuide = readFileSync(join(PACKAGE_ROOT, 'docs/use-case-review.md'), 'utf8')
+    .split('## Author a use case')[1]?.split('### Export to Word')[0];
+  for (const [name, text] of [['skill', draft], ['guide', authorGuide]]) {
+    for (const label of editorLabels) assert.ok(text.includes(`**${label}**`), `${name} is missing the exact editor label: ${label}`);
+    assert.match(text, /durable scope in \*\*Rationale\*\*/);
+    assert.match(text, /technical keys only (?:for|when discussing).*JSON/s);
+  }
+  assert.match(authorGuide, /one primary \*\*Persona\*\*.*Multiple \*\*Critical User Journeys\*\*.*supporting\s+roles.*a different persona.*its own journey or\s+perspective, author a separate use case/s);
+  assert.match(draft, /complete.*versioned/i);
+  assert.match(draft, /drafts, diffs, questions, and instructions/i);
+  assert.match(draft, /starting with the trigger|beginning with the trigger/i);
+  assert.match(draft, /existing ownership and coverage/i);
+  assert.match(draft, /each journey.*primary persona.*(?:encounter|experience).*trigger/i);
+  assert.match(draft, /receive.*enter.*do.*decide.*responses.*software.*hand off.*result/i);
+  assert.match(draft, /requester choices.*consumer verification.*automated work.*actual actors/i);
+  assert.match(draft, /kept.*replaced.*conflicting \*\*Requirements\*\*.*audit evidence/i);
+  assert.match(draft, /preserve.*wording and order.*unless explicitly revised/i);
+  assert.match(draft, /exact changes.*last (?:shown )?version.*saved intent/i);
+  assert.match(draft, /never silently.*reorder.*actor.*finish line/i);
+  assert.match(draft, /reviewed text.*new revision.*diff.*review/i);
+
+  assert.match(record, /inline.*diff.*follow-up.*complete/i);
+  assert.match(record, /no app.*discussion/i);
+  assert.match(record, /agreed full draft.*review stage-definition --draft <path>/i);
+  assert.match(record, /omit `requirements` to keep them.*ordered list to replace them.*`\[\]` for an intentional clear/i);
+  assert.match(record, /app.*matches.*reviewed revision.*owner.*approve.*\*\*Save use-case review\*\*/i);
+  assert.match(record, /no extra approval.*activation is separate/i);
+}
+
 test('ux-guard skill metadata is concise, valid, and trigger-rich', () => {
   const frontmatter = portableSource.match(/^---\n(?<body>[\s\S]+?)\n---\n/);
   assert.ok(frontmatter, 'skill needs YAML frontmatter');
@@ -103,6 +158,7 @@ test('ux-guard skill preserves approval, evidence, and production-UI guardrails'
   }
   assert.doesNotMatch(source, new RegExp(['--no', 'install'].join('-')));
   assert.doesNotMatch(source, /discover write-candidate/);
+  assertAuthoringContinuity();
   assert.match(
     source,
     /Show me where ux-guard scoring comes from and explain every score/,

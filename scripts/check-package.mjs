@@ -44,10 +44,12 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PACKAGE_NAME = '@edjbarron/ux-guard';
 const PACKAGE_VERSION = '0.9.5';
 const TYPESCRIPT_VERSION = '5.9.3';
+const PARSE5_VERSION = '8.0.1';
 const RELEASE_WORKFLOW_PATH = '.github/workflows/release.yml';
 const EXPORTS = {
   './authoritative': './lib/authoritative.mjs',
   './baselines': './lib/baselines.mjs',
+  './design-rules': './lib/design-rules.mjs',
   './divider-evidence': './lib/divider-evidence.mjs',
   './interface-evidence': './lib/interface-evidence.mjs',
   './interfaces': './lib/interfaces.mjs',
@@ -61,16 +63,23 @@ const EXPORTS = {
   './table-evidence': './lib/table-evidence.mjs',
   './targets': './lib/targets.mjs',
   './ui-pattern-collector': './lib/ui-pattern-collector.mjs',
+  './ui-pattern-consistency': './lib/ui-pattern-consistency.mjs',
+  './ui-pattern-consistency-browser': './lib/ui-pattern-consistency-browser.mjs',
+  './ui-pattern-evidence-draft': './lib/ui-pattern-evidence-draft.mjs',
+  './ui-pattern-evidence-progress': './lib/ui-pattern-evidence-progress.mjs',
   './ui-patterns': './lib/ui-patterns.mjs',
   './visuals': './lib/visuals.mjs',
   './verdicts': './lib/verdicts.mjs',
 };
 const LIBRARY_FILES = [
   'authoritative.mjs',
+  'badge-evidence.mjs',
   'baselines.mjs',
   'catalog.mjs',
   'cli.mjs',
   'config.mjs',
+  'design-rules-command.mjs',
+  'design-rules.mjs',
   'discovery.mjs',
   'divider-evidence.mjs',
   'interface-evidence.mjs',
@@ -81,15 +90,19 @@ const LIBRARY_FILES = [
   'pattern-review-diagnostics.mjs',
   'patterns.mjs',
   'playwright.mjs',
+  'quiet-button-review.mjs',
   'ratchet.mjs',
   'review-app',
+  'review-assessment-stage.mjs',
   'review-audit.mjs',
   'review-build.mjs',
   'review-command.mjs',
+  'review-docx.mjs',
   'review-rerun.mjs',
   'review-server.mjs',
   'review-session.mjs',
   'review-store.mjs',
+  'review-timing.mjs',
   'review-verification.mjs',
   'review-watch.mjs',
   'review.mjs',
@@ -98,16 +111,33 @@ const LIBRARY_FILES = [
   'shards.mjs',
   'table-evidence.mjs',
   'targets.mjs',
+  'text-entry-evidence.mjs',
+  'ui-pattern-advisory.mjs',
+  'ui-pattern-captured-dom.mjs',
   'ui-pattern-collector.mjs',
+  'ui-pattern-consistency-browser.mjs',
+  'ui-pattern-consistency.mjs',
+  'ui-pattern-evidence-assessment.mjs',
+  'ui-pattern-evidence-draft-server.mjs',
+  'ui-pattern-evidence-draft.mjs',
+  'ui-pattern-evidence-progress.mjs',
+  'ui-pattern-evidence-supersession.mjs',
+  'ui-pattern-local-id.mjs',
+  'ui-pattern-proof-png.mjs',
+  'ui-pattern-review-recommendations.mjs',
   'ui-pattern-store.mjs',
+  'ui-pattern-tab-lineage.mjs',
+  'ui-pattern-utility-review.mjs',
   'ui-patterns.mjs',
+  'use-case-intent.mjs',
   'verdicts.mjs',
   'visuals.mjs',
   'yaml.mjs',
 ];
-const REVIEW_APP_FILES = ['app.css', 'app.js', 'evidence-groups.js', 'index.html'];
+const REVIEW_APP_FILES = ['app.css', 'app.js', 'evidence-groups.js', 'index.html', 'proof-retirement.js', 'staged-evidence.js'];
 const PACKED_FILES = [
   'docs/cli-reference.md',
+  'docs/design-rules.md',
   'docs/ratchet-model.md',
   'docs/scoring-and-backslide.md',
   'docs/test-suite.md',
@@ -173,7 +203,7 @@ function verifyMetadata() {
     'NOTICE',
   ]);
   assert.deepEqual(pkg.exports, EXPORTS);
-  assert.deepEqual(pkg.dependencies, { typescript: TYPESCRIPT_VERSION });
+  assert.deepEqual(pkg.dependencies, { parse5: PARSE5_VERSION, typescript: TYPESCRIPT_VERSION });
   assert.deepEqual(pkg.publishConfig, {
     access: 'public',
     provenance: true,
@@ -185,8 +215,10 @@ function verifyMetadata() {
   assert.equal(lock.packages[''].name, PACKAGE_NAME);
   assert.equal(lock.packages[''].version, PACKAGE_VERSION);
   assert.deepEqual(lock.packages[''].dependencies, {
+    parse5: PARSE5_VERSION,
     typescript: TYPESCRIPT_VERSION,
   });
+  assert.equal(lock.packages['node_modules/parse5'].version, PARSE5_VERSION);
   assert.equal(
     lock.packages['node_modules/typescript'].version,
     TYPESCRIPT_VERSION,
@@ -275,7 +307,7 @@ function verifyRepositoryBoundary() {
     const source = readFileSync(join(ROOT, 'test', name), 'utf8');
     return count + [...source.matchAll(/^test\(/gm)].length;
   }, 0);
-  assert.equal(testCount, 290);
+  assert.equal(testCount, 413);
 }
 
 function verifyPackedBoundary() {
