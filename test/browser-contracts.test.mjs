@@ -473,6 +473,12 @@ test('fixture CSS honours ancestors, specificity, media queries, and transparenc
     ).codes;
   assert.deepEqual(check('.toolbar a { background: #123456; }'), []);
   assert.deepEqual(check('main > .l { background: #123456; }'), ['unexpected-filled-background']);
+  assert.deepEqual(
+    check('.missing, main \t>\na.l[title="x, y > z"][data-labels~="selected"] { background: #123456; }',
+      'title="x, y > z" data-labels="featured selected"'),
+    ['unexpected-filled-background'],
+  );
+  assert.deepEqual(check('> .l, main >> .l, .l >, a[title= { background: #123456; }'), []);
   assert.deepEqual(check('main .l { background: transparent; } a { background: #123456; }'), []);
   assert.deepEqual(check('a { background: #12345600; border: 1px solid transparent; }'), []);
   assert.deepEqual(check('a { background: rgb(1 2 3 / 0%); border: none; }', 'class="btn"'), []);
