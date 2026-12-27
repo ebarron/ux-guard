@@ -10,6 +10,7 @@ import {
   applicableDesignRules,
   createDesignRuleEvidence,
   designRuleContentDigest,
+  evaluateScreenDesignRules,
   listDesignRules,
   parseDesignRules,
   verifyDesignRules,
@@ -167,6 +168,29 @@ test('design rule schema rejects ambiguous scopes and unreviewable bindings', ()
   assert.throws(() => listDesignRules(registry({ ...rule(), blocking: true })), /not supported/);
   assert.throws(() => listDesignRules(registry({ ...rule(), references: { screenshots: ['../outside.png'] } })), /within the repository/);
   assert.throws(() => listDesignRules(registry({ ...rule(), state: 'approved' })), /exact owner approval/);
+});
+
+test('design-rule check labels require an executable reference and do not resolve findings', () => {
+  const input = rule();
+  const criterion = input.criteria[0];
+  for (const metadata of [{ sourceCheck: 'ui.other' }, { browserCheck: 'policy.other' }]) {
+    criterion.executableChecks = [metadata];
+    assert.throws(() => listDesignRules(registry(input)), /requires contractId or ruleId; browserCheck and sourceCheck are metadata only/);
+  }
+  criterion.executableChecks = [{ contractId: 'ui.real', sourceCheck: 'ui.other', browserCheck: 'policy.other' }];
+  const evaluated = evaluateScreenDesignRules(registry(approve(input)), MANAGER, {
+    contractEvaluation: {
+      matchedContracts: ['ui.real'],
+      findings: [{ status: 'violation', contractId: 'ui.other' }],
+    },
+    browserEvaluation: {
+      matchedRules: ['policy.other'],
+      findings: [{ status: 'violation', ruleId: 'policy.other', route: ROUTE }],
+    },
+  });
+  assert.equal(evaluated.rules[0].criteria[0].hasExecutableCheck, true);
+  assert.equal(evaluated.rules[0].criteria[0].status, 'passed');
+  assert.equal(evaluated.rules[0].criteria[0].findingCount, 0);
 });
 
 test('design rule applicability explains matches and missing permission context', () => {

@@ -1,13 +1,26 @@
 # Test suite catalog
 
-ux-guard has exactly 416 named generic tests. This catalog was built from the test
+ux-guard has exactly 483 named generic tests. This catalog was built from the test
 names discovered by Node's test runner, not from a feature checklist. Run
 `npm test` to execute them and `npm run check:test-catalog` to verify that this
 page still matches the test files and names.
 
-The tests use synthetic, consumer-neutral fixtures. A passing test suite proves
-the behaviors below; it does not certify the UX quality of a consumer
-application.
+The tests use consumer-neutral fixtures, including saved Event Hub browser
+evidence. The [opt-in Event Hub browser suite](../examples/event-hub/README.md)
+builds, runs, and probes the real fixtures; it is separate from this catalog and
+does not add browser dependencies to `npm test`.
+
+## `test/acceptance-scenarios.test.mjs` (9 tests)
+
+- `acceptance 1: distinguishes valid dialog-launch Button from navigating Button of same variant` — Proves the same component and variant passes when it opens a dialog and fails when it navigates or shows a chevron.
+- `acceptance 2: distinguishes quiet navigation link from button-styled anchor` — Proves quiet links pass while button classes, fills, and borders fail in both source and rendered evidence.
+- `acceptance 3: distinguishes approved component in intended context from misplaced context` — Proves an approved record action fails once it is moved into the page header.
+- `acceptance 4: distinguishes legitimate page-wide operation from redundant row-scoped operation` — Proves only a page action that repeats a row action is reported as redundant.
+- `acceptance 5: distinguishes valid responsive arrangement from overflow or mixed navigation groups` — Proves the reference screen passes while narrow overflow and mixed navigation groups fail.
+- `acceptance 6: distinguishes approved component variant from prohibited or unknown variant` — Proves approved variants pass and prohibited or unapproved variants fail.
+- `acceptance 7: distinguishes proven compliant implementation from unevaluable dynamic implementation` — Proves a dynamic implementation is unresolved instead of passing or failing.
+- `acceptance 8: distinguishes active executed reference audit from inactive or empty audit` — Proves the reference project audits as active while an empty project cannot pass a strict audit.
+- `acceptance 9: replays nonempty Chromium prototype and production evidence offline` — Checks that independently collected browser snapshots compare cleanly with eight records and observed dialog behavior at both widths.
 
 ## `test/authoritative.test.mjs` (1 test)
 
@@ -24,6 +37,22 @@ application.
 - `required unexecutable identities cannot be exchanged at the same count` — Proves one recovered path cannot compensate for another required path becoming unexecutable.
 - `policy, schema, browser, and approval incompatibilities never become comparisons` — Proves incompatible evidence is reported as unavailable instead of being treated as a valid regression comparison.
 - `legacy owner target requirements parse with explicit migration diagnostics` — Proves target-v2 requirement text remains readable but is explicitly deprecated as compliance authority.
+
+## `test/browser-contracts.test.mjs` (13 tests)
+
+- `Playwright collector only clicks explicitly authorized safe non-destructive controls` — Proves collection clicks nothing by default and never clicks a destructive control when authorized.
+- `browser contract evaluator detects quiet-link styling, misplaced record actions, list ordering, nav mixing, and overflow` — Proves one broken fixture produces each expected browser rule violation.
+- `HTML intent inference reads the real node and does not treat nav menu buttons as destinations` — Proves unannotated intent comes from the control's own attributes, and placeholder links or menu buttons are not navigation.
+- `behavioral probes never click unsafe, ambiguous, or unapproved controls` — Proves destructive labels, submit buttons, hidden or disabled controls, non-unique selectors, and unapproved contracts are never clicked.
+- `behavioral probes reset between clicks and stop when the page cannot be restored` — Proves each probe starts from a clean page and probing stops, leaving the rest unresolved, when reset fails.
+- `behavioral probes separate navigation from in-page URL changes and record click failures as unresolved` — Proves query and fragment changes are not navigation, hash routes are, and a failed click is unresolved.
+- `browser evidence validation rejects malformed geometry and structure instead of passing or crashing` — Proves non-finite, negative, or mistyped evidence raises a schema error, and object prototype keys are not read as hints.
+- `unmeasured fixture geometry is unresolved and never proves a placement violation` — Proves placeholder positions are never evidence while the same measured layout fails.
+- `every schema-valid placement and rule kind is enforced by the browser evaluator` — Proves placement targets, group separation, interactivity, and both placement rule kinds are actually executed.
+- `return navigation must be visually distinct from adjacent forward navigation` — Proves identical adjacent links fail while spacing or different styling passes, and overlap is reported separately.
+- `fixture CSS honours ancestors, specificity, media queries, and transparency` — Proves unrelated selectors and transparent styling do not cause findings, while matching rules and variables do.
+- `browser evaluator avoids false positives for hidden, scrollable, off-canvas, and nested controls` — Proves only a genuinely clipped control is reported and row or dialog groups are not page action groups.
+- `unknown, proposed, and retired bindings are distinguished and rule scope is honoured` — Proves a typo, an unapproved contract, and a retired contract have different outcomes and scoped rules stay on their routes.
 
 ## `test/catalog.test.mjs` (6 tests)
 
@@ -62,10 +91,23 @@ application.
 - `policy paths cannot escape the repository` — Proves configured policy paths are constrained to repository-relative locations.
 - `working-tree input symlinks cannot escape the repository` — Proves source scanning rejects symlinks that resolve outside the repository.
 
-## `test/design-rules.test.mjs` (11 tests)
+## `test/component-contracts.test.mjs` (9 tests)
+
+- `component contracts validate schema and reject tampered approval digests` — Proves approved content cannot change without a new matching approval digest.
+- `component contract exceptions expire deterministically and flag review requirements` — Proves exceptions stop applying after their date and keep their review flag.
+- `contract debt baseline separates inherited debt, new regressions, expired debt, and reductions` — Proves debt is capped per location and excess, expired, and reduced debt remain distinct.
+- `discovered component contract candidates start proposed and advisory without auto-approval` — Proves observed usage never becomes approved or enforced policy by itself.
+- `component contracts reject dangling references, unscoped exceptions, and invalid rule parameters` — Proves mistyped ids, blanket exceptions, unknown scopes, and bad thresholds fail validation.
+- `binding selectors are accepted only on supported adapter targets` — Rejects ignored selectors while preserving adapter CSS matching and source prop matching.
+- `digest-pinned registries require approvals for approved enforced rules, not staged or legacy entries` — Checks canonical approval pins for strict policy rules without changing advisory or legacy validation.
+- `a renewed exception wins over the expired one it replaces` — Proves an active exception applies even when an expired one for the same scope is listed first.
+- `empty constraint objects do not make a contract executable` — Proves a contract that checks nothing is reported as having no executable checks.
+
+## `test/design-rules.test.mjs` (12 tests)
 
 - `design rule revisions keep reviewed content and history independent` — Checks digest-bound approvals, concurrent proposals, and explicit supersession without transferring approval.
 - `design rule schema rejects ambiguous scopes and unreviewable bindings` — Refuses accidental global predicates, unsafe routes and references, incomplete cases, and implied enforcement.
+- `design-rule check labels require an executable reference and do not resolve findings` — Keeps source and browser labels out of check resolution and rejects a label without a real reference.
 - `design rule applicability explains matches and missing permission context` — Distinguishes unknown from empty permissions, exact routes from templates, and proposed revisions from approved ones.
 - `design rule exceptions waive only the reviewed case until expiry` — Confirms an exact case exemption leaves sibling criteria untouched and ceases to apply when expired.
 - `design rule verification reads exact Browser assertions without compensating outcomes` — Preserves named passes and failures independently and marks judgment evidence unverified.
@@ -83,6 +125,22 @@ application.
 - `discover rejects trusted-revision mode` — Proves discovery is explicitly a working-tree audit rather than a trusted-baseline operation.
 - `candidate writing is explicit, unapproved, repository-local, and never overwrites` — Proves creating a review candidate is opt-in, local, visibly unapproved, and no-overwrite.
 - `promotion requires recorded human review and regenerates the approved baseline` — Proves policy promotion requires approval metadata and rebuilds the baseline from reviewed configuration and current source.
+
+## `test/doctor.test.mjs` (13 tests)
+
+- `doctor flags inactive registries on disk and fails closed on empty strict audits` — Proves unused review files are listed and a strict audit with nothing enforced exits 1.
+- `design-rules drift detection identifies superseded revisions, stale bindings, and new-screen applicability` — Proves old evidence, tests, and exceptions are reported after a revision and global rules reach new screens.
+- `contracts CLI supports discover, baseline, retire, and exit code 3 on unresolved with --fail-on-unresolved` — Proves the contract subcommands run end to end and unresolved findings use their own exit code.
+- `check and doctor reject unenforceable design-rule config and selectors` — Ensures unsupported config fails consistently without affecting default or explicitly advisory configuration.
+- `check and doctor require matching canonical approval digests when the registry opts in` — Exercises both CLI gates with missing approval, missing digest, matching digest, and policy tampering.
+- `--base takes contracts, debt, and config from the trusted revision while source stays local` — Proves edited, relaxed, or deleted working-tree policy cannot excuse a violation in doctor or check.
+- `--base resolves policy relative to a root nested inside the Git repository` — Proves trusted policy loads when the audited root is a subdirectory of the repository.
+- `doctor --base fails when the trusted revision has no config and rejects unsafe paths` — Proves missing trusted policy, traversal, outside symlinks, bad refs, and invalid dates exit 2.
+- `strict audits fail on zero matches and advisory registries never count as enforcement` — Proves every command agrees on empty and zero-match audits and that finished deprecations are not gaps.
+- `unresolvedHandling fail makes unresolved findings exit 3 without masking violations` — Proves the policy option is enforced by every command and a proven violation still exits 1.
+- `contracts output never follows a dangling symlink and irrelevant flags are rejected` — Proves output cannot escape or overwrite and an unsupported flag is an error, not ignored.
+- `doctor reports dangling executable checks, shadowed defaults, and half-configured parity` — Proves configuration that looks active but checks nothing is listed with a specific reason.
+- `screen design rules ignore other routes and design-rules drift can gate CI` — Proves another route's findings do not decide a screen and drift exits 1 only when requested.
 
 ## `test/hygiene.test.mjs` (1 test)
 
@@ -188,6 +246,14 @@ application.
 - `changed candidate revalidates replacement without rewriting receipt or granting approval` — Preserves snapshots, decisions, and the historical receipt while verifying a new binding, and rejects altered historical capture hashes.
 - `cross-policy retirement requires unchanged proof scope and both byte-bound reports` — Revalidates a same-scope retirement across an unrelated policy edit and rejects changed use-case policy, corrupted archives and incompatible historical schemas without accepting the archive as a current report.
 - `staged refresh fails closed on missing archives and concurrent owner changes` — Rejects missing historical provenance and detects a newer owner save before producing a usable bundle.
+
+## `test/prototype-parity.test.mjs` (5 tests)
+
+- `prototype and production achieve parity despite layout/pixel differences when contracts match` — Proves parity compares contracts, not pixels or element ids.
+- `prototype-to-production parity catches behavioral, semantic, and quiet-link regressions` — Proves changed behavior, link styling, and new contract violations are reported.
+- `parity treats record ids and counts as data but reports removed duplicates and hidden controls` — Proves different sample data passes while a removed or hidden control is missing, and additions are informational.
+- `parity pairs a control whose binding or label changed instead of calling it missing` — Proves a changed binding or name is reported as that change.
+- `parity reports failed probes, mislabelled adapters, and unmatched viewports as incomplete` — Proves unusable or non-overlapping evidence never counts as parity.
 
 ## `test/quiet-button-review.test.mjs` (3 tests)
 
@@ -380,6 +446,26 @@ application.
 - `ux-guard skill metadata is concise, valid, and trigger-rich` — Proves the distributable skill follows metadata conventions and advertises the requested user intents.
 - `ux-guard skill preserves approval, evidence, and production-UI guardrails` — Proves agent guidance cannot hide missing evidence, silently approve artifacts, or modify UI merely to pass.
 - `ux-guard skill is included by the npm package allowlist` — Proves the project skill is selected for distribution with the package.
+
+## `test/source-analysis.test.mjs` (17 tests)
+
+- `source analysis distinguishes dialog-launch Button from navigating Button and tracks local wrappers` — Proves aliases and wrappers resolve, and the wrapper's usage is judged instead of its definition.
+- `source analysis distinguishes unresolved dynamic variants and unknown handlers from proven violations` — Proves runtime variants and opaque callbacks are unresolved, not violations.
+- `source analysis covers JS-generated HTML wireframes and catches button-styled anchors and deprecated adoption` — Proves generated markup is checked and deprecated components are blocked outside allowed files.
+- `contracts sharing one component are disambiguated without explicit bindings` — Proves intent, context, and variant select a contract, and ambiguity only proves defects common to every candidate.
+- `matchProps rules out contradicted contracts and alias modules must match` — Proves a contract does not apply when its identifying prop or import source differs.
+- `default, namespace, and shadowed component names resolve correctly` — Proves each import form reaches its contract and an unrelated import with the same local name does not.
+- `constant resolution respects reassignment, scope, and every conditional branch` — Proves only true constants resolve and one invalid branch is enough to fail.
+- `spread props make absence unresolved instead of a proven violation` — Proves a missing prop or name is proven only when no unknown spread could supply it.
+- `handler intent comes from calls, not from strings, comments, or closing a dialog` — Proves handler text is not evidence and local helper functions are followed.
+- `controls in slots and render props are analyzed and layout classes are not records` — Proves nested JSX is visited and headings, layout classes, and menus do not create false contexts.
+- `dynamic generated HTML reports the sink without proving a partial control` — Reports unresolved sinks without re-scanning their fragments or mistaking them for complete controls.
+- `static HTML concatenation assembles controls and keeps their authored locations` — Checks nested local strings, good and bad controls, parent context, and source locations after escapes.
+- `generated markup handles insertAdjacentHTML and JSX __html without re-scanning fragments` — Exercises both sinks and ensures the original string fragments are not counted as separate controls.
+- `generated HTML addition follows JavaScript primitive and grouping semantics` — Checks numeric and string addition, grouping, and unresolved mixed BigInt/Number addition.
+- `generated HTML resolves only initialized lexical constants and never mutable references` — Rejects parameters, reassignment, a hoisted shadow, early reads, and mutable object lookups.
+- `project source audits retain unresolved generated HTML across files` — Verifies that unresolved HTML diagnostics survive file aggregation and contract evaluation.
+- `static rules flag toggle buttons and hrefless anchors but not dynamic or linked duplicates` — Proves the static rules catch real misuse without matching on incomplete labels.
 
 ## `test/targets.test.mjs` (8 tests)
 

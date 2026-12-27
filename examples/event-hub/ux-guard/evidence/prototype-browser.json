@@ -1,0 +1,3697 @@
+{
+  "adapter": {
+    "framework": "html-wireframe",
+    "id": "html-wireframe",
+    "target": "prototype"
+  },
+  "kind": "ux-guard-browser-contract-evidence",
+  "screens": [
+    {
+      "controls": [
+        {
+          "accessibleName": "Back to club",
+          "adornments": {
+            "hasNavChevron": false
+          },
+          "ancestry": {
+            "actionGroupId": null,
+            "contexts": [
+              "main",
+              "nav-group",
+              "return-nav"
+            ],
+            "inDialog": false,
+            "inForm": false,
+            "inNav": true,
+            "inPageHeader": false,
+            "inRecord": false,
+            "inSectionHeader": false,
+            "inTable": false,
+            "navGroupId": "return-nav",
+            "navKind": "return-nav",
+            "recordId": null
+          },
+          "ariaCurrent": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "binding": {
+            "bindingMethod": "explicit-annotation",
+            "context": "return-nav",
+            "contractId": "ui.link.return-nav",
+            "intent": "return-navigation",
+            "recordId": null
+          },
+          "classes": [
+            "return-link"
+          ],
+          "computedStyle": {
+            "backgroundAlpha": 0,
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "backgroundImage": "none",
+            "borderColor": "rgb(71, 85, 105)",
+            "borderRadius": "0px",
+            "borderStyle": "none",
+            "borderWidth": 0,
+            "color": "rgb(71, 85, 105)",
+            "cursor": "pointer",
+            "display": "inline",
+            "fontWeight": 400,
+            "opacity": 1,
+            "visibility": "visible"
+          },
+          "destructive": false,
+          "disabled": false,
+          "href": "/clubs/demo",
+          "id": "return-to-club",
+          "inScrollContainer": false,
+          "rect": {
+            "height": 18,
+            "width": 90,
+            "x": 140,
+            "y": 16
+          },
+          "role": "link",
+          "tabIndex": 0,
+          "tagName": "a",
+          "text": "Back to club",
+          "type": null,
+          "variant": "quiet",
+          "visible": true
+        },
+        {
+          "accessibleName": "Create event",
+          "adornments": {
+            "hasNavChevron": false
+          },
+          "ancestry": {
+            "actionGroupId": "page-actions",
+            "contexts": [
+              "main",
+              "page-header"
+            ],
+            "inDialog": false,
+            "inForm": false,
+            "inNav": false,
+            "inPageHeader": true,
+            "inRecord": false,
+            "inSectionHeader": false,
+            "inTable": false,
+            "navGroupId": null,
+            "navKind": null,
+            "recordId": null
+          },
+          "ariaCurrent": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": "dialog",
+          "behavioral": {
+            "action": "click",
+            "authorized": true,
+            "dialogOpened": true,
+            "dialogTitle": "Create event",
+            "navigated": false,
+            "safeFixture": true,
+            "urlAfter": "/wireframe/events.html",
+            "urlBefore": "/wireframe/events.html"
+          },
+          "binding": {
+            "bindingMethod": "explicit-annotation",
+            "context": "page-header",
+            "contractId": "ui.button.dialog-launch",
+            "intent": "dialog-launch",
+            "recordId": null
+          },
+          "classes": [
+            "btn-secondary"
+          ],
+          "computedStyle": {
+            "backgroundAlpha": 1,
+            "backgroundColor": "rgb(248, 250, 252)",
+            "backgroundImage": "none",
+            "borderColor": "rgb(203, 213, 225)",
+            "borderRadius": "0px",
+            "borderStyle": "solid",
+            "borderWidth": 1,
+            "color": "rgb(0, 0, 0)",
+            "cursor": "default",
+            "display": "block",
+            "fontWeight": 400,
+            "opacity": 1,
+            "visibility": "visible"
+          },
+          "destructive": false,
+          "disabled": false,
+          "href": null,
+          "id": "create-event",
+          "inScrollContainer": false,
+          "rect": {
+            "height": 36,
+            "width": 119,
+            "x": 140,
+            "y": 100
+          },
+          "role": "button",
+          "tabIndex": 0,
+          "tagName": "button",
+          "text": "Create event",
+          "type": "button",
+          "variant": "secondary",
+          "visible": true
+        },
+        {
+          "accessibleName": "Export schedule",
+          "adornments": {
+            "hasNavChevron": false
+          },
+          "ancestry": {
+            "actionGroupId": "page-actions",
+            "contexts": [
+              "main",
+              "page-header"
+            ],
+            "inDialog": false,
+            "inForm": false,
+            "inNav": false,
+            "inPageHeader": true,
+            "inRecord": false,
+            "inSectionHeader": false,
+            "inTable": false,
+            "navGroupId": null,
+            "navKind": null,
+            "recordId": null
+          },
+          "ariaCurrent": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "binding": {
+            "bindingMethod": "explicit-annotation",
+            "context": "page-header",
+            "contractId": "ui.button.page-management",
+            "intent": "page-management",
+            "recordId": null
+          },
+          "classes": [
+            "btn-primary"
+          ],
+          "computedStyle": {
+            "backgroundAlpha": 1,
+            "backgroundColor": "rgb(29, 78, 216)",
+            "backgroundImage": "none",
+            "borderColor": "rgb(29, 78, 216)",
+            "borderRadius": "0px",
+            "borderStyle": "solid",
+            "borderWidth": 1,
+            "color": "rgb(255, 255, 255)",
+            "cursor": "default",
+            "display": "block",
+            "fontWeight": 400,
+            "opacity": 1,
+            "visibility": "visible"
+          },
+          "destructive": false,
+          "disabled": false,
+          "href": null,
+          "id": "export-schedule",
+          "inScrollContainer": false,
+          "rect": {
+            "height": 36,
+            "width": 143,
+            "x": 267,
+            "y": 100
+          },
+          "role": "button",
+          "tabIndex": 0,
+          "tagName": "button",
+          "text": "Export schedule",
+          "type": "button",
+          "variant": "primary",
+          "visible": true
+        },
+        {
+          "accessibleName": "Past events ›",
+          "adornments": {
+            "hasNavChevron": true
+          },
+          "ancestry": {
+            "actionGroupId": null,
+            "contexts": [
+              "forward-nav",
+              "main",
+              "nav-group",
+              "page-header"
+            ],
+            "inDialog": false,
+            "inForm": false,
+            "inNav": true,
+            "inPageHeader": true,
+            "inRecord": false,
+            "inSectionHeader": false,
+            "inTable": false,
+            "navGroupId": "forward-nav",
+            "navKind": "forward-nav",
+            "recordId": null
+          },
+          "ariaCurrent": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "binding": {
+            "bindingMethod": "explicit-annotation",
+            "context": "forward-nav",
+            "contractId": "ui.link.quiet-nav",
+            "intent": "forward-navigation",
+            "recordId": null
+          },
+          "classes": [
+            "quiet-link"
+          ],
+          "computedStyle": {
+            "backgroundAlpha": 0,
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "backgroundImage": "none",
+            "borderColor": "rgb(29, 78, 216)",
+            "borderRadius": "0px",
+            "borderStyle": "none",
+            "borderWidth": 0,
+            "color": "rgb(29, 78, 216)",
+            "cursor": "pointer",
+            "display": "inline",
+            "fontWeight": 500,
+            "opacity": 1,
+            "visibility": "visible"
+          },
+          "destructive": false,
+          "disabled": false,
+          "href": "/clubs/demo/events/archive",
+          "id": "past-events-link",
+          "inScrollContainer": false,
+          "rect": {
+            "height": 18,
+            "width": 97,
+            "x": 140,
+            "y": 148
+          },
+          "role": "link",
+          "tabIndex": 0,
+          "tagName": "a",
+          "text": "Past events ›",
+          "type": null,
+          "variant": "quiet",
+          "visible": true
+        },
+        {
+          "accessibleName": "View mode",
+          "adornments": {
+            "hasNavChevron": false
+          },
+          "ancestry": {
+            "actionGroupId": null,
+            "contexts": [
+              "main"
+            ],
+            "inDialog": false,
+            "inForm": false,
+            "inNav": false,
+            "inPageHeader": false,
+            "inRecord": false,
+            "inSectionHeader": false,
+            "inTable": false,
+            "navGroupId": null,
+            "navKind": null,
+            "recordId": null
+          },
+          "ariaCurrent": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "binding": {
+            "bindingMethod": "explicit-annotation",
+            "context": null,
+            "contractId": "ui.selection.view-mode",
+            "intent": "selection",
+            "recordId": null
+          },
+          "classes": [],
+          "computedStyle": {
+            "backgroundAlpha": 0,
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "backgroundImage": "none",
+            "borderColor": "rgb(0, 0, 0)",
+            "borderRadius": "0px",
+            "borderStyle": "none",
+            "borderWidth": 0,
+            "color": "rgb(0, 0, 0)",
+            "cursor": "auto",
+            "display": "flex",
+            "fontWeight": 400,
+            "opacity": 1,
+            "visibility": "visible"
+          },
+          "destructive": false,
+          "disabled": false,
+          "href": null,
+          "id": "view-mode",
+          "inScrollContainer": false,
+          "rect": {
+            "height": 19,
+            "width": 1000,
+            "x": 140,
+            "y": 190
+          },
+          "role": "radiogroup",
+          "tabIndex": -1,
+          "tagName": "div",
+          "text": "List Calendar",
+          "type": null,
+          "variant": "standard",
+          "visible": true
+        },
+        {
+          "accessibleName": "List",
+          "adornments": {
+            "hasNavChevron": false
+          },
+          "ancestry": {
+            "actionGroupId": null,
+            "contexts": [
+              "main"
+            ],
+            "inDialog": false,
+            "inForm": false,
+            "inNav": false,
+            "inPageHeader": false,
+            "inRecord": false,
+            "inSectionHeader": false,
+            "inTable": false,
+            "navGroupId": null,
+            "navKind": null,
+            "recordId": null
+          },
+          "ariaCurrent": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "binding": {
+            "bindingMethod": "semantic-role",
+            "context": null,
+            "contractId": null,
+            "intent": "selection",
+            "recordId": null
+          },
+          "classes": [],
+          "computedStyle": {
+            "backgroundAlpha": 0,
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "backgroundImage": "none",
+            "borderColor": "rgb(0, 0, 0)",
+            "borderRadius": "50%",
+            "borderStyle": "none",
+            "borderWidth": 0,
+            "color": "rgb(0, 0, 0)",
+            "cursor": "default",
+            "display": "inline-block",
+            "fontWeight": 400,
+            "opacity": 1,
+            "visibility": "visible"
+          },
+          "destructive": false,
+          "disabled": false,
+          "href": null,
+          "id": "input-6",
+          "inScrollContainer": false,
+          "rect": {
+            "height": 13,
+            "width": 13,
+            "x": 145,
+            "y": 193
+          },
+          "role": "radio",
+          "tabIndex": 0,
+          "tagName": "input",
+          "text": "",
+          "type": "radio",
+          "variant": null,
+          "visible": true
+        },
+        {
+          "accessibleName": "Calendar",
+          "adornments": {
+            "hasNavChevron": false
+          },
+          "ancestry": {
+            "actionGroupId": null,
+            "contexts": [
+              "main"
+            ],
+            "inDialog": false,
+            "inForm": false,
+            "inNav": false,
+            "inPageHeader": false,
+            "inRecord": false,
+            "inSectionHeader": false,
+            "inTable": false,
+            "navGroupId": null,
+            "navKind": null,
+            "recordId": null
+          },
+          "ariaCurrent": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "binding": {
+            "bindingMethod": "semantic-role",
+            "context": null,
+            "contractId": null,
+            "intent": "selection",
+            "recordId": null
+          },
+          "classes": [],
+          "computedStyle": {
+            "backgroundAlpha": 0,
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "backgroundImage": "none",
+            "borderColor": "rgb(0, 0, 0)",
+            "borderRadius": "50%",
+            "borderStyle": "none",
+            "borderWidth": 0,
+            "color": "rgb(0, 0, 0)",
+            "cursor": "default",
+            "display": "inline-block",
+            "fontWeight": 400,
+            "opacity": 1,
+            "visibility": "visible"
+          },
+          "destructive": false,
+          "disabled": false,
+          "href": null,
+          "id": "input-7",
+          "inScrollContainer": false,
+          "rect": {
+            "height": 13,
+            "width": 13,
+            "x": 204,
+            "y": 193
+          },
+          "role": "radio",
+          "tabIndex": 0,
+          "tagName": "input",
+          "text": "",
+          "type": "radio",
+          "variant": null,
+          "visible": true
+        },
+        {
+          "accessibleName": "Open",
+          "adornments": {
+            "hasNavChevron": false
+          },
+          "ancestry": {
+            "actionGroupId": null,
+            "contexts": [
+              "main",
+              "record",
+              "row",
+              "table"
+            ],
+            "inDialog": false,
+            "inForm": false,
+            "inNav": false,
+            "inPageHeader": false,
+            "inRecord": true,
+            "inSectionHeader": false,
+            "inTable": true,
+            "navGroupId": null,
+            "navKind": null,
+            "recordId": "evt-1"
+          },
+          "ariaCurrent": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "binding": {
+            "bindingMethod": "explicit-annotation",
+            "context": "record",
+            "contractId": "ui.badge.status",
+            "intent": "status-indicator",
+            "recordId": "evt-1"
+          },
+          "classes": [
+            "status-badge"
+          ],
+          "computedStyle": {
+            "backgroundAlpha": 1,
+            "backgroundColor": "rgb(224, 242, 254)",
+            "backgroundImage": "none",
+            "borderColor": "rgb(3, 105, 161)",
+            "borderRadius": "999px",
+            "borderStyle": "none",
+            "borderWidth": 0,
+            "color": "rgb(3, 105, 161)",
+            "cursor": "auto",
+            "display": "inline",
+            "fontWeight": 400,
+            "opacity": 1,
+            "visibility": "visible"
+          },
+          "destructive": false,
+          "disabled": false,
+          "href": null,
+          "id": "status-evt-1",
+          "inScrollContainer": false,
+          "rect": {
+            "height": 22,
+            "width": 55,
+            "x": 547,
+            "y": 248
+          },
+          "role": "status",
+          "tabIndex": -1,
+          "tagName": "span",
+          "text": "Open",
+          "type": null,
+          "variant": "info",
+          "visible": true
+        },
+        {
+          "accessibleName": "Edit event",
+          "adornments": {
+            "hasNavChevron": false
+          },
+          "ancestry": {
+            "actionGroupId": null,
+            "contexts": [
+              "main",
+              "record",
+              "row",
+              "table"
+            ],
+            "inDialog": false,
+            "inForm": false,
+            "inNav": false,
+            "inPageHeader": false,
+            "inRecord": true,
+            "inSectionHeader": false,
+            "inTable": true,
+            "navGroupId": null,
+            "navKind": null,
+            "recordId": "evt-1"
+          },
+          "ariaCurrent": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": "dialog",
+          "binding": {
+            "bindingMethod": "explicit-annotation",
+            "context": "record",
+            "contractId": "ui.button.record-action",
+            "intent": "record-action",
+            "recordId": "evt-1"
+          },
+          "classes": [],
+          "computedStyle": {
+            "backgroundAlpha": 1,
+            "backgroundColor": "rgb(239, 239, 239)",
+            "backgroundImage": "none",
+            "borderColor": "rgb(0, 0, 0)",
+            "borderRadius": "0px",
+            "borderStyle": "outset",
+            "borderWidth": 2,
+            "color": "rgb(0, 0, 0)",
+            "cursor": "default",
+            "display": "inline-block",
+            "fontWeight": 400,
+            "opacity": 1,
+            "visibility": "visible"
+          },
+          "destructive": false,
+          "disabled": false,
+          "href": null,
+          "id": "edit-evt-1",
+          "inScrollContainer": false,
+          "rect": {
+            "height": 24,
+            "width": 88,
+            "x": 1046,
+            "y": 247
+          },
+          "role": "button",
+          "tabIndex": 0,
+          "tagName": "button",
+          "text": "Edit event",
+          "type": "button",
+          "variant": "subtle",
+          "visible": true
+        },
+        {
+          "accessibleName": "Open",
+          "adornments": {
+            "hasNavChevron": false
+          },
+          "ancestry": {
+            "actionGroupId": null,
+            "contexts": [
+              "main",
+              "record",
+              "row",
+              "table"
+            ],
+            "inDialog": false,
+            "inForm": false,
+            "inNav": false,
+            "inPageHeader": false,
+            "inRecord": true,
+            "inSectionHeader": false,
+            "inTable": true,
+            "navGroupId": null,
+            "navKind": null,
+            "recordId": "evt-2"
+          },
+          "ariaCurrent": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "binding": {
+            "bindingMethod": "explicit-annotation",
+            "context": "record",
+            "contractId": "ui.badge.status",
+            "intent": "status-indicator",
+            "recordId": "evt-2"
+          },
+          "classes": [
+            "status-badge"
+          ],
+          "computedStyle": {
+            "backgroundAlpha": 1,
+            "backgroundColor": "rgb(224, 242, 254)",
+            "backgroundImage": "none",
+            "borderColor": "rgb(3, 105, 161)",
+            "borderRadius": "999px",
+            "borderStyle": "none",
+            "borderWidth": 0,
+            "color": "rgb(3, 105, 161)",
+            "cursor": "auto",
+            "display": "inline",
+            "fontWeight": 400,
+            "opacity": 1,
+            "visibility": "visible"
+          },
+          "destructive": false,
+          "disabled": false,
+          "href": null,
+          "id": "status-evt-2",
+          "inScrollContainer": false,
+          "rect": {
+            "height": 22,
+            "width": 55,
+            "x": 547,
+            "y": 286
+          },
+          "role": "status",
+          "tabIndex": -1,
+          "tagName": "span",
+          "text": "Open",
+          "type": null,
+          "variant": "info",
+          "visible": true
+        },
+        {
+          "accessibleName": "Edit event",
+          "adornments": {
+            "hasNavChevron": false
+          },
+          "ancestry": {
+            "actionGroupId": null,
+            "contexts": [
+              "main",
+              "record",
+              "row",
+              "table"
+            ],
+            "inDialog": false,
+            "inForm": false,
+            "inNav": false,
+            "inPageHeader": false,
+            "inRecord": true,
+            "inSectionHeader": false,
+            "inTable": true,
+            "navGroupId": null,
+            "navKind": null,
+            "recordId": "evt-2"
+          },
+          "ariaCurrent": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": "dialog",
+          "binding": {
+            "bindingMethod": "explicit-annotation",
+            "context": "record",
+            "contractId": "ui.button.record-action",
+            "intent": "record-action",
+            "recordId": "evt-2"
+          },
+          "classes": [],
+          "computedStyle": {
+            "backgroundAlpha": 1,
+            "backgroundColor": "rgb(239, 239, 239)",
+            "backgroundImage": "none",
+            "borderColor": "rgb(0, 0, 0)",
+            "borderRadius": "0px",
+            "borderStyle": "outset",
+            "borderWidth": 2,
+            "color": "rgb(0, 0, 0)",
+            "cursor": "default",
+            "display": "inline-block",
+            "fontWeight": 400,
+            "opacity": 1,
+            "visibility": "visible"
+          },
+          "destructive": false,
+          "disabled": false,
+          "href": null,
+          "id": "edit-evt-2",
+          "inScrollContainer": false,
+          "rect": {
+            "height": 24,
+            "width": 88,
+            "x": 1046,
+            "y": 285
+          },
+          "role": "button",
+          "tabIndex": 0,
+          "tagName": "button",
+          "text": "Edit event",
+          "type": "button",
+          "variant": "subtle",
+          "visible": true
+        },
+        {
+          "accessibleName": "Draft",
+          "adornments": {
+            "hasNavChevron": false
+          },
+          "ancestry": {
+            "actionGroupId": null,
+            "contexts": [
+              "main",
+              "record",
+              "row",
+              "table"
+            ],
+            "inDialog": false,
+            "inForm": false,
+            "inNav": false,
+            "inPageHeader": false,
+            "inRecord": true,
+            "inSectionHeader": false,
+            "inTable": true,
+            "navGroupId": null,
+            "navKind": null,
+            "recordId": "evt-3"
+          },
+          "ariaCurrent": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "binding": {
+            "bindingMethod": "explicit-annotation",
+            "context": "record",
+            "contractId": "ui.badge.status",
+            "intent": "status-indicator",
+            "recordId": "evt-3"
+          },
+          "classes": [
+            "status-badge"
+          ],
+          "computedStyle": {
+            "backgroundAlpha": 1,
+            "backgroundColor": "rgb(224, 242, 254)",
+            "backgroundImage": "none",
+            "borderColor": "rgb(3, 105, 161)",
+            "borderRadius": "999px",
+            "borderStyle": "none",
+            "borderWidth": 0,
+            "color": "rgb(3, 105, 161)",
+            "cursor": "auto",
+            "display": "inline",
+            "fontWeight": 400,
+            "opacity": 1,
+            "visibility": "visible"
+          },
+          "destructive": false,
+          "disabled": false,
+          "href": null,
+          "id": "status-evt-3",
+          "inScrollContainer": false,
+          "rect": {
+            "height": 22,
+            "width": 53,
+            "x": 547,
+            "y": 324
+          },
+          "role": "status",
+          "tabIndex": -1,
+          "tagName": "span",
+          "text": "Draft",
+          "type": null,
+          "variant": "info",
+          "visible": true
+        },
+        {
+          "accessibleName": "Edit event",
+          "adornments": {
+            "hasNavChevron": false
+          },
+          "ancestry": {
+            "actionGroupId": null,
+            "contexts": [
+              "main",
+              "record",
+              "row",
+              "table"
+            ],
+            "inDialog": false,
+            "inForm": false,
+            "inNav": false,
+            "inPageHeader": false,
+            "inRecord": true,
+            "inSectionHeader": false,
+            "inTable": true,
+            "navGroupId": null,
+            "navKind": null,
+            "recordId": "evt-3"
+          },
+          "ariaCurrent": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": "dialog",
+          "binding": {
+            "bindingMethod": "explicit-annotation",
+            "context": "record",
+            "contractId": "ui.button.record-action",
+            "intent": "record-action",
+            "recordId": "evt-3"
+          },
+          "classes": [],
+          "computedStyle": {
+            "backgroundAlpha": 1,
+            "backgroundColor": "rgb(239, 239, 239)",
+            "backgroundImage": "none",
+            "borderColor": "rgb(0, 0, 0)",
+            "borderRadius": "0px",
+            "borderStyle": "outset",
+            "borderWidth": 2,
+            "color": "rgb(0, 0, 0)",
+            "cursor": "default",
+            "display": "inline-block",
+            "fontWeight": 400,
+            "opacity": 1,
+            "visibility": "visible"
+          },
+          "destructive": false,
+          "disabled": false,
+          "href": null,
+          "id": "edit-evt-3",
+          "inScrollContainer": false,
+          "rect": {
+            "height": 24,
+            "width": 88,
+            "x": 1046,
+            "y": 323
+          },
+          "role": "button",
+          "tabIndex": 0,
+          "tagName": "button",
+          "text": "Edit event",
+          "type": "button",
+          "variant": "subtle",
+          "visible": true
+        },
+        {
+          "accessibleName": "Open",
+          "adornments": {
+            "hasNavChevron": false
+          },
+          "ancestry": {
+            "actionGroupId": null,
+            "contexts": [
+              "main",
+              "record",
+              "row",
+              "table"
+            ],
+            "inDialog": false,
+            "inForm": false,
+            "inNav": false,
+            "inPageHeader": false,
+            "inRecord": true,
+            "inSectionHeader": false,
+            "inTable": true,
+            "navGroupId": null,
+            "navKind": null,
+            "recordId": "evt-4"
+          },
+          "ariaCurrent": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "binding": {
+            "bindingMethod": "explicit-annotation",
+            "context": "record",
+            "contractId": "ui.badge.status",
+            "intent": "status-indicator",
+            "recordId": "evt-4"
+          },
+          "classes": [
+            "status-badge"
+          ],
+          "computedStyle": {
+            "backgroundAlpha": 1,
+            "backgroundColor": "rgb(224, 242, 254)",
+            "backgroundImage": "none",
+            "borderColor": "rgb(3, 105, 161)",
+            "borderRadius": "999px",
+            "borderStyle": "none",
+            "borderWidth": 0,
+            "color": "rgb(3, 105, 161)",
+            "cursor": "auto",
+            "display": "inline",
+            "fontWeight": 400,
+            "opacity": 1,
+            "visibility": "visible"
+          },
+          "destructive": false,
+          "disabled": false,
+          "href": null,
+          "id": "status-evt-4",
+          "inScrollContainer": false,
+          "rect": {
+            "height": 22,
+            "width": 55,
+            "x": 547,
+            "y": 362
+          },
+          "role": "status",
+          "tabIndex": -1,
+          "tagName": "span",
+          "text": "Open",
+          "type": null,
+          "variant": "info",
+          "visible": true
+        },
+        {
+          "accessibleName": "Edit event",
+          "adornments": {
+            "hasNavChevron": false
+          },
+          "ancestry": {
+            "actionGroupId": null,
+            "contexts": [
+              "main",
+              "record",
+              "row",
+              "table"
+            ],
+            "inDialog": false,
+            "inForm": false,
+            "inNav": false,
+            "inPageHeader": false,
+            "inRecord": true,
+            "inSectionHeader": false,
+            "inTable": true,
+            "navGroupId": null,
+            "navKind": null,
+            "recordId": "evt-4"
+          },
+          "ariaCurrent": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": "dialog",
+          "binding": {
+            "bindingMethod": "explicit-annotation",
+            "context": "record",
+            "contractId": "ui.button.record-action",
+            "intent": "record-action",
+            "recordId": "evt-4"
+          },
+          "classes": [],
+          "computedStyle": {
+            "backgroundAlpha": 1,
+            "backgroundColor": "rgb(239, 239, 239)",
+            "backgroundImage": "none",
+            "borderColor": "rgb(0, 0, 0)",
+            "borderRadius": "0px",
+            "borderStyle": "outset",
+            "borderWidth": 2,
+            "color": "rgb(0, 0, 0)",
+            "cursor": "default",
+            "display": "inline-block",
+            "fontWeight": 400,
+            "opacity": 1,
+            "visibility": "visible"
+          },
+          "destructive": false,
+          "disabled": false,
+          "href": null,
+          "id": "edit-evt-4",
+          "inScrollContainer": false,
+          "rect": {
+            "height": 24,
+            "width": 88,
+            "x": 1046,
+            "y": 361
+          },
+          "role": "button",
+          "tabIndex": 0,
+          "tagName": "button",
+          "text": "Edit event",
+          "type": "button",
+          "variant": "subtle",
+          "visible": true
+        },
+        {
+          "accessibleName": "Open",
+          "adornments": {
+            "hasNavChevron": false
+          },
+          "ancestry": {
+            "actionGroupId": null,
+            "contexts": [
+              "main",
+              "record",
+              "row",
+              "table"
+            ],
+            "inDialog": false,
+            "inForm": false,
+            "inNav": false,
+            "inPageHeader": false,
+            "inRecord": true,
+            "inSectionHeader": false,
+            "inTable": true,
+            "navGroupId": null,
+            "navKind": null,
+            "recordId": "evt-5"
+          },
+          "ariaCurrent": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "binding": {
+            "bindingMethod": "explicit-annotation",
+            "context": "record",
+            "contractId": "ui.badge.status",
+            "intent": "status-indicator",
+            "recordId": "evt-5"
+          },
+          "classes": [
+            "status-badge"
+          ],
+          "computedStyle": {
+            "backgroundAlpha": 1,
+            "backgroundColor": "rgb(224, 242, 254)",
+            "backgroundImage": "none",
+            "borderColor": "rgb(3, 105, 161)",
+            "borderRadius": "999px",
+            "borderStyle": "none",
+            "borderWidth": 0,
+            "color": "rgb(3, 105, 161)",
+            "cursor": "auto",
+            "display": "inline",
+            "fontWeight": 400,
+            "opacity": 1,
+            "visibility": "visible"
+          },
+          "destructive": false,
+          "disabled": false,
+          "href": null,
+          "id": "status-evt-5",
+          "inScrollContainer": false,
+          "rect": {
+            "height": 22,
+            "width": 55,
+            "x": 547,
+            "y": 400
+          },
+          "role": "status",
+          "tabIndex": -1,
+          "tagName": "span",
+          "text": "Open",
+          "type": null,
+          "variant": "info",
+          "visible": true
+        },
+        {
+          "accessibleName": "Edit event",
+          "adornments": {
+            "hasNavChevron": false
+          },
+          "ancestry": {
+            "actionGroupId": null,
+            "contexts": [
+              "main",
+              "record",
+              "row",
+              "table"
+            ],
+            "inDialog": false,
+            "inForm": false,
+            "inNav": false,
+            "inPageHeader": false,
+            "inRecord": true,
+            "inSectionHeader": false,
+            "inTable": true,
+            "navGroupId": null,
+            "navKind": null,
+            "recordId": "evt-5"
+          },
+          "ariaCurrent": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": "dialog",
+          "binding": {
+            "bindingMethod": "explicit-annotation",
+            "context": "record",
+            "contractId": "ui.button.record-action",
+            "intent": "record-action",
+            "recordId": "evt-5"
+          },
+          "classes": [],
+          "computedStyle": {
+            "backgroundAlpha": 1,
+            "backgroundColor": "rgb(239, 239, 239)",
+            "backgroundImage": "none",
+            "borderColor": "rgb(0, 0, 0)",
+            "borderRadius": "0px",
+            "borderStyle": "outset",
+            "borderWidth": 2,
+            "color": "rgb(0, 0, 0)",
+            "cursor": "default",
+            "display": "inline-block",
+            "fontWeight": 400,
+            "opacity": 1,
+            "visibility": "visible"
+          },
+          "destructive": false,
+          "disabled": false,
+          "href": null,
+          "id": "edit-evt-5",
+          "inScrollContainer": false,
+          "rect": {
+            "height": 24,
+            "width": 88,
+            "x": 1046,
+            "y": 399
+          },
+          "role": "button",
+          "tabIndex": 0,
+          "tagName": "button",
+          "text": "Edit event",
+          "type": "button",
+          "variant": "subtle",
+          "visible": true
+        },
+        {
+          "accessibleName": "Draft",
+          "adornments": {
+            "hasNavChevron": false
+          },
+          "ancestry": {
+            "actionGroupId": null,
+            "contexts": [
+              "main",
+              "record",
+              "row",
+              "table"
+            ],
+            "inDialog": false,
+            "inForm": false,
+            "inNav": false,
+            "inPageHeader": false,
+            "inRecord": true,
+            "inSectionHeader": false,
+            "inTable": true,
+            "navGroupId": null,
+            "navKind": null,
+            "recordId": "evt-6"
+          },
+          "ariaCurrent": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "binding": {
+            "bindingMethod": "explicit-annotation",
+            "context": "record",
+            "contractId": "ui.badge.status",
+            "intent": "status-indicator",
+            "recordId": "evt-6"
+          },
+          "classes": [
+            "status-badge"
+          ],
+          "computedStyle": {
+            "backgroundAlpha": 1,
+            "backgroundColor": "rgb(224, 242, 254)",
+            "backgroundImage": "none",
+            "borderColor": "rgb(3, 105, 161)",
+            "borderRadius": "999px",
+            "borderStyle": "none",
+            "borderWidth": 0,
+            "color": "rgb(3, 105, 161)",
+            "cursor": "auto",
+            "display": "inline",
+            "fontWeight": 400,
+            "opacity": 1,
+            "visibility": "visible"
+          },
+          "destructive": false,
+          "disabled": false,
+          "href": null,
+          "id": "status-evt-6",
+          "inScrollContainer": false,
+          "rect": {
+            "height": 22,
+            "width": 53,
+            "x": 547,
+            "y": 438
+          },
+          "role": "status",
+          "tabIndex": -1,
+          "tagName": "span",
+          "text": "Draft",
+          "type": null,
+          "variant": "info",
+          "visible": true
+        },
+        {
+          "accessibleName": "Edit event",
+          "adornments": {
+            "hasNavChevron": false
+          },
+          "ancestry": {
+            "actionGroupId": null,
+            "contexts": [
+              "main",
+              "record",
+              "row",
+              "table"
+            ],
+            "inDialog": false,
+            "inForm": false,
+            "inNav": false,
+            "inPageHeader": false,
+            "inRecord": true,
+            "inSectionHeader": false,
+            "inTable": true,
+            "navGroupId": null,
+            "navKind": null,
+            "recordId": "evt-6"
+          },
+          "ariaCurrent": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": "dialog",
+          "binding": {
+            "bindingMethod": "explicit-annotation",
+            "context": "record",
+            "contractId": "ui.button.record-action",
+            "intent": "record-action",
+            "recordId": "evt-6"
+          },
+          "classes": [],
+          "computedStyle": {
+            "backgroundAlpha": 1,
+            "backgroundColor": "rgb(239, 239, 239)",
+            "backgroundImage": "none",
+            "borderColor": "rgb(0, 0, 0)",
+            "borderRadius": "0px",
+            "borderStyle": "outset",
+            "borderWidth": 2,
+            "color": "rgb(0, 0, 0)",
+            "cursor": "default",
+            "display": "inline-block",
+            "fontWeight": 400,
+            "opacity": 1,
+            "visibility": "visible"
+          },
+          "destructive": false,
+          "disabled": false,
+          "href": null,
+          "id": "edit-evt-6",
+          "inScrollContainer": false,
+          "rect": {
+            "height": 24,
+            "width": 88,
+            "x": 1046,
+            "y": 437
+          },
+          "role": "button",
+          "tabIndex": 0,
+          "tagName": "button",
+          "text": "Edit event",
+          "type": "button",
+          "variant": "subtle",
+          "visible": true
+        },
+        {
+          "accessibleName": "Open",
+          "adornments": {
+            "hasNavChevron": false
+          },
+          "ancestry": {
+            "actionGroupId": null,
+            "contexts": [
+              "main",
+              "record",
+              "row",
+              "table"
+            ],
+            "inDialog": false,
+            "inForm": false,
+            "inNav": false,
+            "inPageHeader": false,
+            "inRecord": true,
+            "inSectionHeader": false,
+            "inTable": true,
+            "navGroupId": null,
+            "navKind": null,
+            "recordId": "evt-7"
+          },
+          "ariaCurrent": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "binding": {
+            "bindingMethod": "explicit-annotation",
+            "context": "record",
+            "contractId": "ui.badge.status",
+            "intent": "status-indicator",
+            "recordId": "evt-7"
+          },
+          "classes": [
+            "status-badge"
+          ],
+          "computedStyle": {
+            "backgroundAlpha": 1,
+            "backgroundColor": "rgb(224, 242, 254)",
+            "backgroundImage": "none",
+            "borderColor": "rgb(3, 105, 161)",
+            "borderRadius": "999px",
+            "borderStyle": "none",
+            "borderWidth": 0,
+            "color": "rgb(3, 105, 161)",
+            "cursor": "auto",
+            "display": "inline",
+            "fontWeight": 400,
+            "opacity": 1,
+            "visibility": "visible"
+          },
+          "destructive": false,
+          "disabled": false,
+          "href": null,
+          "id": "status-evt-7",
+          "inScrollContainer": false,
+          "rect": {
+            "height": 22,
+            "width": 55,
+            "x": 547,
+            "y": 476
+          },
+          "role": "status",
+          "tabIndex": -1,
+          "tagName": "span",
+          "text": "Open",
+          "type": null,
+          "variant": "info",
+          "visible": true
+        },
+        {
+          "accessibleName": "Edit event",
+          "adornments": {
+            "hasNavChevron": false
+          },
+          "ancestry": {
+            "actionGroupId": null,
+            "contexts": [
+              "main",
+              "record",
+              "row",
+              "table"
+            ],
+            "inDialog": false,
+            "inForm": false,
+            "inNav": false,
+            "inPageHeader": false,
+            "inRecord": true,
+            "inSectionHeader": false,
+            "inTable": true,
+            "navGroupId": null,
+            "navKind": null,
+            "recordId": "evt-7"
+          },
+          "ariaCurrent": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": "dialog",
+          "binding": {
+            "bindingMethod": "explicit-annotation",
+            "context": "record",
+            "contractId": "ui.button.record-action",
+            "intent": "record-action",
+            "recordId": "evt-7"
+          },
+          "classes": [],
+          "computedStyle": {
+            "backgroundAlpha": 1,
+            "backgroundColor": "rgb(239, 239, 239)",
+            "backgroundImage": "none",
+            "borderColor": "rgb(0, 0, 0)",
+            "borderRadius": "0px",
+            "borderStyle": "outset",
+            "borderWidth": 2,
+            "color": "rgb(0, 0, 0)",
+            "cursor": "default",
+            "display": "inline-block",
+            "fontWeight": 400,
+            "opacity": 1,
+            "visibility": "visible"
+          },
+          "destructive": false,
+          "disabled": false,
+          "href": null,
+          "id": "edit-evt-7",
+          "inScrollContainer": false,
+          "rect": {
+            "height": 24,
+            "width": 88,
+            "x": 1046,
+            "y": 475
+          },
+          "role": "button",
+          "tabIndex": 0,
+          "tagName": "button",
+          "text": "Edit event",
+          "type": "button",
+          "variant": "subtle",
+          "visible": true
+        },
+        {
+          "accessibleName": "Planned",
+          "adornments": {
+            "hasNavChevron": false
+          },
+          "ancestry": {
+            "actionGroupId": null,
+            "contexts": [
+              "main",
+              "record",
+              "row",
+              "table"
+            ],
+            "inDialog": false,
+            "inForm": false,
+            "inNav": false,
+            "inPageHeader": false,
+            "inRecord": true,
+            "inSectionHeader": false,
+            "inTable": true,
+            "navGroupId": null,
+            "navKind": null,
+            "recordId": "evt-8"
+          },
+          "ariaCurrent": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "binding": {
+            "bindingMethod": "explicit-annotation",
+            "context": "record",
+            "contractId": "ui.badge.status",
+            "intent": "status-indicator",
+            "recordId": "evt-8"
+          },
+          "classes": [
+            "status-badge"
+          ],
+          "computedStyle": {
+            "backgroundAlpha": 1,
+            "backgroundColor": "rgb(224, 242, 254)",
+            "backgroundImage": "none",
+            "borderColor": "rgb(3, 105, 161)",
+            "borderRadius": "999px",
+            "borderStyle": "none",
+            "borderWidth": 0,
+            "color": "rgb(3, 105, 161)",
+            "cursor": "auto",
+            "display": "inline",
+            "fontWeight": 400,
+            "opacity": 1,
+            "visibility": "visible"
+          },
+          "destructive": false,
+          "disabled": false,
+          "href": null,
+          "id": "status-evt-8",
+          "inScrollContainer": false,
+          "rect": {
+            "height": 22,
+            "width": 75,
+            "x": 547,
+            "y": 514
+          },
+          "role": "status",
+          "tabIndex": -1,
+          "tagName": "span",
+          "text": "Planned",
+          "type": null,
+          "variant": "info",
+          "visible": true
+        },
+        {
+          "accessibleName": "Edit event",
+          "adornments": {
+            "hasNavChevron": false
+          },
+          "ancestry": {
+            "actionGroupId": null,
+            "contexts": [
+              "main",
+              "record",
+              "row",
+              "table"
+            ],
+            "inDialog": false,
+            "inForm": false,
+            "inNav": false,
+            "inPageHeader": false,
+            "inRecord": true,
+            "inSectionHeader": false,
+            "inTable": true,
+            "navGroupId": null,
+            "navKind": null,
+            "recordId": "evt-8"
+          },
+          "ariaCurrent": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": "dialog",
+          "binding": {
+            "bindingMethod": "explicit-annotation",
+            "context": "record",
+            "contractId": "ui.button.record-action",
+            "intent": "record-action",
+            "recordId": "evt-8"
+          },
+          "classes": [],
+          "computedStyle": {
+            "backgroundAlpha": 1,
+            "backgroundColor": "rgb(239, 239, 239)",
+            "backgroundImage": "none",
+            "borderColor": "rgb(0, 0, 0)",
+            "borderRadius": "0px",
+            "borderStyle": "outset",
+            "borderWidth": 2,
+            "color": "rgb(0, 0, 0)",
+            "cursor": "default",
+            "display": "inline-block",
+            "fontWeight": 400,
+            "opacity": 1,
+            "visibility": "visible"
+          },
+          "destructive": false,
+          "disabled": false,
+          "href": null,
+          "id": "edit-evt-8",
+          "inScrollContainer": false,
+          "rect": {
+            "height": 24,
+            "width": 88,
+            "x": 1046,
+            "y": 513
+          },
+          "role": "button",
+          "tabIndex": 0,
+          "tagName": "button",
+          "text": "Edit event",
+          "type": "button",
+          "variant": "subtle",
+          "visible": true
+        },
+        {
+          "accessibleName": "Done",
+          "adornments": {
+            "hasNavChevron": false
+          },
+          "ancestry": {
+            "actionGroupId": null,
+            "contexts": [
+              "dialog",
+              "form"
+            ],
+            "inDialog": true,
+            "inForm": true,
+            "inNav": false,
+            "inPageHeader": false,
+            "inRecord": false,
+            "inSectionHeader": false,
+            "inTable": false,
+            "navGroupId": null,
+            "navKind": null,
+            "recordId": null
+          },
+          "ariaCurrent": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "binding": {
+            "bindingMethod": "semantic-role",
+            "context": "dialog",
+            "contractId": null,
+            "intent": "submission",
+            "recordId": null
+          },
+          "classes": [],
+          "computedStyle": {
+            "backgroundAlpha": 1,
+            "backgroundColor": "rgb(239, 239, 239)",
+            "backgroundImage": "none",
+            "borderColor": "rgb(0, 0, 0)",
+            "borderRadius": "0px",
+            "borderStyle": "outset",
+            "borderWidth": 2,
+            "color": "rgb(0, 0, 0)",
+            "cursor": "default",
+            "display": "inline-block",
+            "fontWeight": 400,
+            "opacity": 1,
+            "visibility": "visible"
+          },
+          "destructive": false,
+          "disabled": false,
+          "href": null,
+          "id": "button-24",
+          "inScrollContainer": false,
+          "rect": {
+            "height": 0,
+            "width": 0,
+            "x": 0,
+            "y": 0
+          },
+          "role": "button",
+          "tabIndex": 0,
+          "tagName": "button",
+          "text": "Done",
+          "type": "submit",
+          "variant": null,
+          "visible": false
+        }
+      ],
+      "documentScrollWidth": 1280,
+      "hasHorizontalOverflow": false,
+      "landmarks": {
+        "actionGroups": [
+          {
+            "id": "page-actions",
+            "inDialog": false,
+            "inRecord": false,
+            "rect": {
+              "height": 36,
+              "width": 1000,
+              "x": 140,
+              "y": 100
+            }
+          }
+        ],
+        "dialogs": [
+          {
+            "id": "event-dialog",
+            "open": false
+          }
+        ],
+        "headings": [
+          {
+            "level": 1,
+            "rect": {
+              "height": 38,
+              "width": 1000,
+              "x": 140,
+              "y": 52
+            },
+            "text": "Upcoming Events"
+          }
+        ],
+        "longLists": [
+          {
+            "id": "events-table",
+            "itemCount": 8,
+            "kind": "table",
+            "rect": {
+              "height": 324,
+              "width": 1000,
+              "x": 140,
+              "y": 221
+            }
+          }
+        ],
+        "navGroups": [
+          {
+            "id": "return-nav",
+            "kind": "return-nav",
+            "label": "Return navigation",
+            "rect": {
+              "height": 18,
+              "width": 1000,
+              "x": 140,
+              "y": 16
+            }
+          },
+          {
+            "id": "forward-nav",
+            "kind": "forward-nav",
+            "label": "Schedule destinations",
+            "rect": {
+              "height": 18,
+              "width": 1000,
+              "x": 140,
+              "y": 148
+            }
+          }
+        ],
+        "pageHeaders": [
+          {
+            "id": "page-header-1",
+            "rect": {
+              "height": 114,
+              "width": 1000,
+              "x": 140,
+              "y": 52
+            }
+          }
+        ],
+        "records": [
+          {
+            "id": "evt-1",
+            "rect": {
+              "height": 36,
+              "width": 996,
+              "x": 142,
+              "y": 241
+            }
+          },
+          {
+            "id": "evt-2",
+            "rect": {
+              "height": 36,
+              "width": 996,
+              "x": 142,
+              "y": 279
+            }
+          },
+          {
+            "id": "evt-3",
+            "rect": {
+              "height": 36,
+              "width": 996,
+              "x": 142,
+              "y": 317
+            }
+          },
+          {
+            "id": "evt-4",
+            "rect": {
+              "height": 36,
+              "width": 996,
+              "x": 142,
+              "y": 355
+            }
+          },
+          {
+            "id": "evt-5",
+            "rect": {
+              "height": 36,
+              "width": 996,
+              "x": 142,
+              "y": 393
+            }
+          },
+          {
+            "id": "evt-6",
+            "rect": {
+              "height": 36,
+              "width": 996,
+              "x": 142,
+              "y": 431
+            }
+          },
+          {
+            "id": "evt-7",
+            "rect": {
+              "height": 36,
+              "width": 996,
+              "x": 142,
+              "y": 469
+            }
+          },
+          {
+            "id": "evt-8",
+            "rect": {
+              "height": 36,
+              "width": 996,
+              "x": 142,
+              "y": 507
+            }
+          }
+        ],
+        "sectionHeaders": []
+      },
+      "role": "event-manager",
+      "route": "/clubs/demo/events",
+      "state": "populated",
+      "viewport": {
+        "height": 800,
+        "width": 1280
+      }
+    },
+    {
+      "controls": [
+        {
+          "accessibleName": "Back to club",
+          "adornments": {
+            "hasNavChevron": false
+          },
+          "ancestry": {
+            "actionGroupId": null,
+            "contexts": [
+              "main",
+              "nav-group",
+              "return-nav"
+            ],
+            "inDialog": false,
+            "inForm": false,
+            "inNav": true,
+            "inPageHeader": false,
+            "inRecord": false,
+            "inSectionHeader": false,
+            "inTable": false,
+            "navGroupId": "return-nav",
+            "navKind": "return-nav",
+            "recordId": null
+          },
+          "ariaCurrent": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "binding": {
+            "bindingMethod": "explicit-annotation",
+            "context": "return-nav",
+            "contractId": "ui.link.return-nav",
+            "intent": "return-navigation",
+            "recordId": null
+          },
+          "classes": [
+            "return-link"
+          ],
+          "computedStyle": {
+            "backgroundAlpha": 0,
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "backgroundImage": "none",
+            "borderColor": "rgb(71, 85, 105)",
+            "borderRadius": "0px",
+            "borderStyle": "none",
+            "borderWidth": 0,
+            "color": "rgb(71, 85, 105)",
+            "cursor": "pointer",
+            "display": "inline",
+            "fontWeight": 400,
+            "opacity": 1,
+            "visibility": "visible"
+          },
+          "destructive": false,
+          "disabled": false,
+          "href": "/clubs/demo",
+          "id": "return-to-club",
+          "inScrollContainer": false,
+          "rect": {
+            "height": 18,
+            "width": 90,
+            "x": 16,
+            "y": 16
+          },
+          "role": "link",
+          "tabIndex": 0,
+          "tagName": "a",
+          "text": "Back to club",
+          "type": null,
+          "variant": "quiet",
+          "visible": true
+        },
+        {
+          "accessibleName": "Create event",
+          "adornments": {
+            "hasNavChevron": false
+          },
+          "ancestry": {
+            "actionGroupId": "page-actions",
+            "contexts": [
+              "main",
+              "page-header"
+            ],
+            "inDialog": false,
+            "inForm": false,
+            "inNav": false,
+            "inPageHeader": true,
+            "inRecord": false,
+            "inSectionHeader": false,
+            "inTable": false,
+            "navGroupId": null,
+            "navKind": null,
+            "recordId": null
+          },
+          "ariaCurrent": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": "dialog",
+          "behavioral": {
+            "action": "click",
+            "authorized": true,
+            "dialogOpened": true,
+            "dialogTitle": "Create event",
+            "navigated": false,
+            "safeFixture": true,
+            "urlAfter": "/wireframe/events.html",
+            "urlBefore": "/wireframe/events.html"
+          },
+          "binding": {
+            "bindingMethod": "explicit-annotation",
+            "context": "page-header",
+            "contractId": "ui.button.dialog-launch",
+            "intent": "dialog-launch",
+            "recordId": null
+          },
+          "classes": [
+            "btn-secondary"
+          ],
+          "computedStyle": {
+            "backgroundAlpha": 1,
+            "backgroundColor": "rgb(248, 250, 252)",
+            "backgroundImage": "none",
+            "borderColor": "rgb(203, 213, 225)",
+            "borderRadius": "0px",
+            "borderStyle": "solid",
+            "borderWidth": 1,
+            "color": "rgb(0, 0, 0)",
+            "cursor": "default",
+            "display": "block",
+            "fontWeight": 400,
+            "opacity": 1,
+            "visibility": "visible"
+          },
+          "destructive": false,
+          "disabled": false,
+          "href": null,
+          "id": "create-event",
+          "inScrollContainer": false,
+          "rect": {
+            "height": 36,
+            "width": 119,
+            "x": 16,
+            "y": 100
+          },
+          "role": "button",
+          "tabIndex": 0,
+          "tagName": "button",
+          "text": "Create event",
+          "type": "button",
+          "variant": "secondary",
+          "visible": true
+        },
+        {
+          "accessibleName": "Export schedule",
+          "adornments": {
+            "hasNavChevron": false
+          },
+          "ancestry": {
+            "actionGroupId": "page-actions",
+            "contexts": [
+              "main",
+              "page-header"
+            ],
+            "inDialog": false,
+            "inForm": false,
+            "inNav": false,
+            "inPageHeader": true,
+            "inRecord": false,
+            "inSectionHeader": false,
+            "inTable": false,
+            "navGroupId": null,
+            "navKind": null,
+            "recordId": null
+          },
+          "ariaCurrent": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "binding": {
+            "bindingMethod": "explicit-annotation",
+            "context": "page-header",
+            "contractId": "ui.button.page-management",
+            "intent": "page-management",
+            "recordId": null
+          },
+          "classes": [
+            "btn-primary"
+          ],
+          "computedStyle": {
+            "backgroundAlpha": 1,
+            "backgroundColor": "rgb(29, 78, 216)",
+            "backgroundImage": "none",
+            "borderColor": "rgb(29, 78, 216)",
+            "borderRadius": "0px",
+            "borderStyle": "solid",
+            "borderWidth": 1,
+            "color": "rgb(255, 255, 255)",
+            "cursor": "default",
+            "display": "block",
+            "fontWeight": 400,
+            "opacity": 1,
+            "visibility": "visible"
+          },
+          "destructive": false,
+          "disabled": false,
+          "href": null,
+          "id": "export-schedule",
+          "inScrollContainer": false,
+          "rect": {
+            "height": 36,
+            "width": 143,
+            "x": 143,
+            "y": 100
+          },
+          "role": "button",
+          "tabIndex": 0,
+          "tagName": "button",
+          "text": "Export schedule",
+          "type": "button",
+          "variant": "primary",
+          "visible": true
+        },
+        {
+          "accessibleName": "Past events ›",
+          "adornments": {
+            "hasNavChevron": true
+          },
+          "ancestry": {
+            "actionGroupId": null,
+            "contexts": [
+              "forward-nav",
+              "main",
+              "nav-group",
+              "page-header"
+            ],
+            "inDialog": false,
+            "inForm": false,
+            "inNav": true,
+            "inPageHeader": true,
+            "inRecord": false,
+            "inSectionHeader": false,
+            "inTable": false,
+            "navGroupId": "forward-nav",
+            "navKind": "forward-nav",
+            "recordId": null
+          },
+          "ariaCurrent": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "binding": {
+            "bindingMethod": "explicit-annotation",
+            "context": "forward-nav",
+            "contractId": "ui.link.quiet-nav",
+            "intent": "forward-navigation",
+            "recordId": null
+          },
+          "classes": [
+            "quiet-link"
+          ],
+          "computedStyle": {
+            "backgroundAlpha": 0,
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "backgroundImage": "none",
+            "borderColor": "rgb(29, 78, 216)",
+            "borderRadius": "0px",
+            "borderStyle": "none",
+            "borderWidth": 0,
+            "color": "rgb(29, 78, 216)",
+            "cursor": "pointer",
+            "display": "inline",
+            "fontWeight": 500,
+            "opacity": 1,
+            "visibility": "visible"
+          },
+          "destructive": false,
+          "disabled": false,
+          "href": "/clubs/demo/events/archive",
+          "id": "past-events-link",
+          "inScrollContainer": false,
+          "rect": {
+            "height": 18,
+            "width": 97,
+            "x": 16,
+            "y": 148
+          },
+          "role": "link",
+          "tabIndex": 0,
+          "tagName": "a",
+          "text": "Past events ›",
+          "type": null,
+          "variant": "quiet",
+          "visible": true
+        },
+        {
+          "accessibleName": "View mode",
+          "adornments": {
+            "hasNavChevron": false
+          },
+          "ancestry": {
+            "actionGroupId": null,
+            "contexts": [
+              "main"
+            ],
+            "inDialog": false,
+            "inForm": false,
+            "inNav": false,
+            "inPageHeader": false,
+            "inRecord": false,
+            "inSectionHeader": false,
+            "inTable": false,
+            "navGroupId": null,
+            "navKind": null,
+            "recordId": null
+          },
+          "ariaCurrent": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "binding": {
+            "bindingMethod": "explicit-annotation",
+            "context": null,
+            "contractId": "ui.selection.view-mode",
+            "intent": "selection",
+            "recordId": null
+          },
+          "classes": [],
+          "computedStyle": {
+            "backgroundAlpha": 0,
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "backgroundImage": "none",
+            "borderColor": "rgb(0, 0, 0)",
+            "borderRadius": "0px",
+            "borderStyle": "none",
+            "borderWidth": 0,
+            "color": "rgb(0, 0, 0)",
+            "cursor": "auto",
+            "display": "flex",
+            "fontWeight": 400,
+            "opacity": 1,
+            "visibility": "visible"
+          },
+          "destructive": false,
+          "disabled": false,
+          "href": null,
+          "id": "view-mode",
+          "inScrollContainer": false,
+          "rect": {
+            "height": 19,
+            "width": 343,
+            "x": 16,
+            "y": 190
+          },
+          "role": "radiogroup",
+          "tabIndex": -1,
+          "tagName": "div",
+          "text": "List Calendar",
+          "type": null,
+          "variant": "standard",
+          "visible": true
+        },
+        {
+          "accessibleName": "List",
+          "adornments": {
+            "hasNavChevron": false
+          },
+          "ancestry": {
+            "actionGroupId": null,
+            "contexts": [
+              "main"
+            ],
+            "inDialog": false,
+            "inForm": false,
+            "inNav": false,
+            "inPageHeader": false,
+            "inRecord": false,
+            "inSectionHeader": false,
+            "inTable": false,
+            "navGroupId": null,
+            "navKind": null,
+            "recordId": null
+          },
+          "ariaCurrent": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "binding": {
+            "bindingMethod": "semantic-role",
+            "context": null,
+            "contractId": null,
+            "intent": "selection",
+            "recordId": null
+          },
+          "classes": [],
+          "computedStyle": {
+            "backgroundAlpha": 0,
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "backgroundImage": "none",
+            "borderColor": "rgb(0, 0, 0)",
+            "borderRadius": "50%",
+            "borderStyle": "none",
+            "borderWidth": 0,
+            "color": "rgb(0, 0, 0)",
+            "cursor": "default",
+            "display": "inline-block",
+            "fontWeight": 400,
+            "opacity": 1,
+            "visibility": "visible"
+          },
+          "destructive": false,
+          "disabled": false,
+          "href": null,
+          "id": "input-6",
+          "inScrollContainer": false,
+          "rect": {
+            "height": 13,
+            "width": 13,
+            "x": 21,
+            "y": 193
+          },
+          "role": "radio",
+          "tabIndex": 0,
+          "tagName": "input",
+          "text": "",
+          "type": "radio",
+          "variant": null,
+          "visible": true
+        },
+        {
+          "accessibleName": "Calendar",
+          "adornments": {
+            "hasNavChevron": false
+          },
+          "ancestry": {
+            "actionGroupId": null,
+            "contexts": [
+              "main"
+            ],
+            "inDialog": false,
+            "inForm": false,
+            "inNav": false,
+            "inPageHeader": false,
+            "inRecord": false,
+            "inSectionHeader": false,
+            "inTable": false,
+            "navGroupId": null,
+            "navKind": null,
+            "recordId": null
+          },
+          "ariaCurrent": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "binding": {
+            "bindingMethod": "semantic-role",
+            "context": null,
+            "contractId": null,
+            "intent": "selection",
+            "recordId": null
+          },
+          "classes": [],
+          "computedStyle": {
+            "backgroundAlpha": 0,
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "backgroundImage": "none",
+            "borderColor": "rgb(0, 0, 0)",
+            "borderRadius": "50%",
+            "borderStyle": "none",
+            "borderWidth": 0,
+            "color": "rgb(0, 0, 0)",
+            "cursor": "default",
+            "display": "inline-block",
+            "fontWeight": 400,
+            "opacity": 1,
+            "visibility": "visible"
+          },
+          "destructive": false,
+          "disabled": false,
+          "href": null,
+          "id": "input-7",
+          "inScrollContainer": false,
+          "rect": {
+            "height": 13,
+            "width": 13,
+            "x": 80,
+            "y": 193
+          },
+          "role": "radio",
+          "tabIndex": 0,
+          "tagName": "input",
+          "text": "",
+          "type": "radio",
+          "variant": null,
+          "visible": true
+        },
+        {
+          "accessibleName": "Open",
+          "adornments": {
+            "hasNavChevron": false
+          },
+          "ancestry": {
+            "actionGroupId": null,
+            "contexts": [
+              "main",
+              "record",
+              "row",
+              "table"
+            ],
+            "inDialog": false,
+            "inForm": false,
+            "inNav": false,
+            "inPageHeader": false,
+            "inRecord": true,
+            "inSectionHeader": false,
+            "inTable": true,
+            "navGroupId": null,
+            "navKind": null,
+            "recordId": "evt-1"
+          },
+          "ariaCurrent": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "binding": {
+            "bindingMethod": "explicit-annotation",
+            "context": "record",
+            "contractId": "ui.badge.status",
+            "intent": "status-indicator",
+            "recordId": "evt-1"
+          },
+          "classes": [
+            "status-badge"
+          ],
+          "computedStyle": {
+            "backgroundAlpha": 1,
+            "backgroundColor": "rgb(224, 242, 254)",
+            "backgroundImage": "none",
+            "borderColor": "rgb(3, 105, 161)",
+            "borderRadius": "999px",
+            "borderStyle": "none",
+            "borderWidth": 0,
+            "color": "rgb(3, 105, 161)",
+            "cursor": "auto",
+            "display": "inline",
+            "fontWeight": 400,
+            "opacity": 1,
+            "visibility": "visible"
+          },
+          "destructive": false,
+          "disabled": false,
+          "href": null,
+          "id": "status-evt-1",
+          "inScrollContainer": false,
+          "rect": {
+            "height": 22,
+            "width": 55,
+            "x": 159,
+            "y": 248
+          },
+          "role": "status",
+          "tabIndex": -1,
+          "tagName": "span",
+          "text": "Open",
+          "type": null,
+          "variant": "info",
+          "visible": true
+        },
+        {
+          "accessibleName": "Edit event",
+          "adornments": {
+            "hasNavChevron": false
+          },
+          "ancestry": {
+            "actionGroupId": null,
+            "contexts": [
+              "main",
+              "record",
+              "row",
+              "table"
+            ],
+            "inDialog": false,
+            "inForm": false,
+            "inNav": false,
+            "inPageHeader": false,
+            "inRecord": true,
+            "inSectionHeader": false,
+            "inTable": true,
+            "navGroupId": null,
+            "navKind": null,
+            "recordId": "evt-1"
+          },
+          "ariaCurrent": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": "dialog",
+          "binding": {
+            "bindingMethod": "explicit-annotation",
+            "context": "record",
+            "contractId": "ui.button.record-action",
+            "intent": "record-action",
+            "recordId": "evt-1"
+          },
+          "classes": [],
+          "computedStyle": {
+            "backgroundAlpha": 1,
+            "backgroundColor": "rgb(239, 239, 239)",
+            "backgroundImage": "none",
+            "borderColor": "rgb(0, 0, 0)",
+            "borderRadius": "0px",
+            "borderStyle": "outset",
+            "borderWidth": 2,
+            "color": "rgb(0, 0, 0)",
+            "cursor": "default",
+            "display": "inline-block",
+            "fontWeight": 400,
+            "opacity": 1,
+            "visibility": "visible"
+          },
+          "destructive": false,
+          "disabled": false,
+          "href": null,
+          "id": "edit-evt-1",
+          "inScrollContainer": false,
+          "rect": {
+            "height": 24,
+            "width": 88,
+            "x": 265,
+            "y": 247
+          },
+          "role": "button",
+          "tabIndex": 0,
+          "tagName": "button",
+          "text": "Edit event",
+          "type": "button",
+          "variant": "subtle",
+          "visible": true
+        },
+        {
+          "accessibleName": "Open",
+          "adornments": {
+            "hasNavChevron": false
+          },
+          "ancestry": {
+            "actionGroupId": null,
+            "contexts": [
+              "main",
+              "record",
+              "row",
+              "table"
+            ],
+            "inDialog": false,
+            "inForm": false,
+            "inNav": false,
+            "inPageHeader": false,
+            "inRecord": true,
+            "inSectionHeader": false,
+            "inTable": true,
+            "navGroupId": null,
+            "navKind": null,
+            "recordId": "evt-2"
+          },
+          "ariaCurrent": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "binding": {
+            "bindingMethod": "explicit-annotation",
+            "context": "record",
+            "contractId": "ui.badge.status",
+            "intent": "status-indicator",
+            "recordId": "evt-2"
+          },
+          "classes": [
+            "status-badge"
+          ],
+          "computedStyle": {
+            "backgroundAlpha": 1,
+            "backgroundColor": "rgb(224, 242, 254)",
+            "backgroundImage": "none",
+            "borderColor": "rgb(3, 105, 161)",
+            "borderRadius": "999px",
+            "borderStyle": "none",
+            "borderWidth": 0,
+            "color": "rgb(3, 105, 161)",
+            "cursor": "auto",
+            "display": "inline",
+            "fontWeight": 400,
+            "opacity": 1,
+            "visibility": "visible"
+          },
+          "destructive": false,
+          "disabled": false,
+          "href": null,
+          "id": "status-evt-2",
+          "inScrollContainer": false,
+          "rect": {
+            "height": 22,
+            "width": 55,
+            "x": 159,
+            "y": 286
+          },
+          "role": "status",
+          "tabIndex": -1,
+          "tagName": "span",
+          "text": "Open",
+          "type": null,
+          "variant": "info",
+          "visible": true
+        },
+        {
+          "accessibleName": "Edit event",
+          "adornments": {
+            "hasNavChevron": false
+          },
+          "ancestry": {
+            "actionGroupId": null,
+            "contexts": [
+              "main",
+              "record",
+              "row",
+              "table"
+            ],
+            "inDialog": false,
+            "inForm": false,
+            "inNav": false,
+            "inPageHeader": false,
+            "inRecord": true,
+            "inSectionHeader": false,
+            "inTable": true,
+            "navGroupId": null,
+            "navKind": null,
+            "recordId": "evt-2"
+          },
+          "ariaCurrent": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": "dialog",
+          "binding": {
+            "bindingMethod": "explicit-annotation",
+            "context": "record",
+            "contractId": "ui.button.record-action",
+            "intent": "record-action",
+            "recordId": "evt-2"
+          },
+          "classes": [],
+          "computedStyle": {
+            "backgroundAlpha": 1,
+            "backgroundColor": "rgb(239, 239, 239)",
+            "backgroundImage": "none",
+            "borderColor": "rgb(0, 0, 0)",
+            "borderRadius": "0px",
+            "borderStyle": "outset",
+            "borderWidth": 2,
+            "color": "rgb(0, 0, 0)",
+            "cursor": "default",
+            "display": "inline-block",
+            "fontWeight": 400,
+            "opacity": 1,
+            "visibility": "visible"
+          },
+          "destructive": false,
+          "disabled": false,
+          "href": null,
+          "id": "edit-evt-2",
+          "inScrollContainer": false,
+          "rect": {
+            "height": 24,
+            "width": 88,
+            "x": 265,
+            "y": 285
+          },
+          "role": "button",
+          "tabIndex": 0,
+          "tagName": "button",
+          "text": "Edit event",
+          "type": "button",
+          "variant": "subtle",
+          "visible": true
+        },
+        {
+          "accessibleName": "Draft",
+          "adornments": {
+            "hasNavChevron": false
+          },
+          "ancestry": {
+            "actionGroupId": null,
+            "contexts": [
+              "main",
+              "record",
+              "row",
+              "table"
+            ],
+            "inDialog": false,
+            "inForm": false,
+            "inNav": false,
+            "inPageHeader": false,
+            "inRecord": true,
+            "inSectionHeader": false,
+            "inTable": true,
+            "navGroupId": null,
+            "navKind": null,
+            "recordId": "evt-3"
+          },
+          "ariaCurrent": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "binding": {
+            "bindingMethod": "explicit-annotation",
+            "context": "record",
+            "contractId": "ui.badge.status",
+            "intent": "status-indicator",
+            "recordId": "evt-3"
+          },
+          "classes": [
+            "status-badge"
+          ],
+          "computedStyle": {
+            "backgroundAlpha": 1,
+            "backgroundColor": "rgb(224, 242, 254)",
+            "backgroundImage": "none",
+            "borderColor": "rgb(3, 105, 161)",
+            "borderRadius": "999px",
+            "borderStyle": "none",
+            "borderWidth": 0,
+            "color": "rgb(3, 105, 161)",
+            "cursor": "auto",
+            "display": "inline",
+            "fontWeight": 400,
+            "opacity": 1,
+            "visibility": "visible"
+          },
+          "destructive": false,
+          "disabled": false,
+          "href": null,
+          "id": "status-evt-3",
+          "inScrollContainer": false,
+          "rect": {
+            "height": 22,
+            "width": 53,
+            "x": 159,
+            "y": 324
+          },
+          "role": "status",
+          "tabIndex": -1,
+          "tagName": "span",
+          "text": "Draft",
+          "type": null,
+          "variant": "info",
+          "visible": true
+        },
+        {
+          "accessibleName": "Edit event",
+          "adornments": {
+            "hasNavChevron": false
+          },
+          "ancestry": {
+            "actionGroupId": null,
+            "contexts": [
+              "main",
+              "record",
+              "row",
+              "table"
+            ],
+            "inDialog": false,
+            "inForm": false,
+            "inNav": false,
+            "inPageHeader": false,
+            "inRecord": true,
+            "inSectionHeader": false,
+            "inTable": true,
+            "navGroupId": null,
+            "navKind": null,
+            "recordId": "evt-3"
+          },
+          "ariaCurrent": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": "dialog",
+          "binding": {
+            "bindingMethod": "explicit-annotation",
+            "context": "record",
+            "contractId": "ui.button.record-action",
+            "intent": "record-action",
+            "recordId": "evt-3"
+          },
+          "classes": [],
+          "computedStyle": {
+            "backgroundAlpha": 1,
+            "backgroundColor": "rgb(239, 239, 239)",
+            "backgroundImage": "none",
+            "borderColor": "rgb(0, 0, 0)",
+            "borderRadius": "0px",
+            "borderStyle": "outset",
+            "borderWidth": 2,
+            "color": "rgb(0, 0, 0)",
+            "cursor": "default",
+            "display": "inline-block",
+            "fontWeight": 400,
+            "opacity": 1,
+            "visibility": "visible"
+          },
+          "destructive": false,
+          "disabled": false,
+          "href": null,
+          "id": "edit-evt-3",
+          "inScrollContainer": false,
+          "rect": {
+            "height": 24,
+            "width": 88,
+            "x": 265,
+            "y": 323
+          },
+          "role": "button",
+          "tabIndex": 0,
+          "tagName": "button",
+          "text": "Edit event",
+          "type": "button",
+          "variant": "subtle",
+          "visible": true
+        },
+        {
+          "accessibleName": "Open",
+          "adornments": {
+            "hasNavChevron": false
+          },
+          "ancestry": {
+            "actionGroupId": null,
+            "contexts": [
+              "main",
+              "record",
+              "row",
+              "table"
+            ],
+            "inDialog": false,
+            "inForm": false,
+            "inNav": false,
+            "inPageHeader": false,
+            "inRecord": true,
+            "inSectionHeader": false,
+            "inTable": true,
+            "navGroupId": null,
+            "navKind": null,
+            "recordId": "evt-4"
+          },
+          "ariaCurrent": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "binding": {
+            "bindingMethod": "explicit-annotation",
+            "context": "record",
+            "contractId": "ui.badge.status",
+            "intent": "status-indicator",
+            "recordId": "evt-4"
+          },
+          "classes": [
+            "status-badge"
+          ],
+          "computedStyle": {
+            "backgroundAlpha": 1,
+            "backgroundColor": "rgb(224, 242, 254)",
+            "backgroundImage": "none",
+            "borderColor": "rgb(3, 105, 161)",
+            "borderRadius": "999px",
+            "borderStyle": "none",
+            "borderWidth": 0,
+            "color": "rgb(3, 105, 161)",
+            "cursor": "auto",
+            "display": "inline",
+            "fontWeight": 400,
+            "opacity": 1,
+            "visibility": "visible"
+          },
+          "destructive": false,
+          "disabled": false,
+          "href": null,
+          "id": "status-evt-4",
+          "inScrollContainer": false,
+          "rect": {
+            "height": 22,
+            "width": 55,
+            "x": 159,
+            "y": 362
+          },
+          "role": "status",
+          "tabIndex": -1,
+          "tagName": "span",
+          "text": "Open",
+          "type": null,
+          "variant": "info",
+          "visible": true
+        },
+        {
+          "accessibleName": "Edit event",
+          "adornments": {
+            "hasNavChevron": false
+          },
+          "ancestry": {
+            "actionGroupId": null,
+            "contexts": [
+              "main",
+              "record",
+              "row",
+              "table"
+            ],
+            "inDialog": false,
+            "inForm": false,
+            "inNav": false,
+            "inPageHeader": false,
+            "inRecord": true,
+            "inSectionHeader": false,
+            "inTable": true,
+            "navGroupId": null,
+            "navKind": null,
+            "recordId": "evt-4"
+          },
+          "ariaCurrent": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": "dialog",
+          "binding": {
+            "bindingMethod": "explicit-annotation",
+            "context": "record",
+            "contractId": "ui.button.record-action",
+            "intent": "record-action",
+            "recordId": "evt-4"
+          },
+          "classes": [],
+          "computedStyle": {
+            "backgroundAlpha": 1,
+            "backgroundColor": "rgb(239, 239, 239)",
+            "backgroundImage": "none",
+            "borderColor": "rgb(0, 0, 0)",
+            "borderRadius": "0px",
+            "borderStyle": "outset",
+            "borderWidth": 2,
+            "color": "rgb(0, 0, 0)",
+            "cursor": "default",
+            "display": "inline-block",
+            "fontWeight": 400,
+            "opacity": 1,
+            "visibility": "visible"
+          },
+          "destructive": false,
+          "disabled": false,
+          "href": null,
+          "id": "edit-evt-4",
+          "inScrollContainer": false,
+          "rect": {
+            "height": 24,
+            "width": 88,
+            "x": 265,
+            "y": 361
+          },
+          "role": "button",
+          "tabIndex": 0,
+          "tagName": "button",
+          "text": "Edit event",
+          "type": "button",
+          "variant": "subtle",
+          "visible": true
+        },
+        {
+          "accessibleName": "Open",
+          "adornments": {
+            "hasNavChevron": false
+          },
+          "ancestry": {
+            "actionGroupId": null,
+            "contexts": [
+              "main",
+              "record",
+              "row",
+              "table"
+            ],
+            "inDialog": false,
+            "inForm": false,
+            "inNav": false,
+            "inPageHeader": false,
+            "inRecord": true,
+            "inSectionHeader": false,
+            "inTable": true,
+            "navGroupId": null,
+            "navKind": null,
+            "recordId": "evt-5"
+          },
+          "ariaCurrent": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "binding": {
+            "bindingMethod": "explicit-annotation",
+            "context": "record",
+            "contractId": "ui.badge.status",
+            "intent": "status-indicator",
+            "recordId": "evt-5"
+          },
+          "classes": [
+            "status-badge"
+          ],
+          "computedStyle": {
+            "backgroundAlpha": 1,
+            "backgroundColor": "rgb(224, 242, 254)",
+            "backgroundImage": "none",
+            "borderColor": "rgb(3, 105, 161)",
+            "borderRadius": "999px",
+            "borderStyle": "none",
+            "borderWidth": 0,
+            "color": "rgb(3, 105, 161)",
+            "cursor": "auto",
+            "display": "inline",
+            "fontWeight": 400,
+            "opacity": 1,
+            "visibility": "visible"
+          },
+          "destructive": false,
+          "disabled": false,
+          "href": null,
+          "id": "status-evt-5",
+          "inScrollContainer": false,
+          "rect": {
+            "height": 22,
+            "width": 55,
+            "x": 159,
+            "y": 400
+          },
+          "role": "status",
+          "tabIndex": -1,
+          "tagName": "span",
+          "text": "Open",
+          "type": null,
+          "variant": "info",
+          "visible": true
+        },
+        {
+          "accessibleName": "Edit event",
+          "adornments": {
+            "hasNavChevron": false
+          },
+          "ancestry": {
+            "actionGroupId": null,
+            "contexts": [
+              "main",
+              "record",
+              "row",
+              "table"
+            ],
+            "inDialog": false,
+            "inForm": false,
+            "inNav": false,
+            "inPageHeader": false,
+            "inRecord": true,
+            "inSectionHeader": false,
+            "inTable": true,
+            "navGroupId": null,
+            "navKind": null,
+            "recordId": "evt-5"
+          },
+          "ariaCurrent": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": "dialog",
+          "binding": {
+            "bindingMethod": "explicit-annotation",
+            "context": "record",
+            "contractId": "ui.button.record-action",
+            "intent": "record-action",
+            "recordId": "evt-5"
+          },
+          "classes": [],
+          "computedStyle": {
+            "backgroundAlpha": 1,
+            "backgroundColor": "rgb(239, 239, 239)",
+            "backgroundImage": "none",
+            "borderColor": "rgb(0, 0, 0)",
+            "borderRadius": "0px",
+            "borderStyle": "outset",
+            "borderWidth": 2,
+            "color": "rgb(0, 0, 0)",
+            "cursor": "default",
+            "display": "inline-block",
+            "fontWeight": 400,
+            "opacity": 1,
+            "visibility": "visible"
+          },
+          "destructive": false,
+          "disabled": false,
+          "href": null,
+          "id": "edit-evt-5",
+          "inScrollContainer": false,
+          "rect": {
+            "height": 24,
+            "width": 88,
+            "x": 265,
+            "y": 399
+          },
+          "role": "button",
+          "tabIndex": 0,
+          "tagName": "button",
+          "text": "Edit event",
+          "type": "button",
+          "variant": "subtle",
+          "visible": true
+        },
+        {
+          "accessibleName": "Draft",
+          "adornments": {
+            "hasNavChevron": false
+          },
+          "ancestry": {
+            "actionGroupId": null,
+            "contexts": [
+              "main",
+              "record",
+              "row",
+              "table"
+            ],
+            "inDialog": false,
+            "inForm": false,
+            "inNav": false,
+            "inPageHeader": false,
+            "inRecord": true,
+            "inSectionHeader": false,
+            "inTable": true,
+            "navGroupId": null,
+            "navKind": null,
+            "recordId": "evt-6"
+          },
+          "ariaCurrent": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "binding": {
+            "bindingMethod": "explicit-annotation",
+            "context": "record",
+            "contractId": "ui.badge.status",
+            "intent": "status-indicator",
+            "recordId": "evt-6"
+          },
+          "classes": [
+            "status-badge"
+          ],
+          "computedStyle": {
+            "backgroundAlpha": 1,
+            "backgroundColor": "rgb(224, 242, 254)",
+            "backgroundImage": "none",
+            "borderColor": "rgb(3, 105, 161)",
+            "borderRadius": "999px",
+            "borderStyle": "none",
+            "borderWidth": 0,
+            "color": "rgb(3, 105, 161)",
+            "cursor": "auto",
+            "display": "inline",
+            "fontWeight": 400,
+            "opacity": 1,
+            "visibility": "visible"
+          },
+          "destructive": false,
+          "disabled": false,
+          "href": null,
+          "id": "status-evt-6",
+          "inScrollContainer": false,
+          "rect": {
+            "height": 22,
+            "width": 53,
+            "x": 159,
+            "y": 438
+          },
+          "role": "status",
+          "tabIndex": -1,
+          "tagName": "span",
+          "text": "Draft",
+          "type": null,
+          "variant": "info",
+          "visible": true
+        },
+        {
+          "accessibleName": "Edit event",
+          "adornments": {
+            "hasNavChevron": false
+          },
+          "ancestry": {
+            "actionGroupId": null,
+            "contexts": [
+              "main",
+              "record",
+              "row",
+              "table"
+            ],
+            "inDialog": false,
+            "inForm": false,
+            "inNav": false,
+            "inPageHeader": false,
+            "inRecord": true,
+            "inSectionHeader": false,
+            "inTable": true,
+            "navGroupId": null,
+            "navKind": null,
+            "recordId": "evt-6"
+          },
+          "ariaCurrent": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": "dialog",
+          "binding": {
+            "bindingMethod": "explicit-annotation",
+            "context": "record",
+            "contractId": "ui.button.record-action",
+            "intent": "record-action",
+            "recordId": "evt-6"
+          },
+          "classes": [],
+          "computedStyle": {
+            "backgroundAlpha": 1,
+            "backgroundColor": "rgb(239, 239, 239)",
+            "backgroundImage": "none",
+            "borderColor": "rgb(0, 0, 0)",
+            "borderRadius": "0px",
+            "borderStyle": "outset",
+            "borderWidth": 2,
+            "color": "rgb(0, 0, 0)",
+            "cursor": "default",
+            "display": "inline-block",
+            "fontWeight": 400,
+            "opacity": 1,
+            "visibility": "visible"
+          },
+          "destructive": false,
+          "disabled": false,
+          "href": null,
+          "id": "edit-evt-6",
+          "inScrollContainer": false,
+          "rect": {
+            "height": 24,
+            "width": 88,
+            "x": 265,
+            "y": 437
+          },
+          "role": "button",
+          "tabIndex": 0,
+          "tagName": "button",
+          "text": "Edit event",
+          "type": "button",
+          "variant": "subtle",
+          "visible": true
+        },
+        {
+          "accessibleName": "Open",
+          "adornments": {
+            "hasNavChevron": false
+          },
+          "ancestry": {
+            "actionGroupId": null,
+            "contexts": [
+              "main",
+              "record",
+              "row",
+              "table"
+            ],
+            "inDialog": false,
+            "inForm": false,
+            "inNav": false,
+            "inPageHeader": false,
+            "inRecord": true,
+            "inSectionHeader": false,
+            "inTable": true,
+            "navGroupId": null,
+            "navKind": null,
+            "recordId": "evt-7"
+          },
+          "ariaCurrent": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "binding": {
+            "bindingMethod": "explicit-annotation",
+            "context": "record",
+            "contractId": "ui.badge.status",
+            "intent": "status-indicator",
+            "recordId": "evt-7"
+          },
+          "classes": [
+            "status-badge"
+          ],
+          "computedStyle": {
+            "backgroundAlpha": 1,
+            "backgroundColor": "rgb(224, 242, 254)",
+            "backgroundImage": "none",
+            "borderColor": "rgb(3, 105, 161)",
+            "borderRadius": "999px",
+            "borderStyle": "none",
+            "borderWidth": 0,
+            "color": "rgb(3, 105, 161)",
+            "cursor": "auto",
+            "display": "inline",
+            "fontWeight": 400,
+            "opacity": 1,
+            "visibility": "visible"
+          },
+          "destructive": false,
+          "disabled": false,
+          "href": null,
+          "id": "status-evt-7",
+          "inScrollContainer": false,
+          "rect": {
+            "height": 22,
+            "width": 55,
+            "x": 159,
+            "y": 476
+          },
+          "role": "status",
+          "tabIndex": -1,
+          "tagName": "span",
+          "text": "Open",
+          "type": null,
+          "variant": "info",
+          "visible": true
+        },
+        {
+          "accessibleName": "Edit event",
+          "adornments": {
+            "hasNavChevron": false
+          },
+          "ancestry": {
+            "actionGroupId": null,
+            "contexts": [
+              "main",
+              "record",
+              "row",
+              "table"
+            ],
+            "inDialog": false,
+            "inForm": false,
+            "inNav": false,
+            "inPageHeader": false,
+            "inRecord": true,
+            "inSectionHeader": false,
+            "inTable": true,
+            "navGroupId": null,
+            "navKind": null,
+            "recordId": "evt-7"
+          },
+          "ariaCurrent": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": "dialog",
+          "binding": {
+            "bindingMethod": "explicit-annotation",
+            "context": "record",
+            "contractId": "ui.button.record-action",
+            "intent": "record-action",
+            "recordId": "evt-7"
+          },
+          "classes": [],
+          "computedStyle": {
+            "backgroundAlpha": 1,
+            "backgroundColor": "rgb(239, 239, 239)",
+            "backgroundImage": "none",
+            "borderColor": "rgb(0, 0, 0)",
+            "borderRadius": "0px",
+            "borderStyle": "outset",
+            "borderWidth": 2,
+            "color": "rgb(0, 0, 0)",
+            "cursor": "default",
+            "display": "inline-block",
+            "fontWeight": 400,
+            "opacity": 1,
+            "visibility": "visible"
+          },
+          "destructive": false,
+          "disabled": false,
+          "href": null,
+          "id": "edit-evt-7",
+          "inScrollContainer": false,
+          "rect": {
+            "height": 24,
+            "width": 88,
+            "x": 265,
+            "y": 475
+          },
+          "role": "button",
+          "tabIndex": 0,
+          "tagName": "button",
+          "text": "Edit event",
+          "type": "button",
+          "variant": "subtle",
+          "visible": true
+        },
+        {
+          "accessibleName": "Planned",
+          "adornments": {
+            "hasNavChevron": false
+          },
+          "ancestry": {
+            "actionGroupId": null,
+            "contexts": [
+              "main",
+              "record",
+              "row",
+              "table"
+            ],
+            "inDialog": false,
+            "inForm": false,
+            "inNav": false,
+            "inPageHeader": false,
+            "inRecord": true,
+            "inSectionHeader": false,
+            "inTable": true,
+            "navGroupId": null,
+            "navKind": null,
+            "recordId": "evt-8"
+          },
+          "ariaCurrent": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "binding": {
+            "bindingMethod": "explicit-annotation",
+            "context": "record",
+            "contractId": "ui.badge.status",
+            "intent": "status-indicator",
+            "recordId": "evt-8"
+          },
+          "classes": [
+            "status-badge"
+          ],
+          "computedStyle": {
+            "backgroundAlpha": 1,
+            "backgroundColor": "rgb(224, 242, 254)",
+            "backgroundImage": "none",
+            "borderColor": "rgb(3, 105, 161)",
+            "borderRadius": "999px",
+            "borderStyle": "none",
+            "borderWidth": 0,
+            "color": "rgb(3, 105, 161)",
+            "cursor": "auto",
+            "display": "inline",
+            "fontWeight": 400,
+            "opacity": 1,
+            "visibility": "visible"
+          },
+          "destructive": false,
+          "disabled": false,
+          "href": null,
+          "id": "status-evt-8",
+          "inScrollContainer": false,
+          "rect": {
+            "height": 22,
+            "width": 75,
+            "x": 159,
+            "y": 514
+          },
+          "role": "status",
+          "tabIndex": -1,
+          "tagName": "span",
+          "text": "Planned",
+          "type": null,
+          "variant": "info",
+          "visible": true
+        },
+        {
+          "accessibleName": "Edit event",
+          "adornments": {
+            "hasNavChevron": false
+          },
+          "ancestry": {
+            "actionGroupId": null,
+            "contexts": [
+              "main",
+              "record",
+              "row",
+              "table"
+            ],
+            "inDialog": false,
+            "inForm": false,
+            "inNav": false,
+            "inPageHeader": false,
+            "inRecord": true,
+            "inSectionHeader": false,
+            "inTable": true,
+            "navGroupId": null,
+            "navKind": null,
+            "recordId": "evt-8"
+          },
+          "ariaCurrent": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": "dialog",
+          "binding": {
+            "bindingMethod": "explicit-annotation",
+            "context": "record",
+            "contractId": "ui.button.record-action",
+            "intent": "record-action",
+            "recordId": "evt-8"
+          },
+          "classes": [],
+          "computedStyle": {
+            "backgroundAlpha": 1,
+            "backgroundColor": "rgb(239, 239, 239)",
+            "backgroundImage": "none",
+            "borderColor": "rgb(0, 0, 0)",
+            "borderRadius": "0px",
+            "borderStyle": "outset",
+            "borderWidth": 2,
+            "color": "rgb(0, 0, 0)",
+            "cursor": "default",
+            "display": "inline-block",
+            "fontWeight": 400,
+            "opacity": 1,
+            "visibility": "visible"
+          },
+          "destructive": false,
+          "disabled": false,
+          "href": null,
+          "id": "edit-evt-8",
+          "inScrollContainer": false,
+          "rect": {
+            "height": 24,
+            "width": 88,
+            "x": 265,
+            "y": 513
+          },
+          "role": "button",
+          "tabIndex": 0,
+          "tagName": "button",
+          "text": "Edit event",
+          "type": "button",
+          "variant": "subtle",
+          "visible": true
+        },
+        {
+          "accessibleName": "Done",
+          "adornments": {
+            "hasNavChevron": false
+          },
+          "ancestry": {
+            "actionGroupId": null,
+            "contexts": [
+              "dialog",
+              "form"
+            ],
+            "inDialog": true,
+            "inForm": true,
+            "inNav": false,
+            "inPageHeader": false,
+            "inRecord": false,
+            "inSectionHeader": false,
+            "inTable": false,
+            "navGroupId": null,
+            "navKind": null,
+            "recordId": null
+          },
+          "ariaCurrent": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "binding": {
+            "bindingMethod": "semantic-role",
+            "context": "dialog",
+            "contractId": null,
+            "intent": "submission",
+            "recordId": null
+          },
+          "classes": [],
+          "computedStyle": {
+            "backgroundAlpha": 1,
+            "backgroundColor": "rgb(239, 239, 239)",
+            "backgroundImage": "none",
+            "borderColor": "rgb(0, 0, 0)",
+            "borderRadius": "0px",
+            "borderStyle": "outset",
+            "borderWidth": 2,
+            "color": "rgb(0, 0, 0)",
+            "cursor": "default",
+            "display": "inline-block",
+            "fontWeight": 400,
+            "opacity": 1,
+            "visibility": "visible"
+          },
+          "destructive": false,
+          "disabled": false,
+          "href": null,
+          "id": "button-24",
+          "inScrollContainer": false,
+          "rect": {
+            "height": 0,
+            "width": 0,
+            "x": 0,
+            "y": 0
+          },
+          "role": "button",
+          "tabIndex": 0,
+          "tagName": "button",
+          "text": "Done",
+          "type": "submit",
+          "variant": null,
+          "visible": false
+        }
+      ],
+      "documentScrollWidth": 375,
+      "hasHorizontalOverflow": false,
+      "landmarks": {
+        "actionGroups": [
+          {
+            "id": "page-actions",
+            "inDialog": false,
+            "inRecord": false,
+            "rect": {
+              "height": 36,
+              "width": 343,
+              "x": 16,
+              "y": 100
+            }
+          }
+        ],
+        "dialogs": [
+          {
+            "id": "event-dialog",
+            "open": false
+          }
+        ],
+        "headings": [
+          {
+            "level": 1,
+            "rect": {
+              "height": 38,
+              "width": 343,
+              "x": 16,
+              "y": 52
+            },
+            "text": "Upcoming Events"
+          }
+        ],
+        "longLists": [
+          {
+            "id": "events-table",
+            "itemCount": 8,
+            "kind": "table",
+            "rect": {
+              "height": 324,
+              "width": 343,
+              "x": 16,
+              "y": 221
+            }
+          }
+        ],
+        "navGroups": [
+          {
+            "id": "return-nav",
+            "kind": "return-nav",
+            "label": "Return navigation",
+            "rect": {
+              "height": 18,
+              "width": 343,
+              "x": 16,
+              "y": 16
+            }
+          },
+          {
+            "id": "forward-nav",
+            "kind": "forward-nav",
+            "label": "Schedule destinations",
+            "rect": {
+              "height": 18,
+              "width": 343,
+              "x": 16,
+              "y": 148
+            }
+          }
+        ],
+        "pageHeaders": [
+          {
+            "id": "page-header-1",
+            "rect": {
+              "height": 114,
+              "width": 343,
+              "x": 16,
+              "y": 52
+            }
+          }
+        ],
+        "records": [
+          {
+            "id": "evt-1",
+            "rect": {
+              "height": 36,
+              "width": 339,
+              "x": 18,
+              "y": 241
+            }
+          },
+          {
+            "id": "evt-2",
+            "rect": {
+              "height": 36,
+              "width": 339,
+              "x": 18,
+              "y": 279
+            }
+          },
+          {
+            "id": "evt-3",
+            "rect": {
+              "height": 36,
+              "width": 339,
+              "x": 18,
+              "y": 317
+            }
+          },
+          {
+            "id": "evt-4",
+            "rect": {
+              "height": 36,
+              "width": 339,
+              "x": 18,
+              "y": 355
+            }
+          },
+          {
+            "id": "evt-5",
+            "rect": {
+              "height": 36,
+              "width": 339,
+              "x": 18,
+              "y": 393
+            }
+          },
+          {
+            "id": "evt-6",
+            "rect": {
+              "height": 36,
+              "width": 339,
+              "x": 18,
+              "y": 431
+            }
+          },
+          {
+            "id": "evt-7",
+            "rect": {
+              "height": 36,
+              "width": 339,
+              "x": 18,
+              "y": 469
+            }
+          },
+          {
+            "id": "evt-8",
+            "rect": {
+              "height": 36,
+              "width": 339,
+              "x": 18,
+              "y": 507
+            }
+          }
+        ],
+        "sectionHeaders": []
+      },
+      "role": "event-manager",
+      "route": "/clubs/demo/events",
+      "state": "populated",
+      "viewport": {
+        "height": 667,
+        "width": 375
+      }
+    }
+  ],
+  "version": 1
+}

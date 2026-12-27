@@ -1,0 +1,60 @@
+{
+  "kind": "ux-guard-design-rules",
+  "version": 1,
+  "rules": [
+    {
+      "id": "UX-DESIGN-001",
+      "revision": 1,
+      "state": "proposed",
+      "name": "Action placement and link/button semantics",
+      "description": "Page-wide operations belong in the page header, record operations belong with their record, and navigation uses quiet native links.",
+      "rationale": "Consistent semantic separation keeps redesigned wireframes and production React screens aligned.",
+      "severity": "high",
+      "scope": [
+        {
+          "routes": ["/clubs/:slug/events"],
+          "interactionTypes": ["management-action", "navigation"]
+        }
+      ],
+      "references": {
+        "useCases": ["manage-events"],
+        "contracts": [
+          "ui.button.dialog-launch",
+          "ui.button.page-management",
+          "ui.button.record-action",
+          "ui.link.quiet-nav"
+        ],
+        "wireframes": ["wireframe/events.html"]
+      },
+      "examples": {
+        "positive": [
+          "Create event button opens an in-page dialog without navigating or displaying a chevron.",
+          "Past events destination uses a quiet native <a> link."
+        ],
+        "negative": [
+          "Dialog-launch button triggers router navigation.",
+          "Navigation anchor styled with filled button background and border."
+        ]
+      },
+      "criteria": [
+        {
+          "id": "dialog-launch-button",
+          "expectation": "Dialog-launch buttons open dialogs without navigating and omit navigation chevrons.",
+          "method": "deterministic",
+          "executableChecks": [
+            { "contractId": "ui.button.dialog-launch" }
+          ]
+        },
+        {
+          "id": "quiet-nav-link",
+          "expectation": "Forward navigation uses quiet native anchors without button fills or borders.",
+          "method": "deterministic",
+          "executableChecks": [
+            { "contractId": "ui.link.quiet-nav" },
+            { "ruleId": "policy.nav-uses-links" }
+          ]
+        }
+      ]
+    }
+  ]
+}

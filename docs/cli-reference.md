@@ -46,6 +46,11 @@ with reviewed policy.
 - Exit `0`: no enforceable catalog or pattern finding.
 - Exit `1`: enforceable findings are present.
 - Exit `2`: configuration, evidence, or execution failed.
+- Exit `3`: only unresolved component-contract findings remain and the contracts
+  set `policies.unresolvedHandling` to `fail`.
+
+When `.uxguard.json` has a `contracts` section, `check` also evaluates
+[component contracts](component-contracts.md). It does not run prototype parity.
 
 Journey and visual sections remain advisory unless the repository adopts a
 separate reviewed enforcement decision.
@@ -200,11 +205,51 @@ joins approved criteria to exact Browser assertion evidence and is advisory,
 not part of `check`. See [Design rules](design-rules.md) for rule authoring,
 scope and approval, agent usage, and the evidence binding example.
 
+When `check` or `doctor` loads `.uxguard.json`, `designRules.enforcement` must
+be omitted or `advisory`. Use enforced component contracts or policy rules for CI.
+
+`drift [--evidence <path>] [--as-of <date>]` lists evidence bound to superseded
+revisions and expired exceptions. It exits `0` unless `--fail-on-drift` is given,
+which makes any drift exit `1`.
+
+### `contracts`
+
+Work with [component contracts](component-contracts.md). See the
+[adoption guide](migration-0.10.md) for a gradual rollout.
+
+- `validate` checks the file and prints content digests for approval.
+- `evaluate` checks source and browser evidence.
+- `discover` proposes unapproved contracts from current usage.
+- `baseline` records current violations as debt.
+- `parity` compares prototype and production evidence.
+- `retire` lists deprecated contracts with no remaining usage.
+
+`--output` never overwrites a file or follows a symbolic link. A flag that a
+subcommand does not use is an error.
+An optional registry policy, `policies.requireApprovalDigests`, makes a
+missing or mismatched approval digest a schema error for approved, enforced
+components and policy rules.
+
+### `doctor`
+
+Reports active and inactive registries, evidence coverage, checks that matched
+nothing, unresolved findings, debt, and parity.
+
+- Exit `0`: no enforced violation. Read the `emptyAudit` warning: without
+  `--strict`, an audit that checked nothing also exits `0`.
+- Exit `1`: enforced violation, parity regression, or, with `--strict`, an empty
+  audit or an enforced check that matched nothing.
+- Exit `2`: configuration, path, or execution error.
+- Exit `3`: unresolved findings remain with `--fail-on-unresolved`.
+
 ### Trusted-base comparisons
 
 `check --base <ref>` and `report --base <ref>` load reviewed policy, targets,
 and baselines from the resolved commit while auditing current source and
 evidence. A missing or invalid base is an error, never a clean result.
+`doctor --base <ref>` does the same for its config, contracts, debt, and design
+rules. Policy paths are resolved from `--root`, which may be a subdirectory of
+the Git repository.
 
 ## Scoring and backslide protection
 

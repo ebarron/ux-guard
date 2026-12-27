@@ -9,6 +9,9 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const PACKAGE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const EVENT_HUB = 'examples/event-hub';
+const EXAMPLE_BUILD_DIRS = new Set([`${EVENT_HUB}/dist`, `${EVENT_HUB}/node_modules`]);
+const EXAMPLE_FUNDING_HOSTS = new Set(['opencollective.com', 'tidelift.com']);
 const PUBLIC_REPOSITORY_PATHS = [
   '.github',
   '.gitignore',
@@ -20,6 +23,7 @@ const PUBLIC_REPOSITORY_PATHS = [
   'README.md',
   'SECURITY.md',
   'docs',
+  'examples',
   'LICENSE',
   'NOTICE',
   'package.json',
@@ -65,6 +69,7 @@ const RUN_LINK = /actions\/runs\/\d+/g;
 export function scanProductStrings(root = PACKAGE_ROOT) {
   const findings = [];
   for (const path of sourceFiles(root)) {
+    const repositoryPath = relative(root, path).replaceAll('\\', '/');
     const text = readFileSync(path, 'utf8');
     const lines = text.split(/\r?\n/);
     for (const [index, line] of lines.entries()) {
@@ -85,7 +90,10 @@ export function scanProductStrings(root = PACKAGE_ROOT) {
           findings.push(finding(root, path, index, 'invalid-link'));
           continue;
         }
-        if (!ALLOWED_LINK_HOSTS.has(host) && !host.endsWith('.invalid')) {
+        const exampleLink =
+          (host === '127.0.0.1' && [`${EVENT_HUB}/README.md`, `${EVENT_HUB}/browser/sites.mjs`].includes(repositoryPath)) ||
+          (repositoryPath === `${EVENT_HUB}/package-lock.json` && EXAMPLE_FUNDING_HOSTS.has(host) && /^\s*"url":/.test(line));
+        if (!ALLOWED_LINK_HOSTS.has(host) && !host.endsWith('.invalid') && !exampleLink) {
           findings.push(finding(root, path, index, 'non-public-link'));
         }
       }
@@ -116,16 +124,17 @@ function sourceFiles(root) {
       files.push(path);
       continue;
     }
-    collect(path, files);
+    collect(root, path, files);
   }
   return files.sort();
 }
 
-function collect(directory, files) {
+function collect(root, directory, files) {
   for (const name of readdirSync(directory)) {
     const path = join(directory, name);
+    if (EXAMPLE_BUILD_DIRS.has(relative(root, path).replaceAll('\\', '/'))) continue;
     const stats = statSync(path);
-    if (stats.isDirectory()) collect(path, files);
+    if (stats.isDirectory()) collect(root, path, files);
     else if (stats.isFile()) files.push(path);
   }
 }
@@ -153,6 +162,12 @@ function isRequiredNoticeAttribution(root, path, line, rule) {
 
 function isAllowedRepositoryHash(root, path, line, hash) {
   const repositoryPath = relative(root, path).replaceAll('\\', '/');
+  if (
+    repositoryPath === `${EVENT_HUB}/ux-guard/component-contracts.json` &&
+    /^\s*"contentDigest": "sha256:[a-f0-9]{64}",?$/.test(line)
+  ) {
+    return true;
+  }
   if (
     repositoryPath === 'PROVENANCE.md' &&
     (line === `- Source commit: \`${hash}\`` ||

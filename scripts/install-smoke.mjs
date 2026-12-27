@@ -16,20 +16,25 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PACKAGE_NAME = '@edjbarron/ux-guard';
-const PACKAGE_VERSION = '0.10.0';
+const PACKAGE_VERSION = '0.11.0';
 const EXPORTS = [
   'authoritative',
   'baselines',
+  'browser-contracts',
+  'component-contracts',
   'design-rules',
   'divider-evidence',
+  'doctor',
   'interface-evidence',
   'interfaces',
   'journey-policy',
   'journeys',
   'observations',
   'playwright',
+  'prototype-parity',
   'run-contract',
   'shards',
+  'source-analysis',
   'table-evidence',
   'targets',
   'ui-pattern-collector',
@@ -198,6 +203,8 @@ try {
   for (const packagedPath of [
     'README.md',
     'docs/cli-reference.md',
+    'docs/component-contracts.md',
+    'docs/migration-0.10.md',
     'docs/scoring-and-backslide.md',
     'docs/ui-pattern-collector.md',
     'docs/use-case-review.md',
