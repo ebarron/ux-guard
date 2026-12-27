@@ -28,7 +28,20 @@ test('public-source hygiene rejects consumer and framework assumptions', () => {
     join(root, '.github/workflows/ci.yml'),
     `    uses: actions/checkout@${'b'.repeat(40)} # v1.2.3\r\n`,
   );
+  const example = join(root, 'examples/event-hub');
+  const nonPublic = ['https:', '', 'private.example.com'].join('/');
+  const loopback = ['http:', '', '127.0.0.1:4174'].join('/');
+  for (const dir of ['dist', 'node_modules', 'ux-guard']) mkdirSync(join(example, dir), { recursive: true });
+  for (const dir of ['dist', 'node_modules']) {
+    writeFileSync(join(example, dir, 'generated.js'), nonPublic);
+  }
+  writeFileSync(join(example, 'README.md'), `Open ${loopback}/wireframe/events.html\n`);
+  writeFileSync(
+    join(example, 'ux-guard/component-contracts.json'),
+    `{\n  "contentDigest": "sha256:${'a'.repeat(64)}"\n}\n`,
+  );
   assert.deepEqual(scanProductStrings(root), []);
+  writeFileSync(join(example, 'source.js'), nonPublic);
   writeFileSync(
     join(root, 'README.md'),
     `Built for ${['Net', 'App'].join('')} systems.\n`,
@@ -38,6 +51,11 @@ test('public-source hygiene rejects consumer and framework assumptions', () => {
     `export const framework = '${['man', 'tine'].join('')}';\n`,
   );
   assert.deepEqual(scanProductStrings(root), [
+    {
+      path: 'examples/event-hub/source.js',
+      line: 1,
+      rule: 'non-public-link',
+    },
     {
       path: 'lib/example.mjs',
       line: 1,

@@ -73,6 +73,9 @@ preserves owner intent while keeping unresolved approvals blocked on save.
 Version `0.10.0` adds the advisory Design Rules register, native use-case
 authoring and Word export, unified staged Review, and opt-in pattern style
 consistency. Pattern intent, evidence acceptance, and activation stay separate.
+Version `0.11.0` adds optional component contracts, audit coverage reporting,
+and Chromium parity checks for an independently rendered prototype and React
+reference. Existing configurations do not activate the new policy by default.
 
 ## Original Git blob manifest
 

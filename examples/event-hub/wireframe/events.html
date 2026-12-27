@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Event Hub — Interactive Wireframe</title>
+  <style>
+    body { font: 16px system-ui, sans-serif; margin: 0; padding: 16px; }
+    main { max-width: 1000px; margin: auto; }
+    h1 { margin: 18px 0 10px; }
+    .quiet-link { background: transparent; border: none; color: #1d4ed8; font-weight: 500; text-decoration: underline; }
+    .return-link { background: transparent; border: none; color: #475569; font-weight: 400; }
+    .btn-secondary { background: #f8fafc; border: 1px solid #cbd5e1; padding: 8px 12px; }
+    .btn-primary { background: #1d4ed8; color: #ffffff; border: 1px solid #1d4ed8; padding: 8px 12px; }
+    .status-badge { background: #e0f2fe; color: #0369a1; padding: 2px 8px; border-radius: 999px; }
+    [data-ux-group="page-actions"], [role="radiogroup"] { display: flex; flex-wrap: wrap; gap: 8px; }
+    [data-ux-context="forward-nav"] { margin-top: 12px; }
+    [role="radiogroup"] { margin: 24px 0 12px; }
+    table { width: 100%; }
+    caption { text-align: left; }
+    td { padding: 6px 4px; }
+    td:last-child { text-align: right; }
+    button { font: inherit; }
+  </style>
+</head>
+<body>
+  <main>
+    <nav aria-label="Return navigation" data-ux-context="return-nav" data-ux-group="return-nav" data-ux-rect="16,12,180,32">
+      <a
+        href="/clubs/demo"
+        class="return-link"
+        data-ux-id="return-to-club"
+        data-ux-contract="ui.link.return-nav"
+        data-ux-intent="return-navigation"
+        data-ux-variant="quiet"
+        data-ux-rect="16,12,140,32"
+      >Back to club</a>
+    </nav>
+
+    <header data-ux-context="page-header" data-ux-rect="16,52,1200,72">
+      <h1 data-ux-rect="16,56,300,36">Upcoming Events</h1>
+      <div data-ux-group="page-actions" data-ux-rect="400,56,340,40">
+        <button
+          type="button"
+          class="btn-secondary"
+          aria-haspopup="dialog"
+          data-ux-id="create-event"
+          data-ux-contract="ui.button.dialog-launch"
+          data-ux-intent="dialog-launch"
+          data-ux-variant="secondary"
+          data-ux-rect="400,56,140,36"
+        >Create event</button>
+        <button
+          type="button"
+          class="btn-primary"
+          data-ux-id="export-schedule"
+          data-ux-contract="ui.button.page-management"
+          data-ux-intent="page-management"
+          data-ux-variant="primary"
+          data-ux-rect="556,56,160,36"
+        >Export schedule</button>
+      </div>
+      <nav aria-label="Schedule destinations" data-ux-context="forward-nav" data-ux-group="forward-nav" data-ux-rect="800,56,220,36">
+        <a
+          href="/clubs/demo/events/archive"
+          class="quiet-link"
+          data-ux-id="past-events-link"
+          data-ux-contract="ui.link.quiet-nav"
+          data-ux-intent="forward-navigation"
+          data-ux-variant="quiet"
+          data-ux-rect="800,56,140,32"
+        >Past events ›</a>
+      </nav>
+    </header>
+
+    <div role="radiogroup" aria-label="View mode" data-ux-id="view-mode" data-ux-contract="ui.selection.view-mode" data-ux-intent="selection" data-ux-variant="standard" data-ux-rect="16,136,240,36">
+      <label><input type="radio" name="view" value="list" checked data-ux-rect="16,136,80,32" /> List</label>
+      <label><input type="radio" name="view" value="calendar" data-ux-rect="110,136,100,32" /> Calendar</label>
+    </div>
+
+    <table data-ux-id="events-table" data-ux-rect="16,196,1200,380">
+      <caption>Event list</caption>
+      <tbody>
+        <tr data-ux-record="evt-1" data-ux-context="record" data-ux-rect="16,204,1200,44">
+          <td>Spring Regatta</td>
+          <td><span role="status" class="status-badge" data-ux-id="status-evt-1" data-ux-contract="ui.badge.status" data-ux-intent="status-indicator" data-ux-variant="info" data-ux-rect="320,210,80,24">Open</span></td>
+          <td><button type="button" data-ux-id="edit-evt-1" data-ux-contract="ui.button.record-action" data-ux-intent="record-action" data-ux-variant="subtle" aria-haspopup="dialog" data-ux-rect="900,208,110,36">Edit event</button></td>
+        </tr>
+        <tr data-ux-record="evt-2" data-ux-context="record" data-ux-rect="16,248,1200,44"><td>Harbor Cup</td><td><span role="status">Open</span></td><td></td></tr>
+        <tr data-ux-record="evt-3" data-ux-context="record" data-ux-rect="16,292,1200,44"><td>Summer Sprint</td><td><span role="status">Draft</span></td><td></td></tr>
+        <tr data-ux-record="evt-4" data-ux-context="record" data-ux-rect="16,336,1200,44"><td>Twilight Series</td><td><span role="status">Open</span></td><td></td></tr>
+        <tr data-ux-record="evt-5" data-ux-context="record" data-ux-rect="16,380,1200,44"><td>Junior Qualifier</td><td><span role="status">Open</span></td><td></td></tr>
+        <tr data-ux-record="evt-6" data-ux-context="record" data-ux-rect="16,424,1200,44"><td>Autumn Classic</td><td><span role="status">Draft</span></td><td></td></tr>
+        <tr data-ux-record="evt-7" data-ux-context="record" data-ux-rect="16,468,1200,44"><td>Invitational</td><td><span role="status">Open</span></td><td></td></tr>
+        <tr data-ux-record="evt-8" data-ux-context="record" data-ux-rect="16,512,1200,44"><td>Season Finale</td><td><span role="status">Planned</span></td><td></td></tr>
+      </tbody>
+    </table>
+
+    <dialog id="event-dialog" aria-labelledby="dialog-title">
+      <h2 id="dialog-title"></h2>
+      <form method="dialog">
+        <button type="submit">Done</button>
+      </form>
+    </dialog>
+  </main>
+  <script src="./events.js"></script>
+</body>
+</html>

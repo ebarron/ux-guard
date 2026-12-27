@@ -42,24 +42,29 @@ import {
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PACKAGE_NAME = '@edjbarron/ux-guard';
-const PACKAGE_VERSION = '0.10.0';
+const PACKAGE_VERSION = '0.11.0';
 const TYPESCRIPT_VERSION = '5.9.3';
 const PARSE5_VERSION = '8.0.1';
 const RELEASE_WORKFLOW_PATH = '.github/workflows/release.yml';
 const EXPORTS = {
   './authoritative': './lib/authoritative.mjs',
   './baselines': './lib/baselines.mjs',
+  './browser-contracts': './lib/browser-contracts.mjs',
+  './component-contracts': './lib/component-contracts.mjs',
   './design-rules': './lib/design-rules.mjs',
   './divider-evidence': './lib/divider-evidence.mjs',
+  './doctor': './lib/doctor.mjs',
   './interface-evidence': './lib/interface-evidence.mjs',
   './interfaces': './lib/interfaces.mjs',
   './journey-policy': './lib/journey-policy.mjs',
   './journeys': './lib/journeys.mjs',
   './observations': './lib/observations.mjs',
   './playwright': './lib/playwright.mjs',
+  './prototype-parity': './lib/prototype-parity.mjs',
   './ratchet': './lib/ratchet.mjs',
   './run-contract': './lib/run-contract.mjs',
   './shards': './lib/shards.mjs',
+  './source-analysis': './lib/source-analysis.mjs',
   './table-evidence': './lib/table-evidence.mjs',
   './targets': './lib/targets.mjs',
   './ui-pattern-collector': './lib/ui-pattern-collector.mjs',
@@ -75,13 +80,18 @@ const LIBRARY_FILES = [
   'authoritative.mjs',
   'badge-evidence.mjs',
   'baselines.mjs',
+  'browser-contracts.mjs',
   'catalog.mjs',
   'cli.mjs',
+  'component-contracts.mjs',
   'config.mjs',
+  'contract-audit.mjs',
+  'contracts-command.mjs',
   'design-rules-command.mjs',
   'design-rules.mjs',
   'discovery.mjs',
   'divider-evidence.mjs',
+  'doctor.mjs',
   'interface-evidence.mjs',
   'interfaces.mjs',
   'journey-policy.mjs',
@@ -90,6 +100,7 @@ const LIBRARY_FILES = [
   'pattern-review-diagnostics.mjs',
   'patterns.mjs',
   'playwright.mjs',
+  'prototype-parity.mjs',
   'quiet-button-review.mjs',
   'ratchet.mjs',
   'review-app',
@@ -111,6 +122,7 @@ const LIBRARY_FILES = [
   'run-contract.mjs',
   'semantic-ui-patterns.mjs',
   'shards.mjs',
+  'source-analysis.mjs',
   'table-evidence.mjs',
   'targets.mjs',
   'text-entry-evidence.mjs',
@@ -139,7 +151,9 @@ const LIBRARY_FILES = [
 const REVIEW_APP_FILES = ['app.css', 'app.js', 'evidence-groups.js', 'index.html', 'proof-retirement.js', 'staged-evidence.js'];
 const PACKED_FILES = [
   'docs/cli-reference.md',
+  'docs/component-contracts.md',
   'docs/design-rules.md',
+  'docs/migration-0.10.md',
   'docs/ratchet-model.md',
   'docs/scoring-and-backslide.md',
   'docs/test-suite.md',
@@ -166,6 +180,7 @@ const ROOT_FILES = new Set([
   'CODE_OF_CONDUCT.md',
   'CONTRIBUTING.md',
   'docs',
+  'examples',
   'LICENSE',
   'NOTICE',
   'PROVENANCE.md',
@@ -309,7 +324,7 @@ function verifyRepositoryBoundary() {
     const source = readFileSync(join(ROOT, 'test', name), 'utf8');
     return count + [...source.matchAll(/^test\(/gm)].length;
   }, 0);
-  assert.equal(testCount, 416);
+  assert.equal(testCount, 483);
 }
 
 function verifyPackedBoundary() {

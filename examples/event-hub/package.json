@@ -1,0 +1,19 @@
+{
+  "name": "ux-guard-event-hub-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "dev:wireframe": "node browser/sites.mjs",
+    "build": "vite build",
+    "test:browser": "node --test browser/*.test.mjs",
+    "evidence:regenerate": "node browser/evidence.mjs --write",
+    "evidence:check": "node browser/evidence.mjs --check"
+  },
+  "devDependencies": {
+    "playwright": "1.66.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "vite": "8.4.6"
+  }
+}

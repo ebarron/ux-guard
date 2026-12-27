@@ -5,6 +5,31 @@ not guaranteed before 1.0.
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-27
+
+### Added
+
+- Add optional [component contracts](docs/component-contracts.md) for source and
+  browser checks, with reviewed approval digests, legacy debt tracking, and
+  an [adoption guide](docs/migration-0.10.md). Source checks cover bounded,
+  statically resolvable JavaScript HTML concatenation; dynamic markup remains
+  unresolved.
+- Add `ux-guard contracts parity` to compare prototype and production semantics,
+  layout, and authorized behavior. The Event Hub CI job enforces parity using
+  fresh Chromium evidence from the independent wireframe and React app.
+- Add `ux-guard doctor` to report active enforcement, audit coverage, debt,
+  and empty or unresolved checks.
+
+### Upgrading
+
+- Existing configurations do not activate component contracts automatically.
+  Browser collection is opt-in and does not add a Playwright runtime dependency.
+  Keep design-rule reporting advisory and configure executable enforcement
+  through component contracts.
+- Regenerate fresh run evidence with `0.11.0` where verification requires
+  matching producer and evaluator versions. Existing catalogs and saved owner
+  decisions do not need to be reauthored.
+
 ## [0.10.0] - 2026-12-26
 
 ### Added
@@ -332,6 +357,7 @@ not guaranteed before 1.0.
   a CycloneDX SBOM, package manifest, and GitHub/Sigstore attestations.
 
 [Unreleased]: https://github.com/ebarron/ux-guard/commits/main
+[0.11.0]: https://github.com/ebarron/ux-guard/releases/tag/v0.11.0
 [0.10.0]: https://github.com/ebarron/ux-guard/releases/tag/v0.10.0
 [0.9.5]: https://github.com/ebarron/ux-guard/releases/tag/v0.9.5
 [0.9.4]: https://github.com/ebarron/ux-guard/releases/tag/v0.9.4

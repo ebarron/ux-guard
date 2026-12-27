@@ -482,11 +482,28 @@ the policy finding.
   enforcement decision and configures the relevant trusted check as required
   in CI.
 
+### Component contracts and audits
+
+Starting in `0.11.0`, these optional commands check how approved components are
+used. Enforcement stays inactive until a repository adds reviewed contracts.
+
+- `ux-guard contracts` validates, evaluates, and discovers contracts, records
+  debt, and compares a prototype with production.
+- `ux-guard doctor` reports which policy is active, what evidence covers, and
+  whether an audit checked anything at all.
+- `ux-guard design-rules drift` lists evidence and exceptions left behind by a
+  changed design rule.
+
+See [component contracts](docs/component-contracts.md) and the
+[adoption guide](docs/migration-0.10.md).
+
 ### Exit codes
 
 - `check` exits `0` when no enforceable catalog or static-pattern finding is
   present, `1` when one is present, and `2` when configuration, evidence, or
   execution failed.
+- `contracts evaluate`, `doctor`, and `check` with configured contracts also
+  exit `3` when findings are unresolved and the repository requires resolution.
 - `report` exits `0` when it renders successfully, even with advisory findings.
   Missing active journey policy and malformed or unsafe inputs exit `2`.
 
@@ -558,6 +575,8 @@ gives the next safe action instead of reporting success.
 ## Reference
 
 - [CLI reference and advanced maintainer commands](docs/cli-reference.md)
+- [Component contracts, browser enforcement, parity, and doctor audits](docs/component-contracts.md)
+- [Adopting component contracts in an existing 0.10 configuration](docs/migration-0.10.md)
 - [Design rules: approved cross-feature guidance and advisory verification](docs/design-rules.md)
 - [Portable runtime pattern collector and paint-attestation contract](docs/ui-pattern-collector.md)
 - [Use-case review](docs/use-case-review.md)
@@ -575,16 +594,21 @@ Selected public module subpaths:
 
 - `@edjbarron/ux-guard/authoritative`
 - `@edjbarron/ux-guard/baselines`
+- `@edjbarron/ux-guard/browser-contracts`
+- `@edjbarron/ux-guard/component-contracts`
 - `@edjbarron/ux-guard/design-rules`
+- `@edjbarron/ux-guard/doctor`
 - `@edjbarron/ux-guard/interface-evidence`
 - `@edjbarron/ux-guard/interfaces`
 - `@edjbarron/ux-guard/journey-policy`
 - `@edjbarron/ux-guard/journeys`
 - `@edjbarron/ux-guard/observations`
 - `@edjbarron/ux-guard/playwright`
+- `@edjbarron/ux-guard/prototype-parity`
 - `@edjbarron/ux-guard/ratchet`
 - `@edjbarron/ux-guard/run-contract`
 - `@edjbarron/ux-guard/shards`
+- `@edjbarron/ux-guard/source-analysis`
 - `@edjbarron/ux-guard/table-evidence`
 - `@edjbarron/ux-guard/targets`
 - `@edjbarron/ux-guard/ui-pattern-collector`
@@ -593,7 +617,7 @@ Selected public module subpaths:
 - `@edjbarron/ux-guard/verdicts`
 
 TypeScript `5.9.3` is an exact runtime dependency. The ux-guard tool version
-metadata is `0.10.0`; interface intent v2, owner targets v3, pattern-context
+metadata is `0.11.0`; interface intent v2, owner targets v3, pattern-context
 envelope v2, and paint attestation v2 remain additive contracts in this
 release.
 

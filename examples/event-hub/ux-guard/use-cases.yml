@@ -1,0 +1,15 @@
+version: 1
+inventory: complete
+use_cases:
+  - id: manage-events
+    title: Manage upcoming events
+    persona: Event Manager
+    tier: primary
+    effect: change
+    goal: Create, edit, and review scheduled club events
+    success: Managers can launch event dialogs and navigate to archived schedules
+    starts:
+      - nav_id: events
+        route: /clubs/demo/events
+      - nav_id: events-archive
+        route: /clubs/demo/events/archive

@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "controlValues": {
+    "Button.variant": ["primary", "secondary", "subtle"],
+    "Link.variant": ["quiet"],
+    "SegmentedControl.variant": ["standard"],
+    "StatusBadge.variant": ["info"]
+  },
+  "debt": {
+    "inline-style": {},
+    "px-literal": {},
+    "raw-button": {
+      "src/main.tsx": 1,
+      "src/ui/Primitives.tsx": 2
+    },
+    "icon-library": {},
+    "hard-coded-color": {}
+  }
+}

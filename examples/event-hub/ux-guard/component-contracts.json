@@ -1,0 +1,417 @@
+{
+  "kind": "ux-guard-component-contracts",
+  "version": 1,
+  "name": "Event Hub Component Usage Contracts",
+  "description": "Executable component usage contracts shared between interactive HTML/JS wireframes and the production React application.",
+  "policies": {
+    "defaultEnforcement": "enforced",
+    "unresolvedHandling": "review",
+    "requireMatchedChecks": true,
+    "requireApprovalDigests": true,
+    "longListMinItems": 8
+  },
+  "adapters": {
+    "html-wireframe": {
+      "framework": "html-wireframe",
+      "target": "prototype",
+      "description": "Standalone HTML/CSS/JS wireframe bindings",
+      "bindings": [
+        { "contractId": "ui.button.dialog-launch", "selector": "[data-ux-contract=\"ui.button.dialog-launch\"]", "intent": "dialog-launch" },
+        { "contractId": "ui.button.page-management", "selector": "[data-ux-contract=\"ui.button.page-management\"]", "intent": "page-management" },
+        { "contractId": "ui.button.record-action", "selector": "[data-ux-contract=\"ui.button.record-action\"]", "intent": "record-action" },
+        { "contractId": "ui.link.quiet-nav", "selector": "[data-ux-contract=\"ui.link.quiet-nav\"]", "intent": "forward-navigation" },
+        { "contractId": "ui.link.return-nav", "selector": "[data-ux-contract=\"ui.link.return-nav\"]", "intent": "return-navigation" },
+        { "contractId": "ui.badge.status", "selector": "[data-ux-contract=\"ui.badge.status\"]", "intent": "status-indicator" },
+        { "contractId": "ui.selection.view-mode", "selector": "[data-ux-contract=\"ui.selection.view-mode\"]", "intent": "selection" }
+      ]
+    },
+    "react-production": {
+      "framework": "react",
+      "target": "production",
+      "description": "Production React implementation bindings",
+      "bindings": [
+        { "contractId": "ui.button.dialog-launch", "selector": "[data-ux-contract=\"ui.button.dialog-launch\"]", "component": "Button", "intent": "dialog-launch" },
+        { "contractId": "ui.button.page-management", "selector": "[data-ux-contract=\"ui.button.page-management\"]", "component": "Button", "intent": "page-management" },
+        { "contractId": "ui.button.record-action", "selector": "[data-ux-contract=\"ui.button.record-action\"]", "component": "Button", "intent": "record-action" },
+        { "contractId": "ui.link.quiet-nav", "selector": "[data-ux-contract=\"ui.link.quiet-nav\"]", "component": "Link", "intent": "forward-navigation" },
+        { "contractId": "ui.link.return-nav", "selector": "[data-ux-contract=\"ui.link.return-nav\"]", "component": "Link", "intent": "return-navigation" },
+        { "contractId": "ui.badge.status", "selector": "[data-ux-contract=\"ui.badge.status\"]", "component": "StatusBadge", "intent": "status-indicator" },
+        { "contractId": "ui.selection.view-mode", "selector": "[data-ux-contract=\"ui.selection.view-mode\"]", "component": "SegmentedControl", "intent": "selection" }
+      ]
+    }
+  },
+  "components": [
+    {
+      "id": "ui.button.dialog-launch",
+      "name": "Dialog launch button",
+      "description": "Button that opens an in-page dialog without navigating away.",
+      "rationale": "Users expect dialog-opening buttons to preserve page context and never mimic page-to-page navigation links.",
+      "component": "Button",
+      "aliases": ["DialogButton"],
+      "approvedVariants": ["secondary", "outline"],
+      "prohibitedVariants": ["danger", "link"],
+      "intents": ["dialog-launch"],
+      "prohibitedIntents": ["navigation", "forward-navigation", "return-navigation"],
+      "expectedSemantics": {
+        "elements": ["button"],
+        "roles": ["button"],
+        "interactive": true,
+        "requireAccessibleName": true
+      },
+      "allowedContexts": ["page-header", "section-header", "record", "toolbar"],
+      "prohibitedContexts": ["nav-group", "return-nav", "forward-nav"],
+      "props": {
+        "prohibited": { "href": true, "to": true },
+        "prohibitedStyleOverrides": ["backgroundColor", "border"]
+      },
+      "visualTreatment": {
+        "disallowNavigationChevron": true
+      },
+      "behavioral": {
+        "safeToTrigger": true,
+        "trigger": "click",
+        "expectDialogOpen": true,
+        "disallowNavigation": true
+      },
+      "equivalents": [
+        { "framework": "html-wireframe", "elements": ["button"], "roles": ["button"] }
+      ],
+      "severity": "high",
+      "status": "approved",
+      "enforcement": "enforced",
+      "approval": {
+        "reviewer": "design-lead",
+        "reviewedAt": "2026-12-01T12:00:00Z",
+        "rationale": "Standardized dialog triggers for schedule and item workflows.",
+        "contentDigest": "sha256:e0959f36656ec521b6053259e017ce6ce9b1ceb1d311d658805f99347a534b77"
+      }
+    },
+    {
+      "id": "ui.button.page-management",
+      "name": "Page management button",
+      "description": "Page-wide operational action placed near the page heading and before long lists.",
+      "component": "Button",
+      "approvedVariants": ["primary", "secondary"],
+      "intents": ["page-management", "dialog-launch", "operation"],
+      "prohibitedIntents": ["navigation"],
+      "expectedSemantics": {
+        "elements": ["button"],
+        "roles": ["button"],
+        "requireAccessibleName": true
+      },
+      "allowedContexts": ["page-header"],
+      "prohibitedContexts": ["record", "row", "nav-group"],
+      "placement": {
+        "near": "page-heading",
+        "before": "long-list"
+      },
+      "visualTreatment": {
+        "disallowNavigationChevron": true
+      },
+      "severity": "high",
+      "status": "approved",
+      "enforcement": "enforced",
+      "approval": {
+        "reviewer": "design-lead",
+        "reviewedAt": "2026-12-01T12:00:00Z",
+        "rationale": "Managers need page controls near the title without scrolling past schedules.",
+        "contentDigest": "sha256:512d544c515d2ef96a3be3920db1bc392319b47fb7955f62da0c9803e86be7c0"
+      }
+    },
+    {
+      "id": "ui.button.record-action",
+      "name": "Record-scoped action button",
+      "description": "Item-specific operation placed within the affected record or row.",
+      "component": "Button",
+      "approvedVariants": ["subtle", "ghost", "secondary"],
+      "intents": ["record-action", "dialog-launch", "operation"],
+      "prohibitedIntents": ["navigation"],
+      "expectedSemantics": {
+        "elements": ["button"],
+        "roles": ["button"],
+        "requireAccessibleName": true
+      },
+      "allowedContexts": ["record", "row", "card"],
+      "prohibitedContexts": ["page-header", "nav-group"],
+      "placement": {
+        "within": "record",
+        "disallowDuplicateInScope": "record-vs-page"
+      },
+      "visualTreatment": {
+        "disallowNavigationChevron": true
+      },
+      "severity": "high",
+      "status": "approved",
+      "enforcement": "enforced",
+      "approval": {
+        "reviewer": "design-lead",
+        "reviewedAt": "2026-12-01T12:00:00Z",
+        "rationale": "Record operations belong directly with the record they mutate.",
+        "contentDigest": "sha256:d8590aa474460fda99d2ea0c18ae833df669afce4f5a9675206f0ba0474c7dd6"
+      }
+    },
+    {
+      "id": "ui.link.quiet-nav",
+      "name": "Quiet navigation link",
+      "description": "Forward navigation destination rendered as a quiet native anchor, not a filled button.",
+      "component": "Link",
+      "aliases": ["QuietLink"],
+      "approvedVariants": ["quiet", "subtle"],
+      "prohibitedVariants": ["filled", "button", "primary"],
+      "intents": ["navigation", "forward-navigation"],
+      "prohibitedIntents": ["dialog-launch", "submission", "destructive-operation"],
+      "expectedSemantics": {
+        "elements": ["a"],
+        "roles": ["link"],
+        "requireAccessibleName": true
+      },
+      "props": {
+        "prohibitedClasses": ["btn", "btn-primary", "button-filled"],
+        "prohibitedStyleOverrides": ["backgroundColor", "background", "border"]
+      },
+      "visualTreatment": {
+        "disallowFilledBackground": true,
+        "disallowButtonBorder": true,
+        "allowNavigationChevron": true,
+        "maxFontWeight": 600
+      },
+      "equivalents": [
+        { "framework": "html-wireframe", "elements": ["a"], "roles": ["link"] }
+      ],
+      "severity": "high",
+      "status": "approved",
+      "enforcement": "enforced",
+      "approval": {
+        "reviewer": "design-lead",
+        "reviewedAt": "2026-12-01T12:00:00Z",
+        "rationale": "Keep navigation links visually distinct from filled operation buttons.",
+        "contentDigest": "sha256:eb69237f635f985f42ab8a6ac3c1819c2ad69ab84e241bc503b9a51a2dba39cb"
+      }
+    },
+    {
+      "id": "ui.link.return-nav",
+      "name": "Return navigation link",
+      "description": "Back or parent-hierarchy link separated visually and structurally from forward navigation.",
+      "component": "Link",
+      "approvedVariants": ["quiet"],
+      "intents": ["return-navigation", "navigation"],
+      "expectedSemantics": {
+        "elements": ["a"],
+        "roles": ["link"],
+        "requireAccessibleName": true
+      },
+      "allowedContexts": ["return-nav", "page-header"],
+      "prohibitedContexts": ["forward-nav"],
+      "placement": {
+        "separateGroupFrom": ["forward-nav"]
+      },
+      "visualTreatment": {
+        "disallowFilledBackground": true,
+        "disallowButtonBorder": true
+      },
+      "severity": "medium",
+      "status": "approved",
+      "enforcement": "enforced",
+      "approval": {
+        "reviewer": "design-lead",
+        "reviewedAt": "2026-12-01T12:00:00Z",
+        "rationale": "Return navigation must never be confused with forward destination links.",
+        "contentDigest": "sha256:423a5fafd52491f9acec14a8e24f07828473ff9c414d1139bac3d55db6edb323"
+      }
+    },
+    {
+      "id": "ui.badge.status",
+      "name": "Noninteractive status badge",
+      "description": "Read-only status indicator conveying state without interactive triggers.",
+      "component": "StatusBadge",
+      "approvedVariants": ["neutral", "info", "warning", "success"],
+      "intents": ["status-indicator"],
+      "expectedSemantics": {
+        "elements": ["span"],
+        "roles": ["status"],
+        "interactive": false
+      },
+      "severity": "medium",
+      "status": "approved",
+      "enforcement": "enforced",
+      "approval": {
+        "reviewer": "design-lead",
+        "reviewedAt": "2026-12-01T12:00:00Z",
+        "rationale": "Status badges convey state and must not masquerade as clickable buttons.",
+        "contentDigest": "sha256:8dffdf009593d93c2084d362f2b426e4bfeee84c10b9c1257600ae7e94697149"
+      }
+    },
+    {
+      "id": "ui.selection.view-mode",
+      "name": "Persistent view-mode selection control",
+      "description": "Mutually exclusive persistent view choice using radio or tab selection semantics.",
+      "component": "SegmentedControl",
+      "approvedVariants": ["standard", "compact"],
+      "intents": ["selection"],
+      "expectedSemantics": {
+        "roles": ["radiogroup", "radio", "tablist", "tab"]
+      },
+      "severity": "medium",
+      "status": "approved",
+      "enforcement": "enforced",
+      "approval": {
+        "reviewer": "design-lead",
+        "reviewedAt": "2026-12-01T12:00:00Z",
+        "rationale": "Persistent mode choices should expose proper selection semantics.",
+        "contentDigest": "sha256:8e3104060b6d4d8f8ba7e1df9664ba5007c728baff5495b3a8030320d8629f7e"
+      }
+    },
+    {
+      "id": "ui.button.legacy-toolbar",
+      "name": "Deprecated legacy toolbar button",
+      "description": "Legacy toolbar button retained only in listed legacy files while redesign completes.",
+      "component": "LegacyToolbarButton",
+      "status": "deprecated",
+      "enforcement": "enforced",
+      "severity": "medium",
+      "deprecationPolicy": {
+        "disallowNewUsages": true,
+        "allowedLegacyFiles": ["src/LegacyToolbar.tsx"],
+        "replacementContractId": "ui.button.page-management"
+      },
+      "retirement": {
+        "rationale": "Replaced by ui.button.page-management during the schedule redesign.",
+        "supersededBy": "ui.button.page-management"
+      }
+    }
+  ],
+  "rules": [
+    {
+      "id": "policy.nav-uses-links",
+      "name": "Navigation destinations use native links",
+      "kind": "nav-uses-links",
+      "severity": "high",
+      "status": "approved",
+      "enforcement": "enforced",
+      "approval": {
+        "reviewer": "example-owner",
+        "reviewedAt": "2026-12-01T12:00:00Z",
+        "rationale": "Destinations retain native link semantics.",
+        "contentDigest": "sha256:d40ab784b4fd79a670f3ae7e08675b5a37e7574bb5ed28a87785ce76d38c2b21"
+      }
+    },
+    {
+      "id": "policy.ops-use-buttons",
+      "name": "Operations use buttons",
+      "kind": "ops-use-buttons",
+      "severity": "high",
+      "status": "approved",
+      "enforcement": "enforced",
+      "approval": {
+        "reviewer": "example-owner",
+        "reviewedAt": "2026-12-01T12:00:00Z",
+        "rationale": "Operations retain button semantics.",
+        "contentDigest": "sha256:cb309655ce9b3a23512e1f9ec05c6ac856c09dee6f99b78009d47619a0ca1f06"
+      }
+    },
+    {
+      "id": "policy.no-native-bypass",
+      "name": "Prevent native button/anchor bypass in React source",
+      "kind": "no-native-bypass",
+      "params": {
+        "elements": ["button", "a"],
+        "allowInSourceKinds": ["html", "js-wireframe"],
+        "disallowAllNative": false
+      },
+      "severity": "high",
+      "status": "approved",
+      "enforcement": "enforced",
+      "approval": {
+        "reviewer": "example-owner",
+        "reviewedAt": "2026-12-01T12:00:00Z",
+        "rationale": "React source should use the contracted components for covered controls.",
+        "contentDigest": "sha256:8d52a8b9bafb561d18247374ed0e79fd8b9df640cfa8ee163cc6078386457915"
+      }
+    },
+    {
+      "id": "policy.status-badge-noninteractive",
+      "name": "Status badges remain noninteractive",
+      "kind": "status-badge-noninteractive",
+      "severity": "medium",
+      "status": "approved",
+      "enforcement": "enforced",
+      "approval": {
+        "reviewer": "example-owner",
+        "reviewedAt": "2026-12-01T12:00:00Z",
+        "rationale": "Read-only status indicators should not be operable controls.",
+        "contentDigest": "sha256:4fe3f5fae2619fc1e2acd4d3dd7d14d97fac8950e06879799f8ec6fb674045d8"
+      }
+    },
+    {
+      "id": "policy.return-nav-separation",
+      "name": "Return navigation stays separate from forward navigation",
+      "kind": "return-nav-separation",
+      "severity": "medium",
+      "status": "approved",
+      "enforcement": "enforced",
+      "approval": {
+        "reviewer": "example-owner",
+        "reviewedAt": "2026-12-01T12:00:00Z",
+        "rationale": "Returning to the club is distinct from opening the archive.",
+        "contentDigest": "sha256:f4ccc4849b879e1cbc077bf6cb7e253eedadd2ec3ea678f635446e4331ffee39"
+      }
+    },
+    {
+      "id": "policy.actions-before-long-list",
+      "name": "Required action groups precede long data lists",
+      "kind": "actions-before-long-list",
+      "params": { "minItems": 8 },
+      "severity": "medium",
+      "status": "approved",
+      "enforcement": "enforced",
+      "approval": {
+        "reviewer": "example-owner",
+        "reviewedAt": "2026-12-01T12:00:00Z",
+        "rationale": "Managers should not have to scroll past the schedule to find its actions.",
+        "contentDigest": "sha256:71881b8a537156b80ed0b7d180bdd7d20aaeaf91a54b7ea4de95fc22e1feab02"
+      }
+    },
+    {
+      "id": "policy.responsive-no-overflow",
+      "name": "No horizontal overflow or clipped controls at configured widths",
+      "kind": "responsive-no-overflow",
+      "severity": "high",
+      "status": "approved",
+      "enforcement": "enforced",
+      "approval": {
+        "reviewer": "example-owner",
+        "reviewedAt": "2026-12-01T12:00:00Z",
+        "rationale": "Schedule controls must fit both supported sample widths.",
+        "contentDigest": "sha256:90149b2b21b09779eaaa98ffdab2ab8a6ec10bd404d4ea4a05f8fbb1d0f2b623"
+      }
+    },
+    {
+      "id": "policy.no-redundant-page-row-action",
+      "name": "Avoid redundant page actions already scoped to rows",
+      "kind": "no-redundant-page-row-action",
+      "severity": "medium",
+      "status": "approved",
+      "enforcement": "enforced",
+      "approval": {
+        "reviewer": "example-owner",
+        "reviewedAt": "2026-12-01T12:00:00Z",
+        "rationale": "Editing is scoped to a single event.",
+        "contentDigest": "sha256:bedc16795d0bff21c7f4c5e877702ba53d92d34a75faf68d12447519cebaf669"
+      }
+    },
+    {
+      "id": "policy.selection-control-over-toggle-buttons",
+      "name": "Mutually exclusive persistent choices use selection controls",
+      "kind": "selection-control-over-toggle-buttons",
+      "severity": "medium",
+      "status": "approved",
+      "enforcement": "enforced",
+      "approval": {
+        "reviewer": "example-owner",
+        "reviewedAt": "2026-12-01T12:00:00Z",
+        "rationale": "View mode is a single persistent selection.",
+        "contentDigest": "sha256:ff8ed91f4534180beecf19ac306dde5e7ba0dc6d23a1daeccfc32675c7198239"
+      }
+    }
+  ]
+}

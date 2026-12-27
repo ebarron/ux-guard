@@ -1,0 +1,36 @@
+{
+  "version": 2,
+  "catalog": {
+    "path": "ux-guard/use-cases.yml",
+    "navigation": ["src/navigation.ts"]
+  },
+  "patterns": {
+    "roots": ["src"],
+    "extensions": [".tsx"],
+    "exclude": [".test.tsx"],
+    "baseline": "ux-guard/pattern-baseline.json",
+    "components": {
+      "module": "./ui/Primitives",
+      "names": ["Button", "Link", "StatusBadge", "SegmentedControl"],
+      "props": ["variant"]
+    },
+    "icons": {
+      "modules": ["lucide-react"],
+      "allowed": ["lucide-react"]
+    }
+  },
+  "contracts": {
+    "path": "ux-guard/component-contracts.json",
+    "sourceRoots": ["src", "wireframe"],
+    "extensions": [".tsx", ".jsx", ".js", ".html"],
+    "exclude": [".test.tsx", ".spec.tsx"],
+    "browserEvidence": ["ux-guard/evidence/production-browser.json"],
+    "prototypeEvidence": "ux-guard/evidence/prototype-browser.json",
+    "productionEvidence": "ux-guard/evidence/production-browser.json",
+    "enforcement": "enforced"
+  },
+  "designRules": {
+    "path": "ux-guard/design-rules.json",
+    "enforcement": "advisory"
+  }
+}
