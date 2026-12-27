@@ -431,10 +431,13 @@ test('unresolvedHandling fail makes unresolved findings exit 3 without masking v
 
 test('contracts output never follows a dangling symlink and irrelevant flags are rejected', async (t) => {
   const { dir } = auditRepo(t, { git: false });
-  const target = join(dir, '..', `escaped-${process.pid}.json`);
-  symlinkSync(target, join(dir, 'ux-guard/link.json'));
+  const outside = mkdtempSync(join(tmpdir(), 'ux-guard-contracts-output-'));
+  t.after(() => rmSync(outside, { recursive: true, force: true }));
+  const target = join(outside, 'escaped.json');
+  symlinkSync(target, join(dir, 'ux-guard/link.json'), 'file');
   const escaped = await runCli('contracts', 'discover', '--root', dir, '--output', 'ux-guard/link.json');
   assert.equal(escaped.code, 2);
+  assert.match(escaped.err, /refusing to overwrite/);
   assert.equal(existsSync(target), false);
   assert.match((await runCli('contracts', 'baseline', '--root', dir, '--output', CONTRACTS_FILE)).err, /refusing to overwrite/);
   assert.equal((await runCli('contracts', 'discover', '--root', dir, '--output', '../out.json')).code, 2);
